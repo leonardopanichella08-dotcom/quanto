@@ -6,7 +6,7 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| — | — | — | — |
+| QUANTO (chat principale) | 28/11 | assistente a tutto schermo: `index.css` (stili `.asst-*`), `public/landing/` | immagine di sfondo |
 
 ## Diario
 ### 2026-11-27 · homepage: tutto più piccolo e più lontano dai bordi
