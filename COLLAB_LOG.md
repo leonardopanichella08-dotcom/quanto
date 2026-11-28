@@ -6,9 +6,12 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| QUANTO (chat principale) | 28/11 | assistente: `index.css` (sfondo) | immagine non ingrandita, bordi neri sfumati |
+| — | — | — | — |
 
 ## Diario
+### 2026-11-28 · assistente: sfondo non più ingrandito
+- L'immagine (512 px) a tutto schermo era sgranata: ora `.asst-screen::before` è un quadrato al centro, `min(100vw, 100dvh, 720px)`, su fondo nero, con i bordi sfumati (`mask-image`, due gradienti in intersezione). Velo scuro più leggero sulla schermata iniziale (solo al centro, dietro le scritte).
+- Build ok; provato a 1366×680 (quadrato 680 px) e 390 px.
 ### 2026-11-28 · assistente: sfondo senza velo bianco, testi bianchi
 - Il titolare non vuole il velo bianco né la sfocatura: l'immagine resta nitida con solo un velo scuro (più forte durante la chat). Scritte bianche; schede degli agenti, domanda e bolla dell'utente in vetro scuro; campo, scelte, «Fatto» ed errori restano chiari con testo scuro; `text-ink`/`text-ink-2` schiariti solo dentro `.asst-thread`.
 - Le regole hanno il prefisso `.asst-screen` perché quelle originali vengono dopo nel file e le battevano (la bolla dell'utente restava bianca su bianco).
