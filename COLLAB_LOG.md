@@ -6,9 +6,13 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| QUANTO (chat principale) | 28/11 | assistente: `index.css` (stili `.asst-*`) | sfondo senza velo bianco, testi bianchi |
+| — | — | — | — |
 
 ## Diario
+### 2026-11-28 · assistente: sfondo senza velo bianco, testi bianchi
+- Il titolare non vuole il velo bianco né la sfocatura: l'immagine resta nitida con solo un velo scuro (più forte durante la chat). Scritte bianche; schede degli agenti, domanda e bolla dell'utente in vetro scuro; campo, scelte, «Fatto» ed errori restano chiari con testo scuro; `text-ink`/`text-ink-2` schiariti solo dentro `.asst-thread`.
+- Le regole hanno il prefisso `.asst-screen` perché quelle originali vengono dopo nel file e le battevano (la bolla dell'utente restava bianca su bianco).
+- Build ok; provato con la stessa struttura della schermata (iniziale e chat) a 1366×680.
 ### 2026-11-28 · assistente: immagine di sfondo
 - `public/landing/assistente-sfondo.webp` (le quattro mascotte sulla luna, 512×512, data dal titolare) dietro la schermata dell'assistente: `.asst-screen::before` con l'immagine sfocata 2,5 px, `::after` con un velo bianco più forte al centro; testi grigi scuriti, schede degli agenti in vetro chiaro, barra in basso trasparente.
 - Build ok; provato con la stessa struttura della schermata a 1366×680 e 390 px (l'assistente vero si apre solo dopo l'accesso).

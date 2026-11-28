@@ -116,21 +116,56 @@
 .asst-foot { flex: none; padding: 8px 16px 14px; background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 30%); }
 .asst-foot .asst-col { gap: 6px; }
 
-/* sfondo (28/11): le quattro mascotte sulla luna, morbido e velato di bianco perché le scritte restino nere e ben leggibili.
-   L'immagine è piccola (512 px): la leggera sfocatura nasconde l'ingrandimento. Il velo è più bianco al centro, dove ci sono titolo e campo. */
+/* sfondo (28/11, rivisto): le quattro mascotte sulla luna così come sono, nitide, solo un po' scurite; scritte bianche sopra.
+   Nessun velo bianco e nessuna sfocatura (richiesta del titolare). Durante la chat lo scuro è un po' più forte per leggere i messaggi. */
+.asst-screen { overflow: hidden; color: #fff; background: #0d0d0f; }
 .asst-screen::before, .asst-screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-.asst-screen::before { inset: -24px; background: #1d1d1f url('/landing/assistente-sfondo.webp') center 72% / cover no-repeat; filter: blur(2.5px) saturate(1.05); }
-.asst-screen::after { background:
-  radial-gradient(ellipse 52% 50% at 50% 50%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.66) 62%, rgba(255, 255, 255, 0.38) 100%),
-  linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, 0) 80%, rgba(255, 255, 255, 0.45)); }
-.asst-screen { overflow: hidden; }
-.asst-screen > .asst-top, .asst-screen > .asst-home, .asst-screen > .asst-thread, .asst-screen > .asst-foot, .asst-screen > main, .asst-screen > footer, .asst-screen > div { position: relative; z-index: 1; }
-.asst-foot { background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.78) 30%); }
-.asst-home > p, .asst-agent small, .asst-more { color: #4a4a4f; }
-.asst-ghost { color: #2c2c30; }
-.asst-agent { background: rgba(255, 255, 255, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.asst-agent:hover { background: rgba(255, 255, 255, 0.85); }
-.asst-more button { text-shadow: 0 0 12px rgba(255, 255, 255, 0.9); }
+.asst-screen::before { background: #0d0d0f url('/landing/assistente-sfondo.webp') center 72% / cover no-repeat; }
+.asst-screen::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.28) 35%, rgba(0, 0, 0, 0.32) 65%, rgba(0, 0, 0, 0.6) 100%); transition: background 0.4s; }
+.asst-screen:has(.asst-thread)::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0.7)); }
+.asst-screen > .asst-top, .asst-screen > .asst-home, .asst-screen > .asst-thread, .asst-screen > .asst-foot { position: relative; z-index: 1; }
+
+/* intestazione e schermata iniziale */
+.asst-screen .asst-ghost { color: rgba(255, 255, 255, 0.86); }
+.asst-screen .asst-ghost:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.asst-screen .asst-home h1 { color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45); }
+.asst-screen .asst-home > p { color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 14px rgba(0, 0, 0, 0.5); }
+.asst-screen .asst-team { filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45)); }
+.asst-screen .asst-agent { color: #fff; background: rgba(0, 0, 0, 0.34); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.asst-screen .asst-agent:hover { background: rgba(0, 0, 0, 0.5); }
+.asst-screen .asst-agent small { color: rgba(255, 255, 255, 0.76); }
+.asst-screen .asst-more { color: rgba(255, 255, 255, 0.82); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5); }
+.asst-screen .asst-more button:hover { color: #fff; }
+.asst-screen .asst-input { background: rgba(255, 255, 255, 0.94); box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.55); }
+.asst-screen .asst-input:focus-within { background: #fff; }
+
+/* conversazione: testi chiari, riquadri in vetro scuro, i riquadri chiari (domanda fatta, errore) restano scuri dentro */
+.asst-screen .asst-foot { background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.35) 40%); }
+.asst-screen .asst-note { color: rgba(255, 255, 255, 0.62); }
+.asst-screen .asst-thread .text-ink { color: #fff; }
+.asst-screen .asst-thread .text-ink-2 { color: rgba(255, 255, 255, 0.74); }
+.asst-screen .asst-thread .text-ink-2\/80 { color: rgba(255, 255, 255, 0.66); }
+.asst-screen .asst-thread .text-ink-2\/60 { color: rgba(255, 255, 255, 0.5); }
+.asst-screen .asst-user { color: #fff; background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.asst-screen .asst-data { color: rgba(255, 255, 255, 0.76); }
+.asst-screen .asst-data li { border-top-color: rgba(255, 255, 255, 0.12); }
+.asst-screen .asst-agentnow { color: rgba(255, 255, 255, 0.76); }
+.asst-screen .asst-agentname span { color: #1d1d1f; }
+.asst-screen .asst-steps-title { color: rgba(255, 255, 255, 0.6); }
+.asst-screen .asst-st { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.asst-screen .asst-st-done { background: #fff; color: #1d1d1f; }
+.asst-screen .asst-st-ask { background: #f1e21b; color: #1d1d1f; }
+.asst-screen .asst-st-skip { color: rgba(255, 255, 255, 0.5); }
+.asst-screen .asst-st-todo { background: transparent; border-color: rgba(255, 255, 255, 0.3); }
+.asst-screen .asst-prompt { background: rgba(0, 0, 0, 0.38); border-color: rgba(255, 255, 255, 0.16); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.asst-screen .asst-field { color: #1d1d1f; }
+.asst-screen .asst-go { background: #f1e21b; color: #1d1d1f; }
+.asst-screen .asst-chip { background: rgba(255, 255, 255, 0.92); color: #1d1d1f; }
+.asst-screen .asst-chip:hover { background: #fff; }
+.asst-screen .asst-alert { background: rgba(254, 226, 226, 0.95); }
+.asst-screen .asst-alert, .asst-screen .asst-alert .text-ink, .asst-screen .asst-alert .text-ink-2 { color: #7f1d1d; }
+.asst-screen .asst-done, .asst-screen .asst-done .text-ink { color: #1d1d1f; }
+.asst-screen .asst-done .text-ink-2 { color: #515154; }
 .asst-note { text-align: center; font-size: 11px; color: #a1a1a6; }
 
 .asst-input { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 20px; border-radius: 28px; background: #f4f4f5; border: 1px solid transparent; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; }
