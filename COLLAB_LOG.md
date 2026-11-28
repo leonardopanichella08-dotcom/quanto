@@ -6,7 +6,7 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| — | — | — | — |
+| QUANTO (chat principale) | 28/11 | assistente: `index.css` (sfondo), `public/landing/assistente-sfondo.webp` | immagine larga intera |
 
 ## Diario
 ### 2026-11-28 · assistente: sfondo non più ingrandito
