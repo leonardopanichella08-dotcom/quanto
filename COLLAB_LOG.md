@@ -6,9 +6,12 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| QUANTO (chat principale) | 28/11 | assistente a tutto schermo: `index.css` (stili `.asst-*`), `public/landing/` | immagine di sfondo |
+| — | — | — | — |
 
 ## Diario
+### 2026-11-28 · assistente: immagine di sfondo
+- `public/landing/assistente-sfondo.webp` (le quattro mascotte sulla luna, 512×512, data dal titolare) dietro la schermata dell'assistente: `.asst-screen::before` con l'immagine sfocata 2,5 px, `::after` con un velo bianco più forte al centro; testi grigi scuriti, schede degli agenti in vetro chiaro, barra in basso trasparente.
+- Build ok; provato con la stessa struttura della schermata a 1366×680 e 390 px (l'assistente vero si apre solo dopo l'accesso).
 ### 2026-11-27 · homepage: tutto più piccolo e più lontano dai bordi
 - Solo `Landing.css` (blocco «27 novembre (2)» in coda): contenuto largo al massimo 1080 px con margini laterali fino a 88 px, titoli, testi, pulsanti, riquadri, carta della pratica, agenti, prezzi e domande ridotti del 10-25%, spazi tra le sezioni più corti. I riquadri a 1280 px passano da ~720 a 516 px di altezza (900 px di larghezza).
 - Build ok; provato nel browser a 1280×720.

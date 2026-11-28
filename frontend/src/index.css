@@ -115,6 +115,22 @@
 .asst-col { width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
 .asst-foot { flex: none; padding: 8px 16px 14px; background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 30%); }
 .asst-foot .asst-col { gap: 6px; }
+
+/* sfondo (28/11): le quattro mascotte sulla luna, morbido e velato di bianco perché le scritte restino nere e ben leggibili.
+   L'immagine è piccola (512 px): la leggera sfocatura nasconde l'ingrandimento. Il velo è più bianco al centro, dove ci sono titolo e campo. */
+.asst-screen::before, .asst-screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.asst-screen::before { inset: -24px; background: #1d1d1f url('/landing/assistente-sfondo.webp') center 72% / cover no-repeat; filter: blur(2.5px) saturate(1.05); }
+.asst-screen::after { background:
+  radial-gradient(ellipse 52% 50% at 50% 50%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.66) 62%, rgba(255, 255, 255, 0.38) 100%),
+  linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, 0) 80%, rgba(255, 255, 255, 0.45)); }
+.asst-screen { overflow: hidden; }
+.asst-screen > .asst-top, .asst-screen > .asst-home, .asst-screen > .asst-thread, .asst-screen > .asst-foot, .asst-screen > main, .asst-screen > footer, .asst-screen > div { position: relative; z-index: 1; }
+.asst-foot { background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.78) 30%); }
+.asst-home > p, .asst-agent small, .asst-more { color: #4a4a4f; }
+.asst-ghost { color: #2c2c30; }
+.asst-agent { background: rgba(255, 255, 255, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.asst-agent:hover { background: rgba(255, 255, 255, 0.85); }
+.asst-more button { text-shadow: 0 0 12px rgba(255, 255, 255, 0.9); }
 .asst-note { text-align: center; font-size: 11px; color: #a1a1a6; }
 
 .asst-input { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 20px; border-radius: 28px; background: #f4f4f5; border: 1px solid transparent; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; }
