@@ -6,7 +6,7 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| — | — | — | — |
+| QUANTO (chat principale) | 28/11 | assistente: `index.css` (sfondo) | immagine non ingrandita, bordi neri sfumati |
 
 ## Diario
 ### 2026-11-28 · assistente: sfondo senza velo bianco, testi bianchi
