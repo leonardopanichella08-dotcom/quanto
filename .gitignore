@@ -34,3 +34,6 @@ dist/
 # --- Vercel e log locali
 .vercel/
 *.log
+
+# --- strategia riservata (numeri, raccolta, valutazioni): il repository e pubblico, resta solo in locale
+docs/riservato/

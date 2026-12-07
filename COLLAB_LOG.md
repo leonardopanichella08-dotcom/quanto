@@ -6,7 +6,7 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| — | — | — | — |
+| QUANTO (chat principale) | 07/12 | dossier, riassunto, manuale, FAQ, homepage, visione, listino (`tokens.py`) | allineamento al pitch v12 |
 
 ## Diario
 ### 2026-11-28 · assistente: nuova immagine larga, mai ritagliata ai lati
