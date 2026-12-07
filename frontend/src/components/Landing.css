@@ -923,3 +923,38 @@ html:has(.qt-land) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .qt-land .price { padding-left: 18px; padding-right: 18px; }
 @media (max-width: 860px) { .qt-land .prices { max-width: 420px; grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .qt-land .hero h1 { font-size: clamp(25px, 7.4vw, 36px); line-height: 1.06; } }
+
+/* ================================================================== 7 dicembre (2): la luna a tutto schermo in apertura, scene nei riquadri */
+/* l'immagine è larga quanto lo schermo e appoggiata in basso: mai ritagliata ai lati; sopra, il cielo continua nel nero e ospita il titolo */
+.qt-land .hero.moon { position: relative; display: block; min-height: max(100svh, calc(54.9vw + 100px)); background: #060606; color: #fff; overflow: hidden; }
+.qt-land .moon-img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%); mask-image: linear-gradient(180deg, transparent, #000 14%); }
+.qt-land .hero.moon::after { content: ''; position: absolute; inset: 0 0 auto; height: 460px; background: radial-gradient(ellipse 50% 60% at 50% 42%, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0) 100%); pointer-events: none; }
+.qt-land .hero.moon .hero-inner { z-index: 1; padding-top: clamp(88px, 7.4vw, 150px); }
+.qt-land .hero.moon h1 { font-size: clamp(34px, 3.6vw, 62px); line-height: 1.06; }
+.qt-land .hero.moon .hero-sub { max-width: none; margin-top: 14px; color: rgba(255, 255, 255, 0.86); }
+.qt-land .hero.moon .hero-ctas { margin-top: 20px; }
+.qt-land .hero.moon .hero-link { color: #fff; }
+.qt-land .qt-nav:not(.is-glass) { color: #fff; }
+
+/* riquadri con le scene: la foto riempie la cornice, scritta bianca sopra una sfumatura scura */
+.qt-land .bento { margin-top: 72px; }
+.qt-land .tile.scene { box-shadow: none; color: #fff; }
+.qt-land .tile.scene .tile-img { inset: 0; }
+.qt-land .tile.scene .tile-img::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.68)); }
+.qt-land .tile.scene .tile-img img { object-fit: cover; animation: none; }
+.qt-land .tile-team.scene .tile-img img { object-position: 52% 60%; }
+.qt-land .tile-mas.scene .tile-img img { object-position: 50% 62%; }
+.qt-land .tile-mas2.scene .tile-img img { object-position: 50% 52%; }
+.qt-land .tile.scene figcaption span { color: rgba(255, 255, 255, 0.82); }
+
+@media (max-width: 720px) {
+  /* telefono: testo e, sotto, la scena intera */
+  .qt-land .hero.moon { min-height: 0; padding-bottom: 54.9vw; }
+  .qt-land .hero.moon .hero-inner { padding-top: 116px; padding-bottom: 8px; }
+  .qt-land .hero.moon h1 { font-size: clamp(27px, 8.4vw, 38px); line-height: 1.1; text-wrap: balance; }
+  .qt-land .hero.moon .ln, .qt-land .hero.moon .ln > span { display: inline; }
+  .qt-land .hero.moon .ln::after { content: ' '; }
+  .qt-land .hero.moon .hero-sub { max-width: 34ch; }
+  .qt-land .hero.moon::after { display: none; }
+  .qt-land .bento { margin-top: 28px; }
+}

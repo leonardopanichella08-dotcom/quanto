@@ -5,12 +5,11 @@ import './AgentPage.css'
 
 /* La pagina di un agente: come lavora davvero, passo per passo. I contenuti vengono dal documento degli agenti (docs/agenti/I_tre_agenti.md)
    e dal codice (measures.py, allocation_engine.py, deterministic_engine.py, templates): gli esempi sono «numeri di scuola» dichiarati come tali.
-   I video sono quelli del portale (tutorial), in loop e senza controlli. */
+   In apertura una scena con l'ambiente (mai l'agente ritagliato), sempre intera. Niente video (7/12). */
 export const AGENT_PAGES = {
   fiuto: {
-    name: 'Fiuto', role: 'Agevolazioni', n: 1, img: '/landing/mascotte-fiuto.webp',
+    name: 'Fiuto', role: 'Agevolazioni', n: 1, img: '/landing/mascotte-fiuto.webp', scene: { src: '/landing/scena-fiuto.webp', w: 928, h: 1152, alt: 'Fiuto saluta alla reception' },
     line: 'Trova le agevolazioni che spettano all’impresa: esoneri sulle assunzioni, crediti d’imposta, incentivi.',
-    video: 'tutorial-t02', videoNote: 'Il profilo: i documenti dell’impresa diventano dati, ognuno con la sua fonte.',
     steps: [
       ['Legge l’impresa', 'Tipo di impresa, regione, dipendenti, DURC: dai documenti già caricati. Se un dato manca lo chiede, non lo indovina.'],
       ['Controlla le misure', '13 misure in 6 famiglie, ognuna con la fonte e il grado di verifica. Ogni misura esce applicabile, da verificare, non applicabile o scaduta.'],
@@ -22,9 +21,8 @@ export const AGENT_PAGES = {
     rules: ['Le misure «da verificare» non entrano mai nei totali.', 'Nessun importo senza una fonte scritta.', 'Le misure regionali si cercano nel catalogo, filtrate per la regione dell’impresa.'],
   },
   riparto: {
-    name: 'Riparto', role: 'Allocazione', n: 2, img: '/landing/mascotte-riparto.webp',
+    name: 'Riparto', role: 'Allocazione', n: 2, img: '/landing/mascotte-riparto.webp', scene: { src: '/landing/scena-ufficio.webp', w: 1376, h: 768, alt: 'Riparto in ufficio con gli altri agenti' },
     line: 'Decide quale agevolazione paga quale spesa, senza mai contare due volte la stessa voce.',
-    video: 'tutorial-t08', videoNote: 'Allocazione: chi paga cosa. La stima dell’anno e il piano, nel portale.',
     steps: [
       ['Compone le spese dell’anno', 'Dal budget dell’azienda, dal piano degli investimenti o dalla previsione sul bilancio. Ogni riga dice da dove viene.'],
       ['Giudica ogni bando', 'Apertura, spese ammesse, settore, territorio, dimensione. Un solo «no» e il bando è non adatto, con il motivo scritto.'],
@@ -36,9 +34,8 @@ export const AGENT_PAGES = {
     rules: ['Solo i bandi adatti entrano nella somma.', 'Una spesa non si copre oltre il 100%.', 'Il valore atteso si calcola solo con probabilità e costi indicati da una persona.'],
   },
   spunta: {
-    name: 'Spunta', role: 'Budget', n: 3, img: '/landing/mascotte-spunta.webp',
+    name: 'Spunta', role: 'Budget', n: 3, img: '/landing/mascotte-spunta.webp', scene: { src: '/landing/scena-spunta.webp', w: 928, h: 1152, alt: 'Spunta saluta in ufficio' },
     line: 'Scrive la bozza del budget dai documenti e la controlla con 60 criteri, prima che lo faccia l’ente.',
-    video: 'tutorial-t12', videoNote: 'Il budget e i 60 criteri: la bozza nata dall’azienda e il controllo voce per voce.',
     steps: [
       ['Parte dall’azienda', 'Personale persona per persona (RAL, livello, contratto, quota di tempo) e le altre spese con importo, fonte e documento.'],
       ['Toglie ciò che il bando esclude', 'Le voci non ammesse dal bando non entrano nella bozza: non si gonfia un budget.'],
@@ -50,9 +47,8 @@ export const AGENT_PAGES = {
     rules: ['I costi ordinari non diventano costi di progetto.', 'Un’ora di lavoro non si rendiconta a due bandi.', 'Ogni esito cita la regola del bando da cui viene.'],
   },
   duo: {
-    name: 'Duo', role: 'Confronto', n: 4, img: '/landing/mascotte-duo.webp',
+    name: 'Duo', role: 'Confronto', n: 4, img: '/landing/mascotte-duo.webp', scene: { src: '/landing/scena-bosco.webp', w: 1376, h: 768, alt: 'Duo nel bosco di notte con gli altri agenti' },
     line: 'Confronta il tuo budget con quelli di chi ha già partecipato: una statistica spiegabile, non un’opinione.',
-    video: 'tutorial-t15', videoNote: 'Il Confronto: il consiglio che impara dai budget salvati.',
     steps: [
       ['Cerca chi somiglia', 'Sei livelli, dal più preciso (stessa nicchia e stesso bando) al più generale. Si usa il primo con almeno 3 budget.'],
       ['Pesa gli esiti', 'Ammesso pesa 3, presentato 1,5, bozza 1, non ammesso 0,25: i budget che hanno vinto guidano il consiglio.'],
@@ -65,18 +61,6 @@ export const AGENT_PAGES = {
   },
 }
 const ORDER = ['fiuto', 'riparto', 'spunta', 'duo']
-
-function Loop({ name }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const v = ref.current
-    if (!v || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause() }, { threshold: 0.3 })
-    io.observe(v)
-    return () => io.disconnect()
-  }, [name])
-  return <video ref={ref} key={name} className="ag-video" src={`/video/${name}.mp4`} poster={`/video/${name}.jpg`} muted loop playsInline autoPlay preload="metadata" aria-hidden="true" disablePictureInPicture />
-}
 
 function Reveal({ children, className = '', as: Tag = 'div' }) {
   const ref = useRef(null)
@@ -105,18 +89,11 @@ export default function AgentPage({ id, onHome, onAgent, onStart }) {
       </div></nav>
 
       <header className="ag-hero" key={id}>
-        <img src={a.img} alt={`${a.name}, l’agente ${a.role}`} className="ag-mascot" />
-        <div>
-          <p className="ag-kicker"><span>{a.n}</span>{a.role}</p>
-          <h1>{a.name}</h1>
-          <p className="ag-line">{a.line}</p>
-        </div>
+        <p className="ag-kicker"><span>{a.n}</span>{a.role}</p>
+        <h1>{a.name}</h1>
+        <p className="ag-line">{a.line}</p>
+        <img key={a.scene.src} src={a.scene.src} width={a.scene.w} height={a.scene.h} alt={a.scene.alt} className="ag-scene" />
       </header>
-
-      <section className="ag-sect"><div className="ag-wrap ag-media">
-        <Reveal className="ag-frame"><Loop name={a.video} /></Reveal>
-        <Reveal as="p" className="ag-note">{a.videoNote}</Reveal>
-      </div></section>
 
       <section className="ag-sect"><div className="ag-wrap">
         <Reveal as="h2">Come lavora</Reveal>
@@ -148,7 +125,7 @@ export default function AgentPage({ id, onHome, onAgent, onStart }) {
         <button className="ag-cta big" onClick={onStart}>Richiedi accesso<ArrowRight size={15} /></button>
       </div></section>
 
-      <footer className="ag-foot"><div className="ag-wrap">© 2026 QUANTO · gli esempi usano numeri di scuola; i video sono del portale.</div></footer>
+      <footer className="ag-foot"><div className="ag-wrap">© 2026 QUANTO · gli esempi usano numeri di scuola.</div></footer>
     </div>
   )
 }

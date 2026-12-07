@@ -9,6 +9,9 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-07 · scene degli agenti in homepage e nelle loro pagine
+- Homepage: apertura a tutto schermo con gli agenti sulla luna (`scena-luna.webp`, mai ritagliata ai lati), riquadri sotto con le scene.
+- `AgentPage.jsx/.css`: tolti i video, una scena intera per ogni agente (Riparto e Duo con la squadra). I video tutorial restano nell'app. Provato a 1366x680 e 390 px.
 ### 2026-12-07 · tutto allineato al pitch v12: un motore, due mercati
 - Dossier v5.0 (Moduli 3 e 18-22 riscritti, conteggi rifatti), riassunto, manuale (sezione 25), analisi dei concorrenti, agenti, nota sui video, README, CLAUDE.md, 203 FAQ.
 - Homepage: titolo nuovo, sezione «Un motore, due mercati» (`Engine.jsx/.css`), tre prezzi. «La visione» rifatta: centrata, poche parole, quattro fasi.

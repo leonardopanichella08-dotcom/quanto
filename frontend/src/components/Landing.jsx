@@ -114,19 +114,19 @@ const STEPS = [
 
 // ------------------------------------------------------------------------------------------------ riquadri con immagini sotto il titolo: schermate vere, mascotte, numeri
 const TILES = [
-  { k: 'team', img: '/landing/quattro-agenti.png', t: 'Quattro agenti.', s: 'Una squadra per ogni pratica.' },
+  { k: 'team', scene: true, img: '/landing/scena-ufficio.webp', t: 'Quattro agenti.', s: 'Una squadra per ogni pratica.' },
   { k: 'shot', img: '/landing/app-bando-regole.webp', t: 'Le regole, dal testo ufficiale.' },
   { k: 'num', n: 60, t: 'controlli per voce' },
-  { k: 'mas', img: '/landing/mascotte-fiuto.webp', t: 'Trova.' },
+  { k: 'mas', scene: true, img: '/landing/scena-fiuto.webp', t: 'Trova.' },
   { k: 'sig', t: 'Registro firmato.' },
   { k: 'shot2', img: '/landing/app-bando-fonti.webp', t: 'Ogni fonte dichiarata.' },
-  { k: 'mas2', img: '/landing/mascotte-spunta.webp', t: 'Controlla.' },
+  { k: 'mas2', scene: true, img: '/landing/scena-spunta.webp', t: 'Controlla.' },
 ]
 function Bento() {
   return (
     <div className="bento" aria-label="QUANTO in sette riquadri">
       {TILES.map((x) => (
-        <figure key={x.k} className={`tile tile-${x.k}`}>
+        <figure key={x.k} className={`tile tile-${x.k}${x.scene ? ' scene' : ''}`}>
           {x.img && <div className="tile-img"><img src={x.img} alt="" loading="eager" decoding="async" /></div>}
           {x.k === 'num' && <span className="tile-n" data-n={x.n}>{x.n}</span>}
           {x.k === 'sig' && <span className="tile-hash" aria-hidden="true">7f3a·e91c·04b2·9b1d</span>}
@@ -392,10 +392,10 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
       gsap.fromTo('.hero .ln > span', { yPercent: 110 }, { yPercent: 0, duration: 1.2, ease: 'power4.out', stagger: 0.09, delay: 0.15 })
       gsap.fromTo('.hero .after', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out', stagger: 0.1, delay: 0.6 })
       // riquadri: salgono uno dopo l'altro, le immagini scorrono piano dentro la cornice, il 60 conta, la firma si scrive
-      gsap.fromTo('.bento .tile', { opacity: 0, y: 48, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 1.1, ease: 'power4.out', stagger: 0.07, delay: 0.55 })
-      gsap.utils.toArray('.bento .tile-img img').forEach((el) => gsap.fromTo(el, { yPercent: -4 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: el.closest('.tile'), start: 'top bottom', end: 'bottom top', scrub: true } }))
+      gsap.fromTo('.bento .tile', { opacity: 0, y: 48, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 1.1, ease: 'power4.out', stagger: 0.07, scrollTrigger: { trigger: '.bento', start: 'top 88%' } })
+      gsap.utils.toArray('.bento .tile:not(.scene) .tile-img img').forEach((el) => gsap.fromTo(el, { yPercent: -4 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: el.closest('.tile'), start: 'top bottom', end: 'bottom top', scrub: true } }))
       const n = document.querySelector('.bento .tile-n')
-      if (n) { const o = { v: 0 }; gsap.fromTo(o, { v: 0 }, { v: Number(n.dataset.n), duration: 1.8, delay: 0.9, ease: 'power2.out', onUpdate: () => { n.textContent = Math.round(o.v) } }) }
+      if (n) { const o = { v: 0 }; gsap.fromTo(o, { v: 0 }, { v: Number(n.dataset.n), duration: 1.8, ease: 'power2.out', scrollTrigger: { trigger: n, start: 'top 85%' }, onUpdate: () => { n.textContent = Math.round(o.v) } }) }
 
       gsap.utils.toArray('.mask-in').forEach((el) => gsap.fromTo(el.querySelectorAll('.ln > span'), { yPercent: 110 }, { yPercent: 0, duration: 1.1, ease: 'power4.out', stagger: 0.08, scrollTrigger: { trigger: el, start: 'top 85%' } }))
       gsap.utils.toArray('.fade-in').forEach((el) => gsap.fromTo(el, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }))
@@ -450,17 +450,18 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
       </div></nav>
       {menu && <div className="nav-scrim" onClick={() => setMenu(false)} aria-hidden="true" />}
 
-      <header className="hero" id="top">
+      <header className="hero moon" id="top">
+        <img className="moon-img" src="/landing/scena-luna.webp" srcSet="/landing/scena-luna-1280.webp 1280w, /landing/scena-luna.webp 2560w" sizes="100vw" width="2560" height="1405" alt="I quattro agenti di QUANTO sulla luna" fetchPriority="high" />
         <div className="wrap hero-inner">
-          <h1>{lines(['Trasformiamo gli incentivi', 'pubblici in opportunità', 'per le imprese.'])}</h1>
+          <h1>{lines(['Trasformiamo gli incentivi pubblici', 'in opportunità per le imprese.'])}</h1>
           <p className="hero-sub after">Un motore di dati, regole e calcolo. Oggi per gli studi di commercialisti.</p>
           <div className="hero-ctas after">
             <button className="btn-cta big" onClick={() => setModal('register')}>Richiedi accesso<ArrowRight size={15} /></button>
             <a className="hero-link" href="#agenti">Conosci gli agenti<ArrowRight size={14} /></a>
           </div>
         </div>
-        <div className="wrap"><Bento /></div>
       </header>
+      <div className="wrap"><Bento /></div>
 
       <section className="sect" id="metodo"><div className="wrap">
         <h2 className="mask-in">{lines(['Tutto il lavoro di una pratica', 'di finanza agevolata.'])}</h2>
