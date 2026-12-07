@@ -115,11 +115,11 @@ const STEPS = [
 // ------------------------------------------------------------------------------------------------ riquadri con immagini sotto il titolo: schermate vere, mascotte, numeri
 const TILES = [
   { k: 'team', scene: true, img: '/landing/scena-ufficio.webp', t: 'Quattro agenti.', s: 'Una squadra per ogni pratica.' },
-  { k: 'shot', img: '/landing/app-bando-regole.webp', t: 'Le regole, dal testo ufficiale.' },
+  { k: 'shot', img: '/landing/app-riquadro-piano.webp', t: 'Quanto vale, e chi paga cosa.' },
   { k: 'num', n: 60, t: 'controlli per voce' },
   { k: 'mas', scene: true, img: '/landing/scena-fiuto.webp', t: 'Trova.' },
   { k: 'sig', t: 'Registro firmato.' },
-  { k: 'shot2', img: '/landing/app-bando-fonti.webp', t: 'Ogni fonte dichiarata.' },
+  { k: 'shot2', img: '/landing/app-riquadro-budget.webp', t: 'Il budget, voce per voce.' },
   { k: 'mas2', scene: true, img: '/landing/scena-spunta.webp', t: 'Controlla.' },
 ]
 function Bento() {
@@ -302,27 +302,35 @@ const AGENTS = [
     say: ['Ho confrontato', '2 bandi sullo stesso budget'], found: 'il primo copre di più' },
 ]
 
-// Il gestionale vero: due schermate reali della scheda di un bando, che si alternano da sole.
+// Il portale vero, dal cliente al confronto: una schermata reale per ogni passo (azienda di prova Meridiana), che si alternano da sole quando la sezione è in vista.
 const SHOTS = [
-  { src: '/landing/app-bando-regole.webp', tab: 'Le regole', text: 'Ogni bando ha la sua scheda: tipo di aiuto, regole numeriche e controlli che attivano, ognuna con la frase del testo ufficiale da cui è letta.' },
-  { src: '/landing/app-bando-fonti.webp', tab: 'Le fonti', text: 'Sotto ogni scheda le fonti consultate: atti citati, documenti ufficiali e data di lettura. Ciò che manca resta scritto come lacuna.' },
+  { src: '/landing/app-cliente.webp', tab: 'Cliente', text: 'Carichi i documenti: il profilo si compila da solo.' },
+  { src: '/landing/app-agevolazioni.webp', tab: 'Agevolazioni', text: 'Per ogni assunzione, lo sgravio che vale di più.' },
+  { src: '/landing/app-piano.webp', tab: 'Piano', text: 'Quale agevolazione copre quale spesa, e quanto vale in tutto.' },
+  { src: '/landing/app-budget.webp', tab: 'Budget', text: 'Il budget del bando, già pronto e controllato voce per voce.' },
+  { src: '/landing/app-confronto.webp', tab: 'Confronto', text: 'Il tuo budget accanto a quelli simili. Se i dati sono pochi, lo dice.' },
 ]
 function RealApp() {
   const [i, setI] = useState(0)
   const hold = useRef(0)
+  const seen = useRef(false)
+  const ref = useRef(null)
   useEffect(() => {
     if (reduced()) return undefined
-    const t = setInterval(() => { if (Date.now() - hold.current > 9000) setI((n) => (n + 1) % SHOTS.length) }, 5500)
-    return () => clearInterval(t)
+    const io = new IntersectionObserver(([e]) => { seen.current = e.isIntersecting }, { threshold: 0.3 })
+    if (ref.current) io.observe(ref.current)
+    const t = setInterval(() => { if (seen.current && Date.now() - hold.current > 11000) setI((n) => (n + 1) % SHOTS.length) }, 5500)
+    return () => { clearInterval(t); io.disconnect() }
   }, [])
   return (
-    <div className="real">
-      <div className="real-tabs" role="tablist">
-        {SHOTS.map((x, k) => <button key={x.tab} role="tab" aria-selected={k === i} className={k === i ? 'on' : ''} onClick={() => { hold.current = Date.now(); setI(k) }}>{x.tab}<i style={{ animationPlayState: k === i ? 'running' : 'paused' }} key={`${k}-${i}`} /></button>)}
+    <div className="real" ref={ref}>
+      <div className="real-tabs" role="tablist" aria-label="I passi nel portale">
+        {SHOTS.map((x, k) => <button key={x.tab} type="button" role="tab" aria-selected={k === i} className={k === i ? 'on' : ''} onClick={() => { hold.current = Date.now(); setI(k) }}><span>{k + 1}</span>{x.tab}</button>)}
       </div>
+      <p className="real-text" key={i}>{SHOTS[i].text}</p>
       <div className="real-frame">
-        <div className="real-bar"><i /><i /><i /><span>quanto · archivio dei bandi</span></div>
-        <div className="real-view">{SHOTS.map((x, k) => <img key={x.src} src={x.src} alt={`Schermata reale di QUANTO: ${x.tab.toLowerCase()} di un bando`} className={k === i ? 'on' : ''} loading="lazy" />)}</div>
+        <div className="real-bar"><i /><i /><i /><span>quanto · azienda di prova</span></div>
+        <div className="real-view">{SHOTS.map((x, k) => <img key={x.src} src={x.src} width="1888" height="1107" alt={k === i ? `Schermata di QUANTO, ${x.tab}: ${x.text}` : ''} aria-hidden={k !== i} className={k === i ? 'on' : ''} loading="lazy" />)}</div>
       </div>
     </div>
   )
@@ -470,7 +478,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
 
       <section className="sect real-sect" id="gestionale"><div className="wrap split real-split">
         <div>
-          <h2 className="mask-in">{lines(['Il gestionale,', 'com’è davvero.'])}</h2>
+          <h2 className="mask-in">{lines(['Dal cliente al budget.', 'Tutto nel portale.'])}</h2>
         </div>
         <div className="fade-in"><RealApp /></div>
       </div></section>

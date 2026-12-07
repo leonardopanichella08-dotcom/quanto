@@ -9,6 +9,8 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-07 · homepage: il portale in cinque passi
+- La sezione mostrava due schede dello stesso bando. Ora «Dal cliente al budget. Tutto nel portale.»: Cliente, Agevolazioni, Piano, Budget, Confronto, con schermate vere (`app-*.webp`, 1180x692 a 1,6x) prese dall'app locale con Meridiana. Aggiornati anche i due riquadri in alto.
 ### 2026-12-07 · scene degli agenti in homepage e nelle loro pagine
 - Homepage: apertura a tutto schermo con gli agenti sulla luna (`scena-luna.webp`, mai ritagliata ai lati), riquadri sotto con le scene.
 - `AgentPage.jsx/.css`: tolti i video, una scena intera per ogni agente (Riparto e Duo con la squadra). I video tutorial restano nell'app. Provato a 1366x680 e 390 px.

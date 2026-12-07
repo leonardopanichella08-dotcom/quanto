@@ -958,3 +958,18 @@ html:has(.qt-land) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .qt-land .hero.moon::after { display: none; }
   .qt-land .bento { margin-top: 28px; }
 }
+
+/* ================================================================== 7 dicembre (3): il portale in cinque passi, schermate intere e ferme */
+.qt-land .real-tabs { flex-wrap: wrap; margin-bottom: 0; }
+.qt-land .real-tabs button { display: inline-flex; align-items: center; gap: 7px; transition: background .4s var(--ease), color .4s var(--ease); }
+.qt-land .real-tabs button span { font: 600 11px 'JetBrains Mono', monospace; opacity: .5; }
+.qt-land .real-tabs button.on span { color: var(--yellow); opacity: 1; }
+.qt-land .real-text { max-width: none; margin: 18px auto 22px; font-size: 16px; color: var(--ink); }
+.qt-land .real-view { aspect-ratio: 1180 / 692; }
+.qt-land .real-view img, .qt-land .real-view img.on { transform: none; transition: opacity .7s var(--ease); }
+.qt-land .tile-shot .tile-img img, .qt-land .tile-shot2 .tile-img img { object-position: top left; }
+@media (max-width: 720px) {
+  .qt-land .real-tabs button { padding: 8px 12px; }
+  .qt-land .real-text { min-height: 3.2em; font-size: 15px; }
+  .qt-land .real-view { aspect-ratio: 4 / 3.05; }
+}
