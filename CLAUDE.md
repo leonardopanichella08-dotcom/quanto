@@ -71,7 +71,7 @@ per caricare documenti. Utenti di prova locali: solo su localhost, mai in produz
 - **Lingua**: interfaccia, testi, commenti e messaggi di commit in **italiano semplice**. Frasi brevi, esempi concreti.
 - **UI**: minimale, stile Apple; spiegazioni dietro una «i», sezioni di base chiuse; ogni pulsante dice cosa fa e lo fa davvero; niente scorrimenti o
   riselezioni inutili (ogni azione porta al punto giusto). Homepage e «La visione»: solo i colori del marchio (bianco, nero, grigi neutri,
-  giallo **#F1E21B**; **niente blu**), apertura a tutto schermo con gli agenti sulla luna (`scena-luna.webp`, larga quanto lo schermo, mai ritagliata ai lati, titolo nel cielo; 7/12), sotto i riquadri con immagini (scene degli agenti e schermate vere), pochi testi grigi, animazioni GSAP che mostrano il lavoro, barra in vetro liquido che sparisce scendendo,
+  giallo **#F1E21B**; **niente blu**), apertura a tutto schermo con gli agenti sulla luna (`luna-1280/2560/3840.webp`, dall'originale 4K, larga quanto lo schermo, mai ritagliata ai lati, titolo nel cielo; 7/12), sotto i riquadri con immagini (scene degli agenti e schermate vere), pochi testi grigi, animazioni GSAP che mostrano il lavoro, barra in vetro liquido che sparisce scendendo,
   niente logo «Q» giallo da nessuna parte, né in app né come favicon (solo la scritta: `public/brand/favicon.svg` si inverte col tema scuro), poche parole.
   Mascotte dei 4 agenti in `public/landing/mascotte-*.webp` (sfondo tolto): Fiuto = Agevolazioni, Riparto = Allocazione, Spunta = Budget, Duo = Confronto.
   Le schermate «vere» del gestionale stanno in `public/landing/app-*.webp`: si rifanno dall'app reale, mai inventate. Il video dei 4 agenti parte da solo, in loop, senza controlli. FAQ: 8 in pagina; tutte (oltre 200) in

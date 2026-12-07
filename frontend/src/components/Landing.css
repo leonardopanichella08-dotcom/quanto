@@ -926,7 +926,7 @@ html:has(.qt-land) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ================================================================== 7 dicembre (2): la luna a tutto schermo in apertura, scene nei riquadri */
 /* l'immagine è larga quanto lo schermo e appoggiata in basso: mai ritagliata ai lati; sopra, il cielo continua nel nero e ospita il titolo */
-.qt-land .hero.moon { position: relative; display: block; min-height: max(100svh, calc(54.9vw + 100px)); background: #060606; color: #fff; overflow: hidden; }
+.qt-land .hero.moon { position: relative; display: block; min-height: max(100svh, calc(56.25vw + 100px)); background: #060606; color: #fff; overflow: hidden; }
 .qt-land .moon-img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%); mask-image: linear-gradient(180deg, transparent, #000 14%); }
 .qt-land .hero.moon::after { content: ''; position: absolute; inset: 0 0 auto; height: 460px; background: radial-gradient(ellipse 50% 60% at 50% 42%, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0) 100%); pointer-events: none; }
 .qt-land .hero.moon .hero-inner { z-index: 1; padding-top: clamp(88px, 7.4vw, 150px); }
@@ -949,7 +949,7 @@ html:has(.qt-land) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 @media (max-width: 720px) {
   /* telefono: testo e, sotto, la scena intera */
-  .qt-land .hero.moon { min-height: 0; padding-bottom: 54.9vw; }
+  .qt-land .hero.moon { min-height: 0; padding-bottom: 56.25vw; }
   .qt-land .hero.moon .hero-inner { padding-top: 116px; padding-bottom: 8px; }
   .qt-land .hero.moon h1 { font-size: clamp(27px, 8.4vw, 38px); line-height: 1.1; text-wrap: balance; }
   .qt-land .hero.moon .ln, .qt-land .hero.moon .ln > span { display: inline; }

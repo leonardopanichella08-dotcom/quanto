@@ -459,7 +459,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
       {menu && <div className="nav-scrim" onClick={() => setMenu(false)} aria-hidden="true" />}
 
       <header className="hero moon" id="top">
-        <img className="moon-img" src="/landing/scena-luna.webp" srcSet="/landing/scena-luna-1280.webp 1280w, /landing/scena-luna.webp 2560w" sizes="100vw" width="2560" height="1405" alt="I quattro agenti di QUANTO sulla luna" fetchPriority="high" />
+        <img className="moon-img" src="/landing/luna-2560.webp" srcSet="/landing/luna-1280.webp 1280w, /landing/luna-2560.webp 2560w, /landing/luna-3840.webp 3840w" sizes="100vw" width="3840" height="2160" alt="I quattro agenti di QUANTO sulla luna" fetchPriority="high" />
         <div className="wrap hero-inner">
           <h1>{lines(['Trasformiamo gli incentivi pubblici', 'in opportunità per le imprese.'])}</h1>
           <p className="hero-sub after">Un motore di dati, regole e calcolo. Oggi per gli studi di commercialisti.</p>

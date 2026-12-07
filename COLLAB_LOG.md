@@ -9,6 +9,8 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-07 · homepage: luna in 4K
+- Apertura con `luna-1280/2560/3840.webp` dall originale 4K del titolare, al posto di `scena-luna`.
 ### 2026-12-07 · homepage: il portale in cinque passi
 - La sezione mostrava due schede dello stesso bando. Ora «Dal cliente al budget. Tutto nel portale.»: Cliente, Agevolazioni, Piano, Budget, Confronto, con schermate vere (`app-*.webp`, 1180x692 a 1,6x) prese dall'app locale con Meridiana. Aggiornati anche i due riquadri in alto.
 ### 2026-12-07 · scene degli agenti in homepage e nelle loro pagine
