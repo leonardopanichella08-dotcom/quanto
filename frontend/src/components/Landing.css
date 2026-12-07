@@ -926,7 +926,7 @@ html:has(.qt-land) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ================================================================== 7 dicembre (2): la luna a tutto schermo in apertura, scene nei riquadri */
 /* l'immagine è larga quanto lo schermo e appoggiata in basso: mai ritagliata ai lati; sopra, il cielo continua nel nero e ospita il titolo */
-.qt-land .hero.moon { position: relative; display: block; min-height: max(100svh, calc(56.25vw + 100px)); background: #060606; color: #fff; overflow: hidden; }
+.qt-land .hero.moon { position: relative; display: block; min-height: max(100svh, calc(56.28vw + 40px)); background: #060606; color: #fff; overflow: hidden; }
 .qt-land .moon-img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%); mask-image: linear-gradient(180deg, transparent, #000 14%); }
 .qt-land .hero.moon::after { content: ''; position: absolute; inset: 0 0 auto; height: 460px; background: radial-gradient(ellipse 50% 60% at 50% 42%, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0) 100%); pointer-events: none; }
 .qt-land .hero.moon .hero-inner { z-index: 1; padding-top: clamp(88px, 7.4vw, 150px); }

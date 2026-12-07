@@ -9,6 +9,8 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-07 · homepage: nuova foto della luna
+- Apertura con `luna-agenti.webp` (1672x941, scelta dal titolare: agenti più piccoli, stelle a fuoco) al posto della versione 4K.
 ### 2026-12-07 · homepage: luna in 4K
 - Apertura con `luna-1280/2560/3840.webp` dall originale 4K del titolare, al posto di `scena-luna`.
 ### 2026-12-07 · homepage: il portale in cinque passi
