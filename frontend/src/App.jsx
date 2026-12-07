@@ -13,6 +13,7 @@ import Profile from './components/Profile'
 import Landing from './components/Landing'
 import Vision from './components/Vision'
 import AgentPage from './components/AgentPage'
+import SupplyPage from './components/SupplyPage'
 import Sidebar, { MobileBar } from './components/Sidebar'
 import { NeedClient } from './components/Clients'
 import { ArrowLeft, BookOpen, Calculator, GitCompare, HandCoins, Library, ShieldCheck, Split, User } from 'lucide-react'
@@ -59,7 +60,7 @@ function AppInner({ bridge }) {
   const [pwOpen, setPwOpen] = useState(false)
   const [notice, setNotice] = useState(null)               // avvisi dopo aver aggiunto voci da documenti o dalla bozza
   const [templateOpen, setTemplateOpen] = useState(false) // arrivo dall'Allocazione: la bozza dal profilo si apre già
-  const [tab, setTab] = useState(TABS.some(([id]) => id === params.get('tab')) || params.get('tab') === 'hq' ? params.get('tab') : 'bandi')
+  const [tab, setTab] = useState(TABS.some(([id]) => id === params.get('tab')) || ['hq', 'supply'].includes(params.get('tab')) ? params.get('tab') : 'bandi')
   const [bandi, setBandi] = useState([])
   const [bando, setBando] = useState(null)
   const [budgetSet, setBudgetSet] = useState(null)       // i budget dei bandi ricavati dall'allocazione: {fiscal_year, budgets:[…], ok, active}
@@ -336,9 +337,10 @@ function AppInner({ bridge }) {
   const labData = replay || validation
   const isOwner = !!user?.is_owner
 
-  if (!user && tab === 'visione') return <Vision onGoHome={() => nav.go('bandi')} onStart={() => nav.go('bandi')} />
+  if (tab === 'supply') return <SupplyPage onHome={() => nav.go('bandi')} />
+  if (!user && tab === 'visione') return <Vision onGoHome={() => nav.go('bandi')} onStart={() => nav.go('bandi')} onSupply={() => nav.go('supply')} />
   if (!user && String(tab).startsWith('agente-')) return <AgentPage id={tab.slice(7)} onHome={() => nav.go('bandi')} onAgent={(id) => nav.go(`agente-${id}`)} onStart={() => { window.location.hash = 'richiedi'; nav.go('bandi') }} />
-  if (!user && tab !== 'auditor') return <Landing onLogin={setUser} onAuditor={() => setTab('auditor')} onVision={() => nav.go('visione')} onAgent={(id) => nav.go(`agente-${id}`)} />
+  if (!user && tab !== 'auditor') return <Landing onLogin={setUser} onAuditor={() => setTab('auditor')} onVision={() => nav.go('visione')} onSupply={() => nav.go('supply')} onAgent={(id) => nav.go(`agente-${id}`)} />
 
   return (
     <NavContext.Provider value={nav}>

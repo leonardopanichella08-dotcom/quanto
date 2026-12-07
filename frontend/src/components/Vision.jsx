@@ -6,7 +6,7 @@ import './Vision.css'
 
 /* «La visione»: stesso linguaggio della homepage (bianco, nero, giallo #F1E21B, tutto al centro, poche parole) e stessi messaggi del pitch v12.
    Ogni blocco compare quando entra in vista; con «riduci movimento» è già fermo. */
-function Reveal({ children, className = '', as: Tag = 'div' }) {
+export function Reveal({ children, className = '', as: Tag = 'div' }) {
   const ref = useRef(null)
   const [inView, setInView] = useState(false)
   useEffect(() => {
@@ -23,7 +23,7 @@ function Reveal({ children, className = '', as: Tag = 'div' }) {
 const SECTIONS = [['apertura', 'Il problema'], ['calcolo', 'L’idea'], ['motore', 'Un motore, due mercati'], ['visione', 'La visione'], ['promesse', 'Cosa non promettiamo'], ['chiusura', 'Inizia']]
 const PHASES = ['Finanza agevolata', 'Motore agentico e previsionale', 'Motore privato di ogni studio', 'Infrastruttura per studi, gestionali e fornitori']
 
-export default function Vision({ onGoHome, onStart }) {
+export default function Vision({ onGoHome, onStart, onSupply }) {
   const [active, setActive] = useState(0)
   const [glass, setGlass] = useState(false)
   useEffect(() => {
@@ -64,7 +64,7 @@ export default function Vision({ onGoHome, onStart }) {
 
       <section className="v-sect" id="motore"><div className="v-wrap">
         <Reveal as="h2">Un motore, due mercati.</Reveal>
-        <Reveal><Engine /></Reveal>
+        <Reveal><Engine onProfessional={onGoHome} onSupply={onSupply} /></Reveal>
       </div></section>
 
       <section className="v-sect" id="visione"><div className="v-wrap">

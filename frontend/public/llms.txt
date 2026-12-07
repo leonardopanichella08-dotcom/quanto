@@ -1,7 +1,9 @@
 # QUANTO
 
-> Piattaforma per studi di commercialisti e boutique di finanza agevolata: trova le agevolazioni adatte a ogni impresa cliente, ne legge le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici. Quattro agenti in ordine: Agevolazioni, Allocazione, Budget, Confronto. Nessuna cifra è decisa da un modello linguistico.
+> Un motore di dati, regole e calcolo che trasforma gli incentivi pubblici in opportunità per le imprese. QUANTO Professional, per studi di commercialisti e consulenti, trova le agevolazioni adatte a ogni impresa cliente, ne legge le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici. Quattro agenti in ordine: Agevolazioni, Allocazione, Budget, Confronto. Nessuna cifra è decisa da un modello linguistico.
+
+QUANTO Supply, per i fornitori B2B, è in validazione e non è ancora attivo: https://quanto-self.vercel.app/?tab=supply
 
 ## Documenti
 
-- [Domande frequenti (200)](https://quanto-self.vercel.app/faq.md): come funziona QUANTO, documenti letti, ricerca delle agevolazioni, budget e 60 criteri, sicurezza, prezzi e limiti.
+- [Domande frequenti (203)](https://quanto-self.vercel.app/faq.md): come funziona QUANTO, documenti letti, ricerca delle agevolazioni, budget e 60 criteri, sicurezza, prezzi e limiti.

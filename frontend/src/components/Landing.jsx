@@ -343,7 +343,7 @@ const VERBS = [
   ['Controlla', '60 criteri, prima che lo faccia l’ente.'],
 ]
 
-export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
+export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgent }) {
   const root = useRef(null)
   const [modal, setModalRaw] = useState(null)
   const setModal = (m) => { if (m === 'register') visit('cta', 'Richiedi accesso'); setModalRaw(m) }
@@ -523,7 +523,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
 
       <section className="sect" id="motore"><div className="wrap">
         <h2 className="mask-in">{lines(['Un motore,', 'due mercati.'])}</h2>
-        <div className="fade-in"><Engine /></div>
+        <div className="fade-in"><Engine onProfessional={() => document.getElementById('agenti')?.scrollIntoView()} onSupply={onSupply} /></div>
       </div></section>
 
       <section className="sect" id="prezzi"><div className="wrap">
@@ -586,6 +586,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
       <footer className="qt-foot"><div className="wrap row">
         <span className="copy">© 2026 QUANTO</span>
         <button onClick={onVision}>La visione</button>
+        <button onClick={onSupply}>Supply</button>
         <button onClick={onAuditor}><ShieldCheck size={14} />Sei un revisore?</button>
         <span className="sp" />
         <button onClick={() => setModal('login')}><Lock size={13} />Accedi</button>
