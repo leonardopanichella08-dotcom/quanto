@@ -9,6 +9,8 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-07 · «Un motore, due mercati» più piccola
+- Tolto il blocco giallo: il motore comune è solo testo sotto un puntino. Sezione da 900 a 680 px. Solo `Engine.css`.
 ### 2026-12-07 · «Un motore, due mercati» rifatta e pagina di QUANTO Supply
 - `Engine.jsx/.css`: riquadri cliccabili con un disegno animato (voci controllate, imprese che si accendono) e fili verso il motore. Nuova `SupplyPage.jsx/.css`, anche da `/?tab=supply`. Provato a 1280 e 390 px.
 ### 2026-12-07 · homepage: nuova foto della luna
