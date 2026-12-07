@@ -2,6 +2,22 @@
 
 Analisi del 24 ottobre 2026. Ogni dato sui concorrenti viene dalle loro pagine o da articoli pubblici (le fonti sono in fondo); sono **dichiarazioni di parte, non verificate**. Dove un dato non si è trovato lo dico.
 
+## 0. Aggiornamento del 7 dicembre 2026: due linee, due tipi di concorrenti
+
+QUANTO è un motore con due canali: **Professional** (studi, in produzione) e **Supply** (fornitori B2B, da validare). I concorrenti cambiano secondo la linea. La mappa riprende il pitch v12: le posizioni sono stimate sulle funzioni **dichiarate** e vanno verificate provando i prodotti.
+
+| Tipo | Chi | Linea |
+|---|---|---|
+| Portali e monitoraggio dei bandi | Incentivi.gov.it, Incentivato, MiFinanzio, Rete Agevolazioni, Agevolando, Bandifly | Professional |
+| Piattaforme di finanza agevolata | Bandit, Bando Easy, BandoSubito, Fundo.one, Sinergest Jump, Bandofacile, BandoPilot, Muffin; all'estero Instrumentl (USA) e Granter (Portogallo) | Professional |
+| Gestionali per studi e imprese | TeamSystem, Zucchetti, Wolters Kluwer, Sage, Intuit | Professional; anche possibili partner |
+| Chi lo fa a mano | Consulenti, bandifici, IA generica con Excel | Professional |
+| Vendita e contatti B2B | Agenzie di lead generation e di marketing, appuntamenti, CRM e marketing automation, reti commerciali | Supply (indiretti) |
+
+**La differenza da dimostrare.** Professional: il calcolo, cioè quale spesa è ammessa, quanto si finanzia, quale budget costruire e verificare. Supply: un motivo d'acquisto verificato, non un elenco di contatti. Non diciamo di essere gli unici: Bandit, Fundo.one e Sinergest Jump vanno provati prima di affermare che non calcolano il budget.
+
+*Le sezioni seguenti sono l'analisi del 24 ottobre e riguardano Professional.*
+
 ## 1. Il mercato in breve
 - **La domanda esiste, la conversione no.** Unioncamere: nel 2024 solo il **5,21%** delle imprese italiane ha ottenuto un contributo pubblico tramite bandi (citato da EconomyUp).
 - **Il portale pubblico copre già la scoperta.** incentivi.gov.it (MIMIT): oltre **1.000** incentivi, **374** amministrazioni, valore complessivo oltre **56 miliardi €** (comunicato del 4 aprile 2024), con chatbot AI, calendario e area personale. È gratuito: chi vende solo «trova i bandi» compete con lo Stato.
@@ -36,11 +52,11 @@ Analisi del 24 ottobre 2026. Ogni dato sui concorrenti viene dalle loro pagine o
 
 ### Visione
 - **Concorrenti:** marketplace e gestionale «end-to-end» con il professionista come canale di vendita di servizi.
-- **QUANTO:** infrastruttura di verifica e di decisione che rende il commercialista **più preciso**, senza vendere consulenza esterna.
+- **QUANTO:** un motore di calcolo e decisione che collega imprese, professionisti, fornitori e incentivi pubblici; per lo studio, un motore privato che lo rende **più preciso**, senza consulenza esterna.
 
 ### Modello
 - **Concorrenti:** abbonamento PRO per professionisti più lead e consulenza degli affiliati (BandoSubito, incentivimpresa.it); licenza di gruppo con distribuzione sulla base installata (TeamSystem).
-- **QUANTO:** piano mensile o annuale con token di consumo (oggi tutto gratuito in fase di prova), nessuna consulenza.
+- **QUANTO:** Professional: abbonamento e token (oggi tutto gratuito in fase di prova), nessuna consulenza. Supply, da validare: prezzo per campagna più servizio gestito.
 
 ## 4. Lo spazio libero e i rischi
 

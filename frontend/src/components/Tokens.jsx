@@ -38,7 +38,8 @@ function PlanLine({ t }) {
   const p = t.plan
   return (
     <p className="text-sm text-ink-2">
-      <span className="font-medium text-ink">Il piano: {eur(p.monthly_eur)} al mese</span> oppure <span className="font-medium text-ink">{eur(p.yearly_eur)} all’anno</span> (risparmi {eur(p.yearly_saving_eur)}), con {p.tokens_per_month} token al mese inclusi.
+      <span className="font-medium text-ink">Piano Studio: {eur(p.monthly_eur)} al mese</span> oppure <span className="font-medium text-ink">{eur(p.yearly_eur)} all’anno</span> (risparmi {eur(p.yearly_saving_eur)}), con {p.tokens_per_month} token al mese inclusi.
+      {p.pro && <>Studio Pro: {eur(p.pro.monthly_eur)} al mese o {eur(p.pro.yearly_eur)} all’anno, con {p.pro.tokens_per_month} token al mese{p.pro.active ? '' : ' (non ancora attivabile)'}. </>}
       Quando finiscono, <span className="font-medium text-ink">10 token in più costano {eur(t.packs[0].price_eur)}</span>.
     </p>
   )

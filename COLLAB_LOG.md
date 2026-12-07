@@ -6,9 +6,15 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| QUANTO (chat principale) | 07/12 | dossier, riassunto, manuale, FAQ, homepage, visione, listino (`tokens.py`) | allineamento al pitch v12 |
+| — | — | — | — |
 
 ## Diario
+### 2026-12-07 · tutto allineato al pitch v12: un motore, due mercati
+- Dossier v5.0 (Moduli 3 e 18-22 riscritti, conteggi rifatti), riassunto, manuale (sezione 25), analisi dei concorrenti, agenti, nota sui video, README, CLAUDE.md, 203 FAQ.
+- Homepage: titolo nuovo, sezione «Un motore, due mercati» (`Engine.jsx/.css`), tre prezzi. «La visione» rifatta: centrata, poche parole, quattro fasi.
+- Listino in `tokens.py`: Studio, Studio Pro (non ancora attivabile), ricarica a 149 €. Tutto resta gratuito.
+- `docs/riservato/` è esclusa da git: il repository è pubblico.
+- Test: `test_tokens` e `test_hq_bandi`. Suite completa non rifatta (disco C: pieno). **Da fare: la CI segna errore nei test del backend almeno dal 10 novembre, trovare la causa.**
 ### 2026-11-28 · assistente: nuova immagine larga, mai ritagliata ai lati
 - `assistente-sfondo.webp` sostituita con l'immagine larga del titolare (1693×929). `.asst-screen::before` largo il 100% con `aspect-ratio: 1693/929`, centrato in altezza sul nero; sfumano solo i bordi alto e basso. Su telefono resta una striscia al centro. Velo scuro al centro un po' più ampio per i collegamenti in basso.
 - Build ok; provato a 1366×680 e 390 px.

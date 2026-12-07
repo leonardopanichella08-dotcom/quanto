@@ -11,6 +11,7 @@ Aggiornato: 15 novembre 2026 · ultimo commit di riferimento `69f1770` · 676 te
 - **Quattro agenti** (Agevolazioni → Allocazione → Budget → Confronto) con barra «Ho fatto · Ho trovato · Mi serve da te».
 - **Allocazione**: «Fuori da questa somma, e perché»; bandi «non serve» con perché e quando servirebbero; stessa base di spese tra «da solo» e piano.
 - **Bozza di budget**: chiede solo i documenti necessari al bando e li fa caricare sul posto.
+- **Strategia e documenti** (07/12): dossier v5.0, riassunto, manuale, FAQ, homepage, «La visione» e listino allineati al pitch v12 (un motore, due canali; Supply da validare).
 - **Homepage** (27/11): verbi in una riga con la capsula gialla che scivola, processo come carta 3D senza linea temporale, tolta l'anteprima del portale.
 - **Homepage** (24/11, 2): apertura bianca senza foto, sette riquadri animati con immagini sotto il titolo, testi grigi tolti o ridotti a una riga.
 - **Homepage** (24/11): immagine ferma al posto del video, tutto allineato al centro, sezione dei verbi rifatta («QUANTO trova.» che cambia parola da sola).
@@ -26,7 +27,8 @@ Aggiornato: 15 novembre 2026 · ultimo commit di riferimento `69f1770` · 676 te
 - Documenti: manuale dei processi (sezioni fino alla 20), dossier (48 pagine), riassunto (7 pagine), `docs/agenti/I_tre_agenti.md`.
 
 ## A metà
-- Pagina **«La visione»** (`Vision.jsx`) ancora nello stile vecchio: da portare allo stile della nuova homepage.
+- **CI rossa** nei test del backend almeno dal 10 novembre: causa da trovare.
+- «Pubblica per tutti» nel Confronto è già selezionato: prima dei clienti reali serve una scelta esplicita e l'accordo scritto.
 - Recensioni in homepage tolte: da rimettere solo con recensioni vere e concordate.
 - Elenco ISTAT dei comuni per collocare ogni Comune dal nome: proposto, serve l'OK del titolare al download del file.
 - Verifica visiva della nuova homepage su telefono e della sezione FAQ dopo l'ultima correzione: non fatta per **disco C: pieno** (78 MB liberi il 15/11).

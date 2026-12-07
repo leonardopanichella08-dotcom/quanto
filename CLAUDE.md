@@ -1,6 +1,7 @@
 # QUANTO — istruzioni per Claude Code
 
-QUANTO è una piattaforma per studi di commercialisti e boutique di finanza agevolata: trova le agevolazioni adatte a ogni impresa cliente,
+QUANTO trasforma gli incentivi pubblici in opportunità per le imprese: **un motore (Infrastructure), due canali**. **Professional** (studi di commercialisti e consulenti
+di finanza agevolata) è il prodotto in produzione; **Supply** (fornitori B2B) è da validare e non ha codice. Professional trova le agevolazioni adatte a ogni impresa cliente,
 ne studia le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici; un piano
 (allocazione) dice quale agevolazione paga quale spesa. Produzione: https://quanto-self.vercel.app (Vercel, deploy automatico da `main`).
 
@@ -20,7 +21,7 @@ backend/app/core/            logica: matching (giudizio dei bandi), relevance (t
                              budget sì/no), catalog_meta (schede del catalogo), pipeline (studio di un bando), measures (agevolazioni sul lavoro),
                              allocation_engine (MILP), budget_basis + company_profile (spese dell'impresa), valuation, registry/merkle, fonte_c (documenti)
 backend/app/data/            catalogo curato, manuale_processi.md, PDF dei documenti
-backend/tests/               pytest (676 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
+backend/tests/               pytest (703 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
 frontend/src/App.jsx         navigazione e collegamenti tra pagine
 frontend/src/components/     una pagina per file: AllocationView, Agevolazioni, BudgetCanvas, Confronto, BandiLibrary, Landing (homepage)…
 frontend/src/lib/            api.js (tutte le chiamate), format.js, nav.js, idleReason.js
@@ -49,6 +50,12 @@ cd docs/riassunto && python build_riassunto.py                       # poi copia
 Variabili d'ambiente: vedi `.env.example` (radice) e `backend/.env.example`. In locale nulla è obbligatorio tranne `QUANTO_PII_KEY` e `QUANTO_FILE_KEY`
 per caricare documenti. Utenti di prova locali: solo su localhost, mai in produzione.
 
+## Strategia e documenti (7/12/2026, pitch v12)
+- **Il repository è pubblico.** Mercato (TAM/SAM/SOM), conti per cliente, valutazioni, possibili acquirenti, raccolta e piani interni stanno solo in `docs/riservato/` (esclusa da git): mai copiarli in file versionati, nei messaggi di commit o nel diario.
+- `build_dossier.py` genera il dossier v5.0 condivisibile e, se c'è `docs/riservato/strategia.py`, anche la versione riservata.
+- Pitch, brochure, dossier, riassunto, manuale, FAQ, homepage, «La visione» e `tokens.py` devono dire le stesse cose. Listino: Studio 209 €/1.999 € (15 token), Studio Pro 499 €/4.790 € (40, non ancora attivabile), ricarica 149 € per 10 token.
+- Supply: sempre «da validare»; mai clienti, prezzi o risultati inventati; mai «gratis» o «finanziamento garantito»; i dati degli studi non alimentano Supply. Mai dire che QUANTO è l'unico.
+
 ## Regole del prodotto (non vanno mai rotte)
 - **Mai inventare dati.** Se un dato manca si chiede o si dichiara come lacuna; nessun valore di default inventato.
 - I calcoli sono **deterministici**: un LLM non decide cifre (se c'è, scrive solo testo controllato a valle).
@@ -67,7 +74,7 @@ per caricare documenti. Utenti di prova locali: solo su localhost, mai in produz
   giallo **#F1E21B**; **niente blu**), apertura bianca senza foto con i riquadri con immagini sotto il titolo (unica griglia di riquadri, voluta dal titolare il 24/11; le immagini sono mascotte e schermate vere), pochi testi grigi, animazioni GSAP che mostrano il lavoro, barra in vetro liquido che sparisce scendendo,
   niente logo «Q» giallo da nessuna parte, né in app né come favicon (solo la scritta: `public/brand/favicon.svg` si inverte col tema scuro), poche parole.
   Mascotte dei 4 agenti in `public/landing/mascotte-*.webp` (sfondo tolto): Fiuto = Agevolazioni, Riparto = Allocazione, Spunta = Budget, Duo = Confronto.
-  Le schermate «vere» del gestionale stanno in `public/landing/app-*.webp`: si rifanno dall'app reale, mai inventate. Il video dei 4 agenti parte da solo, in loop, senza controlli. FAQ: 8 in pagina; tutte le 200 in
+  Le schermate «vere» del gestionale stanno in `public/landing/app-*.webp`: si rifanno dall'app reale, mai inventate. Il video dei 4 agenti parte da solo, in loop, senza controlli. FAQ: 8 in pagina; tutte (oltre 200) in
   `frontend/src/data/faq.js`, servite come `public/faq.md` (rigenerato a ogni build, non collegato dall'interfaccia, per motori di ricerca e AI) e interrogabili
   da «Chiedi a QUANTO» (`lib/faqSearch.js`: confronto di parole, nessun modello).
 - **Codice**: Python con type hint e docstring che spiegano il *perché*; React a funzioni con hook; chiamate solo via `frontend/src/lib/api.js`.

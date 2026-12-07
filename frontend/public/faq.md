@@ -2,13 +2,13 @@
 
 QUANTO (https://quanto-self.vercel.app) è una piattaforma per studi di commercialisti e boutique di finanza agevolata: trova le agevolazioni adatte a ogni impresa cliente,
 ne legge le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici prima della domanda.
-Qui sotto 200 domande e risposte, scritte dal team di QUANTO a partire dal documento tecnico del sistema. Ciò che è in prova o da fare è dichiarato.
+Qui sotto 203 domande e risposte, scritte dal team di QUANTO a partire dal documento tecnico del sistema. Ciò che è in prova o da fare è dichiarato.
 
 ## Che cos’è QUANTO
 
 ### Che cos’è QUANTO, in una frase?
 
-È una piattaforma che aiuta lo studio a svolgere le pratiche di finanza agevolata: trova le agevolazioni adatte a ogni cliente, ne legge le regole dai testi ufficiali, costruisce il progetto e il budget del bando e lo controlla con 60 criteri prima della domanda.
+È un motore di dati, regole e calcolo che trasforma gli incentivi pubblici in opportunità per le imprese. Per lo studio trova le agevolazioni adatte a ogni cliente, ne legge le regole dai testi ufficiali, costruisce la parte numerica del progetto e il budget del bando e lo controlla con 60 criteri prima della domanda.
 
 ### Scrive il progetto da presentare al posto mio?
 
@@ -58,11 +58,19 @@ No. QUANTO rende il budget ammissibile secondo le regole del bando; l’esito di
 
 In italiano, con frasi semplici e un esempio per ogni spiegazione. Le spiegazioni più lunghe stanno dietro una piccola «i», così le pagine restano pulite.
 
+### Che cosa sono QUANTO Professional e QUANTO Supply?
+
+Sono due canali dello stesso motore. Professional è il prodotto di oggi, per studi di commercialisti e consulenti di finanza agevolata. Supply è pensato per i fornitori che vendono investimenti alle imprese: è in fase di validazione e non è ancora un servizio attivo.
+
+### Dove va QUANTO nei prossimi anni?
+
+Dalla finanza agevolata a un motore che aiuta a pianificare la crescita, poi a un motore privato per ogni studio e infine a un’infrastruttura per studi, gestionali e fornitori. Ogni fase parte quando i risultati della precedente la giustificano.
+
 ## Per chi è e che cosa cambia nello studio
 
 ### Per chi è pensato QUANTO?
 
-Per studi di commercialisti e boutique di finanza agevolata che seguono più imprese e devono preparare pratiche corrette, con la fonte di ogni numero.
+Per studi di commercialisti e consulenti di finanza agevolata che seguono più imprese e devono preparare pratiche corrette, con la fonte di ogni numero.
 
 ### Serve avere un reparto di finanza agevolata?
 
@@ -762,11 +770,15 @@ L’interfaccia per le integrazioni è pronta, con accesso sicuro e richieste fi
 
 Solo l’indirizzo e-mail, con il momento e la versione del consenso. Non viene ceduto a terzi e ci si può cancellare in qualunque momento.
 
+### I miei clienti verranno contattati dai fornitori?
+
+No. I dati che carichi come studio non alimentano le campagne di QUANTO Supply: le due linee condividono il motore di calcolo, non i tuoi clienti.
+
 ## Prezzi e token
 
 ### Quanto costa QUANTO?
 
-In questa fase di prova è tutto gratuito. Il piano previsto è di 209 € al mese oppure 1.999 € all’anno, con 15 token al mese inclusi.
+In questa fase di prova è tutto gratuito. Il listino previsto: Studio 209 € al mese o 1.999 € all’anno con 15 token al mese; Studio Pro 499 € al mese o 4.790 € all’anno con 40 token al mese.
 
 ### Che cos’è un token?
 
@@ -794,7 +806,7 @@ Il lavoro continua; si fermano solo piano, consegne e studi nuovi, con la propos
 
 ### Quanto costano i token in più?
 
-25 € ogni 10 token. Oggi le ricariche le elabora il titolare: il pagamento online arriverà.
+149 € ogni 10 token. Oggi le ricariche le elabora il titolare: il pagamento online arriverà.
 
 ### Prima di spendere vedo il costo?
 
@@ -802,7 +814,7 @@ Sì: l’app mostra il costo con il suo perché e chiede conferma. Se un calcolo
 
 ### Ci sono token di benvenuto?
 
-Sì: 10 token di benvenuto che non scadono, oltre ai 15 al mese del piano.
+Sì: 10 token di benvenuto che non scadono, oltre ai 15 al mese del piano Studio.
 
 ### C’è una commissione sul contributo ottenuto?
 

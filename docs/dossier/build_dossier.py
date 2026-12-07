@@ -1,7 +1,10 @@
-"""Genera il dossier completo di QUANTO (ex FKOS) in PDF (v4.5): stessa struttura del documento v2.1, aggiornata allo stato reale del 12 ottobre 2026.
+"""Genera il dossier completo di QUANTO (ex FKOS) in PDF (v5.0): stessa struttura del documento v2.1, con la strategia allineata al pitch v12 (7 dicembre 2026).
 
 Uso:  python docs/dossier/build_dossier.py  (dalla radice del repository, con il venv del backend)
 Ogni affermazione sullo stato (FATTO / PARZIALE / DA FARE) è verificata sul codice o sul sistema online alla data indicata.
+
+Se esiste ``docs/riservato/strategia.py`` (solo in locale, fuori da git perché il repository è pubblico) genera anche la versione riservata,
+con mercato, conti economici, scenari e raccolta, in ``docs/riservato/``.
 """
 from __future__ import annotations
 
@@ -92,18 +95,29 @@ def page_decor(canv, doc):
     canv.saveState()
     canv.setFont("Body", 7.5)
     canv.setFillColor(MUTE)
-    canv.drawString(18 * mm, 10 * mm, "QUANTO v4.5 — Documento completo · stato reale al 19 ottobre 2026")
+    canv.drawString(18 * mm, 10 * mm, "QUANTO v5.0 — Documento completo · 7 dicembre 2026")
     canv.drawRightString(A4[0] - 18 * mm, 10 * mm, f"pag. {doc.page}")
     canv.restoreState()
 
 
 from content import build  # noqa: E402  (il testo vive in content.py)
 
-if __name__ == "__main__":
-    out = ROOT / "docs" / "dossier" / "QUANTO_v4_2_documento_completo.pdf"
-    build(sys.modules[__name__])
-    doc = BaseDocTemplate(str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm, title="QUANTO v4.5 — Documento completo",
-                          author="QUANTO", subject="Motore di budgeting, allocazione e profilo aziendale")
+def write(out: Path) -> None:
+    doc = BaseDocTemplate(str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm, title="QUANTO v5.0 — Documento completo",
+                          author="QUANTO", subject="Un motore di dati, regole e calcolo per gli incentivi pubblici")
     doc.addPageTemplates([PageTemplate(id="p", frames=[Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")], onPage=page_decor)])
     doc.build(story)
     print(out)
+
+
+if __name__ == "__main__":
+    build(sys.modules[__name__])
+    write(ROOT / "docs" / "dossier" / "QUANTO_v4_2_documento_completo.pdf")
+    private = ROOT / "docs" / "riservato"
+    if (private / "strategia.py").exists():
+        sys.path.insert(0, str(private))
+        import strategia
+        story.clear()
+        build(sys.modules[__name__])
+        strategia.build(sys.modules[__name__])
+        write(private / "QUANTO_dossier_v5_RISERVATO.pdf")

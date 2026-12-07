@@ -1,4 +1,7 @@
-# QUANTO — Financial Knowledge Operating System (ex FKOS)
+# QUANTO
+
+Un motore di dati, regole e calcolo che trasforma gli incentivi pubblici in opportunità per le imprese. Due canali sulla stessa base:
+**Professional** (studi di commercialisti e consulenti di finanza agevolata, in produzione) e **Supply** (fornitori B2B, da validare: nessun codice).
 
 Motore deterministico di budgeting per bandi pubblici, allocazione annuale multi-fonte e asseverazione crittografica
 (Merkle Root in un registro append-only firmato). Nessun collegamento a blockchain. L'LLM, se presente, è solo un
@@ -18,7 +21,7 @@ frontend/  React + Vite + Tailwind (nessun calcolo monetario lato client)
 ```bash
 cd backend && python -m venv .venv && .venv/Scripts/activate   # Linux/mac: source .venv/bin/activate
 pip install -r requirements-dev.txt
-python -m pytest                                               # 538 test
+python -m pytest                                               # 703 test
 uvicorn main:app --reload --port 8000                          # http://localhost:8000/docs
 
 cd ../frontend && npm install && npm run dev                   # http://localhost:5173 (proxy /api -> :8000)

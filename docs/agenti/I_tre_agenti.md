@@ -2,6 +2,8 @@
 
 *9 novembre 2026. Scritto dopo aver riletto il codice di ogni passaggio. Le parti marcate **[OGGI]** descrivono ciò che il portale fa adesso (verificato sul codice, con i numeri veri). Le parti marcate **[NUOVO]** sono la proposta: non è ancora costruita.*
 
+> **7 dicembre 2026.** Gli agenti sono quattro (Fiuto, Riparto, Spunta, Duo) e sono interfacce di un solo motore, non prodotti separati. Servono la linea **Professional**. La linea **Supply** (fornitori) userà lo stesso motore, è da validare e non ha agenti propri. Vedi dossier v5.0, Modulo 18.
+
 ---
 
 ## 0. In breve

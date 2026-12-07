@@ -43,8 +43,9 @@ def test_a_new_studio_starts_with_welcome_and_monthly_tokens(secured):
     assert o["balance"] == 25 and o["included"] == 15 and o["extra"] == 10 and o["monthly"] == 15 and o["cap"] == 30 and o["payments_active"] is False
     costs = {c["op"]: c["cost"] for c in o["costs"]}
     assert costs["deliver"] == 1 and costs["study_new"] == 3 and costs["study_cached"] == 0 and costs["work"] == 0 and costs["allocate"] == 2.0
-    assert [p["tokens"] for p in o["packs"]] == [10] and o["packs"][0]["price_eur"] == 25.0                  # 10 token in più costano 25 euro
+    assert [p["tokens"] for p in o["packs"]] == [10] and o["packs"][0]["price_eur"] == 149.0                 # 10 token in più costano 149 euro (listino v12)
     assert o["plan"]["monthly_eur"] == 209.0 and o["plan"]["yearly_eur"] == 1999.0 and o["plan"]["tokens_per_month"] == 15
+    assert o["plan"]["pro"] == {"monthly_eur": 499.0, "yearly_eur": 4790.0, "tokens_per_month": 40, "active": False}    # nel listino, non ancora attivabile
     assert client.get("/api/v2/tokens").status_code == 401
 
 
@@ -109,7 +110,7 @@ def test_monthly_tokens_roll_over_up_to_the_cap_and_welcome_tokens_never_expire(
 def test_manager_grants_tokens_and_a_topup_request_is_recorded(secured):
     h, uid = studio("ricarica@example.test")
     r = client.post("/api/v2/tokens/topup-request", json={"pack": "s", "quantity": 3, "note": "ci servono per marzo"}, headers=h)
-    assert r.status_code == 201 and r.json()["requested"]["tokens"] == 30 and r.json()["requested"]["price_eur"] == 75.0 and "titolare" in r.json()["message"]
+    assert r.status_code == 201 and r.json()["requested"]["tokens"] == 30 and r.json()["requested"]["price_eur"] == 447.0 and "titolare" in r.json()["message"]
     assert client.post("/api/v2/tokens/topup-request", json={"pack": "zzz"}, headers=h).status_code == 422
     mh = {"X-HQ-Token": manager_token()}
     assert client.post(f"/api/v2/hq/users/{uid}/tokens", json={"tokens": 30, "note": "ricarica pacchetto M"}, headers=mh).status_code == 201

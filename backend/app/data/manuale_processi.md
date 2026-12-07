@@ -1,6 +1,6 @@
 # Manuale dei processi di QUANTO
 
-Versione 4.0 · aggiornato l'8 ottobre 2026 · Standard di ricerca e raccolta dati RICERCA-v2
+Versione 5.0 · aggiornato il 7 dicembre 2026 · Standard di ricerca e raccolta dati RICERCA-v2
 
 Questo manuale spiega come lavora QUANTO, passo per passo, con parole semplici e con esempi. È scritto per chi usa lo strumento (commercialisti, consulenti) e per chi lo gestisce dal Quartier Generale. Ogni numero che trovi qui (limiti, soglie, pesi) è quello che il programma usa davvero: se cambia nel codice, cambia anche qui.
 
@@ -185,7 +185,7 @@ QUANTO non inventa nulla. Il bando resta nella lista «Bandi senza una percentua
 - **Studiare un bando nuovo: 3 token** (1 per rifare lo studio di uno in memoria, 0 per uno già studiato); se la lettura è completa 1 torna indietro. I bandi vanno studiati prima dell'allocazione: solo quelli con regole pubblicate entrano nel piano, gli altri sono in «Da studiare».
 - **Pubblicare un budget per tutti: +0,5 token** (Confronto → «Pubblica il tuo budget», o il tasto in fondo al Budget). Una volta per cliente e bando, al massimo 10 al mese. Allena il motore collettivo, che è ciò che rende QUANTO più preciso per tutti.
 
-**Oggi è una fase di prova: tutto è gratuito.** I costi che leggi sono quelli previsti per il futuro: nessun token viene scalato e nulla si blocca (il menu a sinistra mostra «Prova gratuita»). Il piano previsto costa **209 € al mese o 1.999 € all'anno** e include **15 token al mese** (quelli non usati restano fino a 30), più **10 di benvenuto che non scadono**. Quando finiscono, **10 token in più costano 25 €**. Si spendono prima quelli del mese, poi gli altri. Se un'operazione fallisce i token tornano da soli. Se finiscono, il lavoro continua e si fermano solo piano, consegne e studi nuovi, con un messaggio chiaro; un anticipo di cortesia di 2 token evita di restare bloccati. Dove si vede: in basso nel menu a sinistra e in Profilo → Piano e dati. Le ricariche sono richieste: il pagamento online non è ancora attivo e le elabora il titolare dal Quartier Generale (Utenti → Accredita). Esempio: uno studio con 12 clienti in un mese fa 4 piani (15,6 token), 10 consegne (13), studia 2 bandi nuovi (4 con i premi) e pubblica 6 budget (+3): consuma 29,6 token, 15 inclusi e 14,6 in più, cioè 2 pacchetti da 25 €.
+**Oggi è una fase di prova: tutto è gratuito.** I costi che leggi sono quelli previsti per il futuro: nessun token viene scalato e nulla si blocca (il menu a sinistra mostra «Prova gratuita»). Il listino previsto: **Studio 209 € al mese o 1.999 € all'anno**, con **15 token al mese**; **Studio Pro 499 € al mese o 4.790 € all'anno**, con 40 token (non ancora attivabile). Con Studio hai 15 token al mese (quelli non usati restano fino a 30), più **10 di benvenuto che non scadono**. Quando finiscono, **10 token in più costano 149 €**. Si spendono prima quelli del mese, poi gli altri. Se un'operazione fallisce i token tornano da soli. Se finiscono, il lavoro continua e si fermano solo piano, consegne e studi nuovi, con un messaggio chiaro; un anticipo di cortesia di 2 token evita di restare bloccati. Dove si vede: in basso nel menu a sinistra e in Profilo → Piano e dati. Le ricariche sono richieste: il pagamento online non è ancora attivo e le elabora il titolare dal Quartier Generale (Utenti → Accredita). Esempio: uno studio con 12 clienti in un mese fa 4 piani (15,6 token), 10 consegne (13), studia 2 bandi nuovi (4 con i premi) e pubblica 6 budget (+3): consuma 29,6 token, 15 inclusi e 14,6 in più, cioè 2 pacchetti da 25 €.
 
 ### 7.1 Il profilo dell'azienda e i documenti
 
@@ -577,3 +577,12 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 
 **Cosa non fa.** Non è un modello che inventa: capisce le richieste con parole chiave, esegue le stesse azioni dell'utente e chiede i dati che mancano. Se non capisce, dice cosa sa fare.
 
+## 25. Un motore, due mercati (7 dicembre 2026)
+
+**QUANTO è un solo motore con due canali.** Il motore (**Infrastructure**) tiene insieme dati sulle imprese, misure, regole, calcolo, verifica dei requisiti, allocazione, confronto e raccolta degli esiti. Lo usano due linee: **Professional**, per studi di commercialisti e consulenti di finanza agevolata, è tutto ciò che questo manuale descrive; **Supply**, per i fornitori che vendono investimenti alle imprese, è da validare e nell'app non c'è.
+
+**I quattro agenti sono quattro modi di usare lo stesso motore**, non quattro prodotti. Il percorso parte dall'obiettivo dell'impresa: di quanto vuole crescere, cosa le serve, chi lo paga, quale progetto, quale budget allegare. Esempio: con +8% di ricavi servono più persone e strumenti; QUANTO dice quali esoneri e bandi li coprono e quanto resta a carico.
+
+**I dati di uno studio restano dello studio.** Non alimentano campagne per i fornitori. Nel motore comune entra solo un budget che lo studio pubblica, in forma anonima.
+
+**Cosa non si promette mai**, agli studi come ai fornitori: finanziamenti garantiti o acquisti gratuiti. Si tengono distinti incentivo potenziale, verifica preliminare, eleggibilità effettiva, domanda presentata, domanda approvata e beneficio ottenuto.

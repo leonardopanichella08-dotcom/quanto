@@ -1,11 +1,11 @@
-// Domande frequenti della homepage: 200 domande che un commercialista che segue la finanza agevolata potrebbe fare su QUANTO.
-// Le risposte vengono dal dossier QUANTO v4.5 (docs/dossier, aggiornato fino al 10 novembre 2026) e dallo stato reale del codice.
+// Domande frequenti della homepage: oltre 200 domande che un commercialista che segue la finanza agevolata potrebbe fare su QUANTO.
+// Le risposte vengono dal dossier QUANTO v5.0 (docs/dossier, 7 dicembre 2026) e dallo stato reale del codice.
 // Regola: niente promesse che il sistema non mantiene; ciò che è da fare o in prova lo si dice. Non si parla dei piani interni di lungo periodo.
 export const FAQ = [
   {
     cat: 'Che cos’è QUANTO',
     items: [
-      ['Che cos’è QUANTO, in una frase?', 'È una piattaforma che aiuta lo studio a svolgere le pratiche di finanza agevolata: trova le agevolazioni adatte a ogni cliente, ne legge le regole dai testi ufficiali, costruisce il progetto e il budget del bando e lo controlla con 60 criteri prima della domanda.'],
+      ['Che cos’è QUANTO, in una frase?', 'È un motore di dati, regole e calcolo che trasforma gli incentivi pubblici in opportunità per le imprese. Per lo studio trova le agevolazioni adatte a ogni cliente, ne legge le regole dai testi ufficiali, costruisce la parte numerica del progetto e il budget del bando e lo controlla con 60 criteri prima della domanda.'],
       ['Scrive il progetto da presentare al posto mio?', 'No. QUANTO non scrive la parte descrittiva del progetto, gli obiettivi o la narrativa per la commissione: si occupa della parte numerica, cioè quali agevolazioni spettano, su quali spese, per quale importo e se il budget rispetta le regole.'],
       ['È un’intelligenza artificiale che risponde a domande?', 'No. I calcoli sono fatti da regole scritte nel codice, sempre nello stesso modo. Gli agenti organizzano il lavoro e dicono cosa hanno fatto, ma nessun modello linguistico decide una cifra.'],
       ['Che differenza c’è tra QUANTO e un foglio Excel ben fatto?', 'Il foglio lo costruisce e lo aggiorna lo studio, bando per bando. QUANTO legge i documenti del cliente, legge i testi del bando, collega ogni numero alla sua fonte, applica 60 controlli e tiene insieme più agevolazioni senza contare due volte la stessa spesa.'],
@@ -18,12 +18,14 @@ export const FAQ = [
       ['Chi cura le regole dei bandi?', 'Le regole vengono lette dai testi ufficiali con un processo automatico; i casi dubbi e le revisioni li cura un team interno di QUANTO. Non ci sono consulenti esterni che modificano le regole.'],
       ['Promette che il cliente vincerà il bando?', 'No. QUANTO rende il budget ammissibile secondo le regole del bando; l’esito dipende dal progetto, dalla graduatoria e dagli altri candidati. Nessun numero mostrato è una previsione di esito.'],
       ['In che lingua è?', 'In italiano, con frasi semplici e un esempio per ogni spiegazione. Le spiegazioni più lunghe stanno dietro una piccola «i», così le pagine restano pulite.'],
+      ['Che cosa sono QUANTO Professional e QUANTO Supply?', 'Sono due canali dello stesso motore. Professional è il prodotto di oggi, per studi di commercialisti e consulenti di finanza agevolata. Supply è pensato per i fornitori che vendono investimenti alle imprese: è in fase di validazione e non è ancora un servizio attivo.'],
+      ['Dove va QUANTO nei prossimi anni?', 'Dalla finanza agevolata a un motore che aiuta a pianificare la crescita, poi a un motore privato per ogni studio e infine a un’infrastruttura per studi, gestionali e fornitori. Ogni fase parte quando i risultati della precedente la giustificano.'],
     ],
   },
   {
     cat: 'Per chi è e che cosa cambia nello studio',
     items: [
-      ['Per chi è pensato QUANTO?', 'Per studi di commercialisti e boutique di finanza agevolata che seguono più imprese e devono preparare pratiche corrette, con la fonte di ogni numero.'],
+      ['Per chi è pensato QUANTO?', 'Per studi di commercialisti e consulenti di finanza agevolata che seguono più imprese e devono preparare pratiche corrette, con la fonte di ogni numero.'],
       ['Serve avere un reparto di finanza agevolata?', 'No. QUANTO fa la ricerca delle agevolazioni, lo studio delle regole e la prima versione del budget; lo studio controlla, decide con il cliente e firma.'],
       ['Va bene per un’impresa che usa QUANTO da sola?', 'Il prodotto è pensato per lo studio, che gestisce molti clienti. La procedura guidata e l’assistente rendono possibile anche l’uso diretto, ma il valore maggiore è per chi segue più imprese.'],
       ['Posso seguire più clienti con un solo account?', 'Sì. L’account è dello studio e ogni impresa cliente è un «lavoro» separato, con i suoi documenti, il suo profilo, le sue scelte e i suoi budget.'],
@@ -248,21 +250,22 @@ export const FAQ = [
       ['QUANTO è conforme al GDPR?', 'Le misure tecniche ci sono (cifratura, pseudonimizzazione, separazione dei dati, cancellazione). L’accordo di trattamento dei dati, l’informativa completa e la valutazione d’impatto sono da formalizzare prima dei clienti reali.'],
       ['Posso integrare QUANTO con il mio gestionale?', 'L’interfaccia per le integrazioni è pronta, con accesso sicuro e richieste firmate; le integrazioni con i gestionali più diffusi non esistono ancora.'],
       ['Che cosa raccoglie la newsletter?', 'Solo l’indirizzo e-mail, con il momento e la versione del consenso. Non viene ceduto a terzi e ci si può cancellare in qualunque momento.'],
+      ['I miei clienti verranno contattati dai fornitori?', 'No. I dati che carichi come studio non alimentano le campagne di QUANTO Supply: le due linee condividono il motore di calcolo, non i tuoi clienti.'],
     ],
   },
   {
     cat: 'Prezzi e token',
     items: [
-      ['Quanto costa QUANTO?', 'In questa fase di prova è tutto gratuito. Il piano previsto è di 209 € al mese oppure 1.999 € all’anno, con 15 token al mese inclusi.'],
+      ['Quanto costa QUANTO?', 'In questa fase di prova è tutto gratuito. Il listino previsto: Studio 209 € al mese o 1.999 € all’anno con 15 token al mese; Studio Pro 499 € al mese o 4.790 € all’anno con 40 token al mese.'],
       ['Che cos’è un token?', 'È l’unità di consumo dello studio. Si usa solo dove QUANTO ha un costo o produce un consegnabile: il piano di allocazione, la consegna di un budget, lo studio di un bando nuovo.'],
       ['Che cosa resta sempre gratuito?', 'Profilo, documenti, stima, bandi adatti, controllo del budget mentre si scrive, assistente, Confronto e Verifica.'],
       ['Quanto costa un piano di allocazione?', 'Da 2 a 4,8 token secondo i dati analizzati; vale 30 giorni per lo stesso lavoro e anno, quindi ricalcolare con altre scelte non costa di più.'],
       ['Quanto costa consegnare un budget?', 'Da 1 a 2 token secondo il numero di voci, e vale 30 giorni per lo stesso budget.'],
       ['Quanto costa studiare un bando?', '3 token per un bando nuovo, 1 per rifare lo studio di un bando in memoria, 0 per usarne uno già studiato; 1 token torna se la lettura è completa.'],
       ['Che cosa succede se finisco i token?', 'Il lavoro continua; si fermano solo piano, consegne e studi nuovi, con la proposta di ricarica. In questa fase di prova questo non accade: nulla viene scalato.'],
-      ['Quanto costano i token in più?', '25 € ogni 10 token. Oggi le ricariche le elabora il titolare: il pagamento online arriverà.'],
+      ['Quanto costano i token in più?', '149 € ogni 10 token. Oggi le ricariche le elabora il titolare: il pagamento online arriverà.'],
       ['Prima di spendere vedo il costo?', 'Sì: l’app mostra il costo con il suo perché e chiede conferma. Se un calcolo fallisce i token tornano.'],
-      ['Ci sono token di benvenuto?', 'Sì: 10 token di benvenuto che non scadono, oltre ai 15 al mese del piano.'],
+      ['Ci sono token di benvenuto?', 'Sì: 10 token di benvenuto che non scadono, oltre ai 15 al mese del piano Studio.'],
       ['C’è una commissione sul contributo ottenuto?', 'No, oggi non c’è nessuna commissione sul successo della pratica.'],
     ],
   },

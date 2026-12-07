@@ -1,6 +1,8 @@
-"""I token di QUANTO: l'unità di consumo dello studio. Il piano costa 209 € al mese o 1.999 € all'anno e include 15 token al mese; 10 token in più costano 25 € (nessun pagamento reale ancora).
+"""I token di QUANTO: l'unità di consumo dello studio. Listino previsto (pitch v12, dicembre 2026, da confermare):
+Studio 209 € al mese o 1.999 € all'anno con 15 token al mese; Studio Pro 499 € al mese o 4.790 € all'anno con 40 token al mese; 10 token in più costano 149 €. Nessun pagamento reale ancora:
+Studio Pro si mostra nel listino ma non si attiva da solo (ogni studio riceve oggi i 15 token del piano Studio).
 
-**Principio.** Un token si spende solo dove QUANTO ha un costo vero o dove il lavoro dello studio diventa un consegnabile; tutto il resto, cioè il lavoro quotidiano che crea dipendenza, resta libero.
+**Principio.** Un token si spende solo dove QUANTO ha un costo vero o dove il lavoro dello studio diventa un consegnabile; tutto il resto, cioè il lavoro quotidiano, resta libero.
 Dove si spende, il costo segue **quanti dati si analizzano** (da un minimo a un massimo dichiarati), non un prezzo fisso uguale per tutti.
 
 | Cosa | Token | Perché |
@@ -34,7 +36,10 @@ OVERDRAFT = 2                  # anticipo di cortesia: si può scendere fino a -
 WINDOW_DAYS = 30               # una consegna o un'analisi di allocazione valgono 30 giorni per lo stesso lavoro
 PLAN_MONTHLY_EUR = 209.0       # piano mensile (15 token al mese inclusi)
 PLAN_YEARLY_EUR = 1999.0       # piano annuale (gli stessi 15 token al mese)
-UNIT_PRICE_EUR = 2.5           # 10 token in più costano 25 €
+PRO_MONTHLY_EUR = 499.0        # Studio Pro mensile: nel listino, non ancora attivabile
+PRO_YEARLY_EUR = 4790.0        # Studio Pro annuale
+PRO_MONTHLY_INCLUDED = 40      # token al mese di Studio Pro
+UNIT_PRICE_EUR = 14.9          # 10 token in più costano 149 €
 PUBLISH_BONUS = 0.5            # token regalati a chi pubblica un budget per tutti (motore collettivo)
 PUBLISH_BONUS_MONTHLY_CAP = 10  # al massimo 10 premi al mese per studio: il premio è per budget veri, non per riempire il motore
 
@@ -56,7 +61,7 @@ COSTS: Dict[str, Dict[str, Any]] = {
     "work": {"label": "Tutto il resto: profilo, documenti, stima, bandi adatti, controllo del budget, assistente, Confronto, Verifica", "cost": 0, "note": "Sempre incluso."},
 }
 PACKS: List[Dict[str, Any]] = [
-    {"id": "S", "tokens": 10, "price_eur": 25.0, "note": "2,50 € a token"},
+    {"id": "S", "tokens": 10, "price_eur": 149.0, "note": "14,90 € a token"},
 ]
 BONUS_COMPLETE_STUDY = 1
 
@@ -349,7 +354,8 @@ def overview(user: Dict[str, Any]) -> Dict[str, Any]:
     with connect() as conn:
         spent_30 = n1(-conn.execute("SELECT COALESCE(SUM(amount),0) s FROM token_ledger WHERE user_id=? AND kind='SPEND' AND ts>=?", (uid, since)).fetchone()["s"])
     plan = {"monthly_eur": PLAN_MONTHLY_EUR, "yearly_eur": PLAN_YEARLY_EUR, "tokens_per_month": MONTHLY_INCLUDED, "yearly_saving_eur": round(PLAN_MONTHLY_EUR * 12 - PLAN_YEARLY_EUR, 2),
-            "yearly_saving_pct": round(100 * (1 - PLAN_YEARLY_EUR / (PLAN_MONTHLY_EUR * 12)), 1)}
+            "yearly_saving_pct": round(100 * (1 - PLAN_YEARLY_EUR / (PLAN_MONTHLY_EUR * 12)), 1),
+            "pro": {"monthly_eur": PRO_MONTHLY_EUR, "yearly_eur": PRO_YEARLY_EUR, "tokens_per_month": PRO_MONTHLY_INCLUDED, "active": False}}
     charge = charging()
     return {"charging": charge, "exempt": free, "balance": total, "included": b["INCLUDED"], "extra": b["EXTRA"], "monthly": MONTHLY_INCLUDED, "cap": ROLLOVER_CAP, "overdraft": OVERDRAFT,
             "next_grant": nxt.date().isoformat(), "days_until_grant": max(0, (nxt - now).days), "spent_30_days": spent_30,

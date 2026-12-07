@@ -7,6 +7,7 @@ import { Wordmark } from './ui'
 import { FAQ } from '../data/faq.js'
 import { answer } from '../lib/faqSearch'
 import './Landing.css'
+import Engine from './Engine'
 
 gsap.registerPlugin(ScrollTrigger)
 // su iPhone la barra degli indirizzi cambia l'altezza mentre si scorre: senza questo le animazioni si ricalcolano e la pagina salta
@@ -451,8 +452,8 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
 
       <header className="hero" id="top">
         <div className="wrap hero-inner">
-          <h1>{lines(['La finanza agevolata,', 'dall’inizio alla fine.'])}</h1>
-          <p className="hero-sub after">Quattro agenti. Ogni numero con la sua fonte.</p>
+          <h1>{lines(['Trasformiamo gli incentivi', 'pubblici in opportunità', 'per le imprese.'])}</h1>
+          <p className="hero-sub after">Un motore di dati, regole e calcolo. Oggi per gli studi di commercialisti.</p>
           <div className="hero-ctas after">
             <button className="btn-cta big" onClick={() => setModal('register')}>Richiedi accesso<ArrowRight size={15} /></button>
             <a className="hero-link" href="#agenti">Conosci gli agenti<ArrowRight size={14} /></a>
@@ -511,14 +512,19 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
         ))}
       </div></section>
 
+      <section className="sect" id="motore"><div className="wrap">
+        <h2 className="mask-in">{lines(['Un motore,', 'due mercati.'])}</h2>
+        <div className="fade-in"><Engine /></div>
+      </div></section>
+
       <section className="sect" id="prezzi"><div className="wrap">
         <h2 className="mask-in">{lines(['Gratuito oggi.', 'Chiaro sempre.'])}</h2>
-        <p className="price-note fade-in"><i />Gratis durante la prova. Nessuna carta.</p>
+        <p className="price-note fade-in"><i />Gratis durante la prova. Questo è il listino previsto dopo.</p>
         <div className="prices">
           <div className="price">
-            <span className="tier">Piano Studio</span>
+            <span className="tier">Studio</span>
             <div className="amount-wrap"><div className="amount">209 €<small> al mese</small></div></div>
-            <span className="alt">oppure 1.999 € all’anno · 15 token al mese inclusi</span>
+            <span className="alt">1.999 € all’anno · 15 token al mese</span>
             <ul>
               <li>Lavoro quotidiano sempre libero</li>
               <li>Piano di allocazione · 2–4,8 token</li>
@@ -528,10 +534,20 @@ export default function Landing({ onLogin, onAuditor, onVision, onAgent }) {
             </ul>
             <button className="btn-cta" onClick={() => setModal('register')}>Inizia gratis<ArrowRight size={14} /></button>
           </div>
+          <div className="price">
+            <span className="tier">Studio Pro</span>
+            <div className="amount-wrap"><div className="amount">499 €<small> al mese</small></div></div>
+            <span className="alt">4.790 € all’anno · 40 token al mese</span>
+            <ul>
+              <li>Tutto ciò che c’è in Studio</li>
+              <li>Per chi segue molte pratiche</li>
+              <li>Il token costa meno</li>
+            </ul>
+          </div>
           <div className="price price-alt">
-            <span className="tier">Token in più</span>
-            <div className="amount-wrap"><div className="amount">25 €<small> ogni 10 token</small></div></div>
-            <span className="alt">2,50 € a token</span>
+            <span className="tier">Ricarica</span>
+            <div className="amount-wrap"><div className="amount">149 €<small> ogni 10 token</small></div></div>
+            <span className="alt">14,90 € a token</span>
             <ul>
               <li>Quando finiscono quelli del mese</li>
               <li>Vedi il costo prima di spendere</li>

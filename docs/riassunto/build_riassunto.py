@@ -1,7 +1,7 @@
 """QUANTO — Riassunto: il documento breve (7 pagine) che dice cosa fa QUANTO, come lavora, con quali strumenti e perché conviene a uno studio.
 
 A differenza del dossier (che spiega ogni processo e dichiara lo stato di ogni funzione) il riassunto non entra nei processi: descrive, in parole semplici,
-il prodotto e il suo valore per studi di commercialisti e boutique di finanza agevolata. Non contiene la visione strategica interna.
+il prodotto e il suo valore per studi di commercialisti e boutique di finanza agevolata. È il documento di QUANTO Professional: di Supply dice solo che esiste e che è da validare. Nessun numero riservato.
 
 Uso:  python docs/riassunto/build_riassunto.py   (dalla radice del repository)
 """
@@ -183,7 +183,7 @@ def decor(c, doc):
     c.drawString(20 * mm, 11 * mm, "QUANTO")
     c.setFont(F, 8)
     c.setFillColor(MUTE)
-    c.drawString(34 * mm, 11 * mm, "Riassunto · 19 ottobre 2026")
+    c.drawString(34 * mm, 11 * mm, "Riassunto · 7 dicembre 2026")
     c.drawRightString(A4[0] - 20 * mm, 11 * mm, f"{doc.page}")
     c.restoreState()
 
@@ -195,7 +195,7 @@ def build() -> Path:
     story.append(Paragraph("Il riassunto", S["title"]))
     story.append(Paragraph("Cosa fa QUANTO, come lavora e perché conviene a uno studio", S["sub"]))
     bar()
-    story.append(Paragraph("QUANTO è un motore di calcolo per studi di commercialisti e boutique di finanza agevolata. Segue tre tipi di impresa (società di capitali, società di persone, ditte individuali) e non cerca solo bandi: anche sgravi INPS, tirocini e apprendistato. Dato un cliente, dice <b>a quali bandi può partecipare</b>, "
+    story.append(Paragraph("QUANTO trasforma gli incentivi pubblici in opportunità per le imprese. È un motore di dati, regole e calcolo, oggi per gli studi di commercialisti e i consulenti di finanza agevolata. Segue tre tipi di impresa (società di capitali, società di persone, ditte individuali) e non cerca solo bandi: anche sgravi INPS, tirocini e apprendistato. Dato un cliente, dice <b>a quali bandi può partecipare</b>, "
                            "<b>quanto valgono in euro</b>, <b>come combinarli</b> senza far pagare due volte la stessa spesa, costruisce il <b>budget del progetto</b> e lo controlla con <b>60 regole</b>. "
                            "Ogni numero porta la sua fonte e, a parità di dati, il risultato è sempre lo stesso.", S["lead"]))
     P("QUANTO non scrive progetti né testi di candidatura: fa la parte che si calcola. Il resto, la parte che si racconta e si negozia con il cliente, resta allo studio.")
@@ -209,10 +209,10 @@ def build() -> Path:
     SP(4)
     H1("Per chi è")
     B(["<b>Studi di commercialisti</b> che seguono decine di aziende e vogliono proporre ai clienti i bandi giusti, con numeri che reggono davanti a un'istruttoria.",
-       "<b>Boutique di finanza agevolata</b> che costruiscono budget e piani di allocazione e hanno bisogno di ripetibilità e di una fonte per ogni cifra.",
+       "<b>Consulenti e boutique di finanza agevolata</b> che costruiscono budget e piani di allocazione e hanno bisogno di ripetibilità e di una fonte per ogni cifra.",
        "<b>Direttori finanziari e consulenti d'impresa</b> che pianificano più fondi insieme per l'azienda che seguono e vogliono sapere chi paga cosa lungo l'anno."])
     SP(4)
-    kpis([("60", "regole applicate a ogni voce di budget"), ("8", "bandi con un modello di calcolo curato a mano"), ("90", "fonti ufficiali dei bandi, controllate ogni notte"), ("676", "test automatici sul motore")])
+    kpis([("60", "regole applicate a ogni voce di budget"), ("8", "bandi con un modello di calcolo curato a mano"), ("90", "fonti ufficiali dei bandi, controllate ogni notte"), ("703", "test automatici scritti per il sistema")])
     story.append(PageBreak())
 
     # ------------------------------------------------------------------ 2. come lavora
@@ -274,7 +274,7 @@ def build() -> Path:
        "<b>Credibilità:</b> davanti al cliente ogni cifra si può difendere, perché porta la sua fonte e il suo calcolo.",
        "<b>Proposte:</b> lo studio può presentare al cliente il «potenziale massimo» dei bandi accessibili e il piano per ottenerlo.",
        "<b>Controllo:</b> il budget arriva alla domanda già controllato, con le voci a rischio segnalate prima dell'istruttoria.",
-       "<b>Costo:</b> il lavoro è libero; si spende 1 token per consegnare un budget e 3 per un bando nuovo."])
+       "<b>Costo:</b> il lavoro è libero; i token servono per il piano (da 2 a 4,8), per consegnare un budget (da 1 a 2) e per un bando nuovo (3)."])
     SP(4)
     P("<b>Privacy.</b> I documenti del cliente sono cifrati; nomi, codici fiscali e IBAN diventano codici che non si possono invertire; i dati di ogni cliente sono separati dagli altri. I template di budget condivisi non contengono ragione sociale né partita IVA e si usano solo in gruppi di almeno tre.", "small")
     story.append(PageBreak())
@@ -293,8 +293,11 @@ def build() -> Path:
            ["Non trasforma costi ordinari in costi di progetto", "Distingue le spese nuove da quelle correnti; il personale si rendiconta sulle ore vere e alla retribuzione vera, confrontata con la busta paga"],
            ["Le scansioni dei documenti", "Dove non è disponibile il riconoscimento ottico, il documento si rifiuta con un messaggio chiaro, senza inventare un testo"]], [W * 0.38, W * 0.62])
     H2("A che punto è")
-    P("Il motore, i 60 controlli, l'allocazione, il budget, il Confronto, il registro firmato e l'assistente sono realizzati e provati con migliaia di casi automatici. Non sono ancora state presentate pratiche reali tramite QUANTO: per questo non esiste una percentuale di successo e il documento non ne dichiara nessuna. "
+    P("Il motore, i 60 controlli, l'allocazione, il budget, il Confronto, il registro firmato e l'assistente sono realizzati e provati con test automatici. Non sono ancora state presentate pratiche reali tramite QUANTO: per questo non esiste una percentuale di successo e il documento non ne dichiara nessuna. "
       "L'aggiornamento di catalogo, regole e tabelle ufficiali è un lavoro continuo del team di QUANTO.")
+    H2("Dove va QUANTO")
+    P("<b>Un motore, due mercati.</b> Quello che leggi qui è <b>QUANTO Professional</b>. Lo stesso motore potrà servire anche i fornitori che vendono alle imprese (<b>QUANTO Supply</b>, da validare). I dati che uno studio carica non alimentano quelle campagne. "
+      "Per gli studi la direzione è chiara: ogni studio avrà il suo motore privato, che impara solo dai propri clienti e dai propri esiti.")
     story.append(PageBreak())
 
     # ------------------------------------------------------------------ domande frequenti
@@ -303,7 +306,7 @@ def build() -> Path:
                    ("Posso fidarmi di una cifra senza rifare il calcolo?", "Ogni cifra porta la regola e la frase del testo ufficiale da cui viene, e il calcolo è ripetibile. Per le ipotesi (per esempio «si finanzia tutto l'investimento con un prestito») l'ipotesi è scritta accanto al numero."),
                    ("Cosa succede se un bando cambia?", "Il team di QUANTO aggiorna le regole e il bando si può studiare di nuovo. Cambia l'impronta dei budget calcolati con le regole nuove, quindi si vede sempre con quale versione è stato fatto un calcolo."),
                    ("Che cosa insegna il Confronto, e a chi?", "Impara dai template dello studio e, in forma anonima e solo in gruppi di almeno tre, da quelli di tutti. Si può scegliere di confrontarsi con il solo studio. Con pochi dati lo dice invece di inventare un consiglio."),
-                   ("Quanto costa?", "Oggi è una fase di prova: tutto è gratuito. Il piano previsto costa 209 € al mese o 1.999 € all'anno e include 15 token al mese: servono per il piano di allocazione (da 2 a 4,8, secondo i dati), consegnare un budget (da 1 a 2) e studiare un bando nuovo (3). Pubblicare un budget per tutti regala 0,5 token. Altri 10 token: 25 €. Il pagamento online non è ancora attivo."),
+                   ("Quanto costa?", "Oggi è una fase di prova: tutto è gratuito. Il listino previsto: Studio 209 € al mese o 1.999 € all'anno con 15 token al mese; Studio Pro 499 € o 4.790 € con 40 token. I token servono per il piano di allocazione (da 2 a 4,8, secondo i dati), consegnare un budget (da 1 a 2) e studiare un bando nuovo (3). Pubblicare un budget per tutti regala 0,5 token. Altri 10 token: 149 €. Il pagamento online non è ancora attivo."),
                    ("Cosa non devo aspettarmi?", "Un testo di candidatura, una previsione sull'esito del bando o un importo per un bando di cui nessuna fonte ufficiale dichiara la percentuale.")]:
         H2(q)
         P(ans)
@@ -323,7 +326,7 @@ def build() -> Path:
        "Si guarda l'elenco dei bandi adatti e si preme «Combina tutti i bandi adatti».", "Si crea la bozza di budget per il bando scelto e si controlla.", "Si salva il budget come template, con il suo esito, quando il bando risponde."])
     SP(6)
     bar()
-    story.append(Paragraph("<b>QUANTO</b> · strumenti per studi di commercialisti e boutique di finanza agevolata · quanto-self.vercel.app", S["small"]))
+    story.append(Paragraph("<b>QUANTO</b> · un motore di dati, regole e calcolo per gli incentivi pubblici · quanto-self.vercel.app", S["small"]))
 
     out = ROOT / "docs" / "riassunto" / "QUANTO_riassunto.pdf"
     doc = BaseDocTemplate(str(out), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=20 * mm, title="QUANTO — Riassunto", author="QUANTO",

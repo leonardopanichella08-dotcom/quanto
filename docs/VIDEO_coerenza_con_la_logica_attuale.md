@@ -79,3 +79,9 @@ Dallo script (`SCRIPT_TUTORIAL_QUANTO.md`) T00, T02–T07, T09–T12, T14, T15 s
 3. Inserire `<TutorialVideo id="Txx" />` nella pagina giusta (e comparirà in automatico in Guida → Video).
 
 Compressione consigliata (ffmpeg): `-c:v libx264 -crf 25 -preset slow -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart`.
+
+## Aggiornamento del 7 dicembre 2026 (pitch v12)
+- I video raccontano **QUANTO Professional**: il pubblico è «studi di commercialisti e consulenti di finanza agevolata». La chiusura con «consulenti d'impresa» va cambiata al prossimo montaggio.
+- Messaggio comune: «Trasformiamo gli incentivi pubblici in opportunità per le imprese».
+- Nessun video su **Supply** finché non è validata con fornitori paganti. Mai «gratis» riferito a un acquisto, mai «finanziamento garantito».
+- Se compare un prezzo: Studio 209 €, Studio Pro 499 €, ricarica 149 € per 10 token.
