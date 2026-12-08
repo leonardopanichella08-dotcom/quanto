@@ -230,6 +230,16 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
             missing.append(miss)
         checks.append(c)
 
+    opening = profile.get("company_status") == "DA_COSTITUIRE"
+    if opening:                                               # chi deve ancora aprire: serve una prova scritta che la misura lo accetti
+        with connect() as conn:
+            row_meta = conn.execute("SELECT catalog_meta FROM bandi WHERE bando_id=?", (bando_id,)).fetchone()
+        kinds = json.loads(row_meta["catalog_meta"]).get("applicant_type") if row_meta and row_meta["catalog_meta"] else None
+        accepts = relevance.new_company_fit(detail.get("name", ""), [(detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", *req_texts], kinds)
+        checks.append({"id": "new_company", "label": "Impresa da costituire", "decisive": True, "result": {"SI": "OK", "FORSE": "UNKNOWN"}.get(accepts, "FAIL"),
+                       "detail": {"SI": "Accetta anche chi deve ancora costituire l'impresa.", "FORSE": "È per nuove imprese: controlla nel bando se si può fare domanda prima di costituirla."}.get(
+                           accepts, "Nei testi letti non c'è scritto che accetta chi deve ancora costituire l'impresa: si riguarda dopo l'apertura.")})
+
     name_low = f"{detail.get('name', '')}".lower()
     if "start-up" in name_low or "startup" in name_low:
         flag = profile.get("is_innovative_startup")
@@ -238,7 +248,7 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
             checks.append({"id": "startup", "label": "Start-up innovativa", "decisive": True, "result": "UNKNOWN", "detail": "Il bando è per start-up innovative: indica nel profilo se lo sei."})
         else:
             checks.append({"id": "startup", "label": "Start-up innovativa", "decisive": True, "result": "OK" if flag else "FAIL",
-                           "detail": "Risulti start-up innovativa." if flag else "Il bando è riservato alle start-up innovative."})
+                           "detail": ("Il progetto punta a diventare start-up innovativa: l'iscrizione si fa dopo la costituzione." if opening else "Risulti start-up innovativa.") if flag else "Il bando è riservato alle start-up innovative."})
 
     size = profile.get("size")
     hints = _applicant_hints(detail)

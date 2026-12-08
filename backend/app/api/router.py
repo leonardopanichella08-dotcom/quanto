@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.deps import require_auth
-from app.api.endpoints import allocation, auth, bandi, budget, cron, fonte_b, fonte_c, hq, ingestion, marketing, newsletter, pattern, profile, registry, sources, templates, clients, tokens
+from app.api.endpoints import allocation, applications, auth, bandi, budget, cron, fonte_b, fonte_c, hq, ingestion, marketing, newsletter, pattern, profile, registry, sources, templates, clients, tokens
 
 api_router = APIRouter(prefix="/api/v2")
 protected = [Depends(require_auth)]
@@ -19,6 +19,7 @@ api_router.include_router(marketing.router, prefix="/marketing", tags=["Marketin
 api_router.include_router(budget.router, prefix="/budget", tags=["Missione Uno - Budget Validation"], dependencies=protected)
 api_router.include_router(pattern.router, prefix="/pattern", tags=["Confronto con i budget vincenti"], dependencies=protected)
 api_router.include_router(clients.router, prefix="/clients", tags=["Lavori dello studio (aziende clienti)"], dependencies=protected)
+api_router.include_router(applications.router, tags=["Nuova impresa, candidatura e campagne"], dependencies=protected)
 api_router.include_router(templates.router, prefix="/templates", tags=["Confronto: template di budget per nicchia e bando"], dependencies=protected)
 api_router.include_router(tokens.router, prefix="/tokens", tags=["Token dello studio"], dependencies=protected)
 api_router.include_router(allocation.router, prefix="/allocation", tags=["Missione Due - Annual Allocation"], dependencies=protected)

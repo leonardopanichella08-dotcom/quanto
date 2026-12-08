@@ -57,6 +57,7 @@ COSTS: Dict[str, Dict[str, Any]] = {
     "study_new": {"label": "Studiare un bando nuovo", "cost": 3, "note": "Un token torna indietro se la lettura è completa."},
     "study_refresh": {"label": "Rifare lo studio di un bando già in memoria", "cost": 1, "note": ""},
     "study_cached": {"label": "Usare un bando già studiato", "cost": 0, "note": "La memoria comune è gratuita."},
+    "application_text": {"label": "Bozza dei testi della candidatura (facoltativa)", "cost": 3, "note": "Vale 30 giorni per lo stesso cliente e lo stesso bando. Correggere e migliorare i testi è gratis."},
     "publish": {"label": "Pubblicare un budget per tutti", "cost": -PUBLISH_BONUS, "note": "Ti regala 0,5 token: allena il motore collettivo."},
     "work": {"label": "Tutto il resto: profilo, documenti, stima, bandi adatti, controllo del budget, assistente, Confronto, Verifica", "cost": 0, "note": "Sempre incluso."},
 }

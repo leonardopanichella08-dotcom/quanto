@@ -379,11 +379,15 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
                                    "AND b.extraction_status = 'NOT_STARTED' AND b.meta_at IS NULL AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (today,)).fetchall()
     without = len(unread_rows)
     scored, excluded = [], 0
+    opening = profile.get("company_status") == "DA_COSTITUIRE"      # chi deve ancora aprire vede solo le misure che lo accettano per iscritto o nate per le nuove imprese
     # Le voci la cui scheda non è ancora letta NON si scartano: si giudicano dal nome e dall'ente (territorio, settore, soggetti, impresa giovane) e, se nulla le esclude,
     # restano in fondo alla lista con «scheda da leggere». Così la ricerca è su tutto il catalogo, non solo sulle schede già lette.
     for r in unread_rows:
         seed = json.loads(r["catalog_meta"] or "{}")
         if relevance.text_fails(r["name"], r["issuer"] or "", "", profile, seed) or any(c["result"] == "FAIL" for c in relevance.founding_checks([r["name"]], profile)):
+            excluded += 1
+            continue
+        if opening and not relevance.new_company_fit(r["name"], [], seed.get("applicant_type")):
             excluded += 1
             continue
         regions = seed.get("regions") or []
@@ -420,6 +424,16 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             flags.append("regione")
         kinds = [str(x).lower() for x in (meta.get("applicant_type") or [])]           # «Impresa», «Ente del Terzo settore», «Persona fisica», «Pubblica amministrazione»…
         company_kinds = [k for k in kinds if "impresa" in k and "da costituire" not in k]
+        accepts = relevance.new_company_fit(f"{r['name']}. {' '.join(meta.get('tags') or [])}", [r["summary"] or ""], kinds)
+        if opening:
+            if not accepts:
+                excluded += 1
+                continue
+            company_kinds = kinds
+            if accepts == "SI":
+                reasons.append("Accetta anche chi deve ancora costituire l'impresa")
+            else:
+                flags.append("se si può fare domanda prima di costituire l'impresa")
         if kinds and not company_kinds:
             excluded += 1                                   # riservato a enti, persone o imprese ancora da costituire: l'azienda è un'impresa già costituita
             continue
@@ -484,7 +498,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
                        "summary": r["summary"], "form": meta.get("form"), "benefit_range": meta.get("benefit_range"), "costs": meta.get("costs"), "cost_categories": cats or [], "purpose": meta.get("purpose"), "regions": regions,
                        "sizes": meta.get("sizes"), "state": meta.get("state"), "opens": meta.get("opens"), "score": round(min(score, 1.0), 3),
                        "provisional": provisional_estimate(meta, by_cat), "benefit_text": meta.get("benefit_range"), "spend_text": meta.get("spend_range"),
-                       "affinity": "ALTA" if score >= 0.6 else "MEDIA" if score >= 0.25 else "BASSA", "reasons": reasons, "to_check": flags,
+                       "new_company": bool(accepts), "affinity": "ALTA" if score >= 0.6 else "MEDIA" if score >= 0.25 else "BASSA", "reasons": reasons, "to_check": flags,
                        **{k: v for k, v in funding_modes.from_forms(meta.get("form"), r["name"]).items() if k in ("budget", "noun")}})
     scored.sort(key=lambda x: (-x["score"], x["deadline"] if x["deadline"] and x["deadline"] != "non indicata" else "9999", x["name"]))      # a pari affinità, prima chi scade prima
     # Tutti i molto affini e gli affini, sempre e in ordine (nessun taglio): i conteggi e la lista devono coincidere. I poco affini si mostrano fino a ``limit``.

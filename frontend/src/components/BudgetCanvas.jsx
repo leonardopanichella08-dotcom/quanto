@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, Loader2, Play, Plus, ShieldCheck, Upload, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Download, Loader2, PenLine, Play, Plus, ShieldCheck, Upload, X } from 'lucide-react'
 import LineEditor from './LineEditor'
 import ItemTemplatePicker from './ItemTemplatePicker'
 import CriteriaHeatmap, { heatmapData } from './CriteriaHeatmap'
@@ -148,7 +148,7 @@ function Inspector({ item, steps }) {
 
 export default function BudgetCanvas({
   bandi, bando, request, fields, validation, loading, error, busy, importInfo, criteriaTitles,
-  onSelectBando, onProjectId, onItemsChange, onImport, onValidate, onRegister, onExport, onOpenLab, onDismissImport, onGoBandi,
+  onSelectBando, onProjectId, onItemsChange, onImport, onValidate, onRegister, onExport, onApply, onOpenLab, onDismissImport, onGoBandi,
   onUsePayslip, onUseBalance, onUseDraft, onUseTemplate, onGoProfile, templateOpen, incompleteItems = [], notice, onDismissNotice, budgetSet, onSwitchBudget, onCloseBudgetSet,
 }) {
   const nav = useNav()
@@ -495,6 +495,7 @@ export default function BudgetCanvas({
                 <span className="text-sm font-medium">Consegna</span>
                 {delivery && <span className={`text-xs ${delivery.covered ? 'text-emerald-700' : 'text-ink-2'}`} title={delivery.reason}>{delivery.free ? 'gratis in questa fase' : delivery.covered ? 'già inclusa' : `${fmtTok(delivery.cost)} token`}</span>}
                 <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {onApply && <button onClick={onApply} className="btn"><PenLine className="w-3.5 h-3.5" />Scrivi la candidatura</button>}
                   <button onClick={() => onExport('xlsx')} className="btn"><Download className="w-3.5 h-3.5" />Excel</button>
                   <button onClick={() => onExport('pdf')} className="btn"><Download className="w-3.5 h-3.5" />PDF</button>
                   <button onClick={onRegister} className="btn-primary flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" />Registra l’impronta</button>

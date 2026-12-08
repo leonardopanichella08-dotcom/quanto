@@ -44,7 +44,7 @@ const INTENTS = {
 const PAGES = [
   ['quartier generale', 'hq', 'Quartier Generale'], ['agevolazion', 'agevolazioni', 'Agevolazioni'], ['allocazion', 'allocation', 'Allocazione'],
   ['budget', 'canvas', 'Budget'], ['confront', 'pattern', 'Confronto'], ['bandi', 'bandi', 'Bandi'], ['verifica', 'auditor', 'Verifica'],
-  ['guida', 'guida', 'Guida'], ['profilo', 'profilo', 'Profilo'],
+  ['candidatur', 'candidatura', 'Candidatura'], ['guida', 'guida', 'Guida'], ['profilo', 'profilo', 'Profilo'],
 ]
 const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 function interpret(text) {

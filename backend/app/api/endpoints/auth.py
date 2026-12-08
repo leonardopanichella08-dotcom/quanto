@@ -117,6 +117,7 @@ class ProfileBody(BaseModel):
     studio_vat: Optional[str] = Field(default=None, max_length=20)
     phone: Optional[str] = Field(default=None, max_length=25)
     job_title: Optional[str] = Field(default=None, max_length=80)
+    studio_logo: Optional[str] = Field(default=None, max_length=users.MAX_LOGO_CHARS)
 
 
 class DeleteBody(BaseModel):
@@ -137,14 +138,15 @@ def _me_row(request: Request) -> dict:
 @router.get("/me/profile", dependencies=[Depends(require_auth)], summary="Il mio profilo completo: dati dello studio, sicurezza e ultimi accessi")
 def my_profile(request: Request) -> dict:
     row = _me_row(request)
-    return {"profile": users._public(row), "logins": users.login_history(row["email"], 10), "password_policy": "Almeno 12 caratteri, con lettere e numeri, diversa dall'e-mail."}
+    return {"profile": {**users._public(row), "studio_logo": row["studio_logo"]}, "logins": users.login_history(row["email"], 10), "password_policy": "Almeno 12 caratteri, con lettere e numeri, diversa dall'e-mail."}
 
 
 @router.patch("/me", dependencies=[Depends(require_auth)], summary="Aggiorna i dati del mio profilo (nome, studio, partita IVA, telefono, ruolo)")
 def update_me(body: ProfileBody, request: Request) -> dict:
     row = _me_row(request)
     try:
-        return users.update_profile(row["id"], **body.model_dump())
+        out = users.update_profile(row["id"], **body.model_dump())
+        return {**out, "studio_logo": users.get(row["id"])["studio_logo"]}
     except users.UserError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 

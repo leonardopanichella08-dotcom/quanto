@@ -208,8 +208,36 @@ def change_password(user_id: int, current: str, new: str) -> None:
 _PHONE = re.compile(r"^[+0-9 ()./-]{6,25}$")
 
 
+MAX_LOGO_CHARS = 400_000
+
+
+def logo_bytes(data_url: str) -> Optional[bytes]:
+    """Il logo salvato (data URL PNG o JPEG) come immagine; None se non c'è."""
+    import base64
+    m = re.fullmatch(r"data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)", data_url or "")
+    return base64.b64decode(m.group(1)) if m else None
+
+
+def _check_logo(data_url: str) -> str:
+    """Vuoto = togli il logo. Si apre davvero l'immagine: il PDF del cliente non deve rompersi per un file sbagliato."""
+    import io
+    if not data_url:
+        return ""
+    try:
+        if len(data_url) > MAX_LOGO_CHARS:
+            raise ValueError
+        from PIL import Image
+        img = Image.open(io.BytesIO(logo_bytes(data_url) or b""))
+        if img.format not in ("PNG", "JPEG") or max(img.size) > 4000:
+            raise ValueError
+        img.load()
+    except Exception:
+        raise UserError("Logo non valido: serve un'immagine PNG o JPG fino a 290 KB") from None
+    return data_url
+
+
 def update_profile(user_id: int, name: Optional[str] = None, studio_name: Optional[str] = None, studio_vat: Optional[str] = None, phone: Optional[str] = None,
-                   job_title: Optional[str] = None) -> Dict[str, Any]:
+                   job_title: Optional[str] = None, studio_logo: Optional[str] = None) -> Dict[str, Any]:
     """I dati dello studio che l'utente può cambiare da solo (l'e-mail e il ruolo no)."""
     sets, params = [], []
     if name is not None:
@@ -229,6 +257,8 @@ def update_profile(user_id: int, name: Optional[str] = None, studio_name: Option
         sets.append("phone=?"); params.append(phone.strip())
     if job_title is not None:
         sets.append("job_title=?"); params.append(job_title.strip()[:80])
+    if studio_logo is not None:
+        sets.append("studio_logo=?"); params.append(_check_logo(studio_logo))
     with connect() as conn:
         if sets:
             conn.execute(f"UPDATE users SET {', '.join(sets)} WHERE id=?", (*params, user_id))

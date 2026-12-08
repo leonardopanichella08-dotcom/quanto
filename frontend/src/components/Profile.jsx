@@ -16,6 +16,7 @@ import { TokenCard } from './Tokens'
 import QuickProfile from './QuickProfile'
 import { docWords } from '../lib/words'
 import { ClientsPanel } from './Clients'
+import { CampaignCard } from './Campaign'
 
 const STATUS_TONE = { OK: 'text-emerald-700', WARN: 'text-amber-700', FAIL: 'text-red-700', DENIED: 'text-red-700', LOCKED: 'text-red-700', CONFLICT: 'text-amber-700', NOT_FOUND: 'text-amber-700' }
 const ROLE_LABEL = { MANAGER: 'Manager', USER: 'Utente' }
@@ -58,9 +59,18 @@ function StudioData({ me, onSaved }) {
   const [f, setF] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
-  useEffect(() => { if (me) setF({ name: me.name || '', studio_name: me.studio_name || '', studio_vat: me.studio_vat || '', phone: me.phone || '', job_title: me.job_title || '' }) }, [me])
+  useEffect(() => { if (me) setF({ name: me.name || '', studio_name: me.studio_name || '', studio_vat: me.studio_vat || '', phone: me.phone || '', job_title: me.job_title || '', studio_logo: me.studio_logo || '' }) }, [me])
   if (!f) return <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Carico…</p>
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const pickLogo = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 290000) { setMsg({ ok: false, text: 'Il logo deve essere PNG o JPG, fino a 290 KB.' }); return }
+    const r = new FileReader()
+    r.onload = () => { setF((x) => ({ ...x, studio_logo: r.result })); setMsg(null) }
+    r.readAsDataURL(file)
+  }
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setMsg(null)
     try { const u = await api.updateMe(f); setMsg({ ok: true, text: 'Dati salvati.' }); onSaved(u) } catch (err) { setMsg({ ok: false, text: err.message }) } finally { setBusy(false) }
@@ -74,6 +84,13 @@ function StudioData({ me, onSaved }) {
         <label className="space-y-1 sm:col-span-2"><span className="label">Ragione sociale dello studio</span><input className="field" value={f.studio_name} onChange={set('studio_name')} maxLength={160} autoComplete="organization" /></label>
         <label className="space-y-1"><span className="label">Partita IVA dello studio</span><input className="field" value={f.studio_vat} onChange={set('studio_vat')} inputMode="numeric" placeholder="11 cifre" /></label>
         <label className="space-y-1"><span className="label">Telefono</span><input className="field" value={f.phone} onChange={set('phone')} autoComplete="tel" placeholder="+39 …" /></label>
+        <div className="space-y-1 sm:col-span-2"><span className="label">Logo dello studio</span>
+          <div className="flex flex-wrap items-center gap-3">
+            {f.studio_logo && <img src={f.studio_logo} alt="Logo dello studio" className="h-12 max-w-[10rem] object-contain" />}
+            <label className="btn cursor-pointer">{f.studio_logo ? 'Cambia logo' : 'Scegli il logo'}<input type="file" accept="image/png,image/jpeg" className="sr-only" onChange={pickLogo} /></label>
+            {f.studio_logo && <button type="button" className="btn" onClick={() => setF({ ...f, studio_logo: '' })}>Togli</button>}
+            <span className="text-[11px] text-ink-2">Compare nella pagina che dai al cliente.</span>
+          </div></div>
         <label className="space-y-1 sm:col-span-2"><span className="label">E-mail di accesso</span><input className="field bg-field text-mute" value={me.email} readOnly aria-readonly="true" /><span className="text-[11px] text-mute">È il tuo identificativo di accesso: non si modifica da qui.</span></label>
       </div>
       <div className="flex items-center gap-3"><button className="btn-primary" disabled={busy}>{busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Salva i dati</button>{msg && <Notice tone={msg.ok ? 'ok' : 'err'}>{msg.text}</Notice>}</div>
@@ -182,7 +199,7 @@ const OPEN_KEY = (clientId) => `quanto.profile.open.${clientId}`
 const readOpen = (clientId) => { try { return JSON.parse(sessionStorage.getItem(OPEN_KEY(clientId)) || '{}') } catch { return {} } }
 
 /** L'area di lavoro del cliente attivo: sezioni che si aprono e si chiudono, ognuna con il riassunto in testa, e un solo «prossimo passo» che porta al punto giusto. */
-function ClientWorkspace({ active, version, bump, onGoAllocation, onUsePayslip, onUseBalance, onUseDraft }) {
+function ClientWorkspace({ active, version, bump, onNewBusiness, onWizard, onGoAllocation, onUsePayslip, onUseBalance, onUseDraft }) {
   const [ov, setOv] = useState(null)
   const [docs, setDocs] = useState([])
   const [openMap, setOpenMap] = useState(() => readOpen(active.id))
@@ -190,27 +207,29 @@ function ClientWorkspace({ active, version, bump, onGoAllocation, onUsePayslip, 
   const [aziendaTarget, setAziendaTarget] = useState(null)
   const [docFocus, setDocFocus] = useState(null)
   const [pending, setPending] = useState(null)
+  const [more, setMore] = useState(false)
   useEffect(() => { Promise.all([api.profile(), api.fcDocuments()]).then(([o, d]) => { setOv(o); setDocs(d) }).catch(() => {}) }, [version, active.id])
   useEffect(() => { try { sessionStorage.setItem(OPEN_KEY(active.id), JSON.stringify(openMap)) } catch { /* storage non disponibile */ } }, [openMap, active.id])
 
   const toReview = docs.reduce((n, d) => n + (d.to_review || 0), 0)
   const pct = ov?.completeness_pct ?? 0
   // per difetto: la guida è aperta finché il profilo non è completo, i documenti solo se c'è qualcosa da fare con loro, il profilo dell'azienda no
-  const defaults = { quick: !ov?.company_type, setup: pct < 100 || toReview > 0, azienda: false, documenti: docs.length === 0 || toReview > 0 }
+  const defaults = { quick: true, setup: false, azienda: false, documenti: toReview > 0 }
   const isOpen = (id) => (id in openMap ? openMap[id] : !!defaults[id])
   const toggle = (id) => setOpenMap((m) => ({ ...m, [id]: !isOpen(id) }))
 
   const go = useCallback((t) => {
     if (!t) return
     const n = Date.now()
+    if (t.to !== 'quick') setMore(true)
     setOpenMap((m) => ({ ...m, [t.to]: true }))
     if (t.to === 'setup') { if (t.step) setStepReq({ id: t.step, n }); setTimeout(() => flashTo('sez-setup'), 120) }
-    else if (t.to === 'quick') { setTimeout(() => flashTo(t.field ? `pf-${t.field}` : 'sez-quick'), 150) }
+    else if (t.to === 'quick') onWizard(t.field)
     else if (t.to === 'azienda') { setAziendaTarget({ ...t, n }); if (!t.field && !t.fin) setTimeout(() => flashTo('sez-azienda'), 120) }
     else if (t.to === 'documenti') { setDocFocus({ doc: t.doc, n }) }
     else if (t.to === 'letto') flashTo('sez-letto')
     else if (t.to === 'aiuti') flashTo('sez-aiuti')
-  }, [])
+  }, [onWizard])
   useEffect(() => {                                       // un pulsante di un'altra pagina ha chiesto un punto del Profilo
     const on = () => { const t = takeProfileTarget(); if (t) setPending(t) }
     window.addEventListener('quanto-profile-goto', on)
@@ -219,8 +238,12 @@ function ClientWorkspace({ active, version, bump, onGoAllocation, onUsePayslip, 
   }, [])
   useEffect(() => { if (pending) { const t = pending; setPending(null); setTimeout(() => go(t), 200) } }, [pending, go])
 
-  const next = nextStep(ov, docs)
-  const go2 = (t) => (t ? go(t) : onGoAllocation?.())
+  // un solo passo alla volta: finché mancano i dati di base si torna alle domande, una per schermata
+  const fresh = active.new_business && !active.last_year
+  const basics = ov && (!ov.company_type || !active.region || ov.last_year == null)
+  const next = !ov ? null : fresh ? { text: 'Trova i finanziamenti con poche domande. I documenti si caricano dopo l’apertura.', btn: 'Vai a Nuova impresa' }
+    : basics ? { text: 'Rispondi alle domande che mancano, una alla volta.', btn: 'Continua' } : nextStep(ov, docs)
+  const go2 = (t) => (fresh ? onNewBusiness() : basics ? onWizard() : t ? go(t) : onGoAllocation?.())
   const missingN = ov ? ov.missing.length : 0
   return (
     <div className="space-y-4">
@@ -231,11 +254,10 @@ function ClientWorkspace({ active, version, bump, onGoAllocation, onUsePayslip, 
           <button className="btn-primary" onClick={() => go2(next.t)}>{next.btn}<ArrowRight className="w-3.5 h-3.5" /></button>
         </div>
       )}
-      <Fold id="sez-quick" icon={HandCoins} title="La scheda in un minuto" summary={ov ? `${ov.quick.answered} di ${ov.quick.total} risposte · ${{ CAPITALI: 'società di capitali', PERSONE: 'società di persone', DITTA: 'ditta individuale' }[ov.company_type] || 'tipo di impresa da indicare'}` : 'Carico…'}
-        badge={ov && ov.quick.answered < ov.quick.total ? `${ov.quick.total - ov.quick.answered} da rispondere` : 'completa'} tone={ov && ov.quick.answered < ov.quick.total ? 'warn' : 'ok'} open={isOpen('quick')} onToggle={() => toggle('quick')}>
-        <QuickProfile version={version} onChanged={bump} />
-      </Fold>
-      <Fold id="sez-setup" icon={ListChecks} title="Configurazione guidata" summary={ov ? `${pct}% completo${next && !next.done ? ` · prossimo: ${next.btn.toLowerCase()}` : ''}` : 'Carico…'} badge={pct === 100 && toReview === 0 ? 'completa' : 'da fare'} tone={pct === 100 && toReview === 0 ? 'ok' : 'warn'}
+      {!fresh && <Fold id="sez-quick" icon={HandCoins} title="Le risposte" summary="Tocca una riga per cambiarla" open={isOpen('quick')} onToggle={() => toggle('quick')}><QuickProfile version={version} onAnswer={onWizard} /></Fold>}
+      {fresh && !more && <button className="btn" onClick={() => setMore(true)}>L’impresa ha aperto? Mostra documenti e dati</button>}
+      <div className={fresh && !more ? 'hidden' : 'space-y-4'}>
+      <Fold id="sez-setup" icon={ListChecks} title="Documenti passo passo" summary={ov ? `${pct}% completo${next && !next.done ? ` · prossimo: ${next.btn.toLowerCase()}` : ''}` : 'Carico…'} badge={pct === 100 && toReview === 0 ? 'completa' : 'da fare'} tone={pct === 100 && toReview === 0 ? 'ok' : 'warn'}
         open={isOpen('setup')} onToggle={() => toggle('setup')}>
         <ProfileSetup version={version} onChanged={bump} onGoAllocation={onGoAllocation} stepRequest={stepReq}
           onGoDocuments={(doc) => go({ to: 'documenti', doc })} onGoAzienda={(t) => go({ to: 'azienda', ...t })} />
@@ -252,11 +274,12 @@ function ClientWorkspace({ active, version, bump, onGoAllocation, onUsePayslip, 
       </Fold>
       <div id="sez-letto" className="scroll-mt-20"><DocumentFacts version={version} /></div>
       <div id="sez-aiuti" className="scroll-mt-20"><AidsPanel /></div>
+      </div>
     </div>
   )
 }
 
-export default function Profile({ user, isOwner, clients, clientId, onSelectClient, onClientsChanged, onChangePassword, onGoHQ, onGoAllocation, onUsePayslip, onUseBalance, onUseDraft }) {
+export default function Profile({ user, isOwner, clients, clientId, onSelectClient, onClientsChanged, onNew, onNewBusiness, onWizard, profileVersion = 0, onChangePassword, onGoHQ, onGoAllocation, onUsePayslip, onUseBalance, onUseDraft }) {
   const [version, setVersion] = useState(0)          // si alza quando un documento cambia: il profilo azienda si ricarica
   const [section, setSection] = useState('lavori')
   const [me, setMe] = useState(null)
@@ -291,16 +314,17 @@ export default function Profile({ user, isOwner, clients, clientId, onSelectClie
       {section === 'lavori' && (
         <div className="space-y-6">
           <TutorialVideo id="T01" />
-          <div className="card p-6"><ClientsPanel clients={clients} clientId={clientId} onSelect={onSelectClient} onChanged={onClientsChanged} /></div>
+          <div className="card p-6"><ClientsPanel clients={clients} clientId={clientId} onSelect={onSelectClient} onChanged={onClientsChanged} onNew={onNew} /></div>
           {active && (
             <div className="space-y-4" key={active.id}>
-              <div className="flex items-center gap-2"><Briefcase className="w-4 h-4 text-ink-2" /><h3 className="text-[15px] font-semibold text-ink">Lavoro attivo: {active.name}</h3></div>
-              <ClientWorkspace active={active} version={version} bump={bump} onGoAllocation={onGoAllocation} onUsePayslip={onUsePayslip} onUseBalance={onUseBalance} onUseDraft={onUseDraft} />
+              <div className="flex items-center gap-2"><Briefcase className="w-4 h-4 text-ink-2" /><h3 className="text-[15px] font-semibold text-ink">{active.name}</h3></div>
+              <ClientWorkspace active={active} version={version + profileVersion} bump={bump} onNewBusiness={onNewBusiness} onWizard={onWizard} onGoAllocation={onGoAllocation} onUsePayslip={onUsePayslip} onUseBalance={onUseBalance} onUseDraft={onUseDraft} />
             </div>
           )}
         </div>
       )}
       {section === 'studio' && me && <StudioData me={me} onSaved={(u) => { setMe(u); try { const cur = session.user(); if (cur) session.set(session.token(), { ...cur, name: u.name }) } catch { /* sessione non disponibile */ } }} />}
+      {section === 'studio' && me && <CampaignCard me={me} />}
       {section === 'sicurezza' && me && <Security me={me} logins={logins} />}
       {section === 'piano' && me && <DataAndPlan me={me} />}
       {isOwner && section === 'studio' && (

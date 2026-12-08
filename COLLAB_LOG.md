@@ -6,7 +6,7 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| — | — | — | — |
+| Chat QUANTO | 2026-12-08 | Nuova impresa, Candidatura, campagne (file non ancora in commit) | Da fare: prova nel browser, testi «non scrive il progetto» in FAQ, dossier, riassunto, manuale; poi commit e push |
 
 ## Diario
 ### 2026-12-07 · «Un motore, due mercati» più piccola

@@ -21,7 +21,7 @@ export function detectType(name) {
   return 'OTHER'
 }
 
-function Uploader({ fixedType, onUploaded, hint }) {
+export function Uploader({ fixedType, onUploaded, hint, auto }) {
   const input = useRef(null)
   const [items, setItems] = useState([])          // {file, type, state, message}
   const [busy, setBusy] = useState(false)
@@ -45,6 +45,7 @@ function Uploader({ fixedType, onUploaded, hint }) {
     onUploaded?.()
   }
   const pending = items.filter((i) => i.state === 'ready').length
+  useEffect(() => { if (auto && pending && !busy) upload() }, [auto, pending, busy]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-3">
@@ -76,7 +77,7 @@ function Uploader({ fixedType, onUploaded, hint }) {
           ))}
         </ul>
       )}
-      {pending > 0 && <button className="btn-primary" disabled={busy} onClick={upload}>{busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}Carica {pending} {pending === 1 ? 'file' : 'file'}</button>}
+      {pending > 0 && !auto && <button className="btn-primary" disabled={busy} onClick={upload}>{busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}Carica {pending} {pending === 1 ? 'file' : 'file'}</button>}
     </div>
   )
 }

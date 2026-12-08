@@ -13,7 +13,7 @@ from app.core import events
 from app.core.db import connect
 
 MAX_STATE_BYTES = 2_000_000
-STATE_KEYS = {"allocation", "budget", "confronto", "budget-set", "aids-register", "project-ideas", "allocation_measures", "measure_positions", "agent_seen"}
+STATE_KEYS = {"allocation", "budget", "confronto", "budget-set", "aids-register", "project-ideas", "allocation_measures", "measure_positions", "agent_seen", "new-business", "application"}
 
 
 class ClientError(ValueError):
@@ -43,7 +43,8 @@ def _summary(owner: str, c: Dict[str, Any]) -> Dict[str, Any]:
     vals = {f["key"]: f["value"] for f in ov["fields"] if f["value"] is not None}
     with connect() as conn:
         saved = conn.execute("SELECT key, updated_at FROM client_state WHERE scope=? ORDER BY key", (sc,)).fetchall()
-    return {"id": c["id"], "name": c["name"], "note": c["note"], "created_at": c["created_at"], "legal_name": vals.get("legal_name"), "ateco_code": vals.get("ateco_code"),
+    return {"id": c["id"], "name": c["name"], "note": c["note"], "created_at": c["created_at"], "legal_name": vals.get("legal_name"),
+            "new_business": vals.get("company_status") == "DA_COSTITUIRE" or any(s["key"] == "new-business" for s in saved), "ateco_code": vals.get("ateco_code"),
             "region": vals.get("region"), "size": (ov["size"] or {}).get("label"), "completeness_pct": ov["completeness_pct"], "last_year": ov["last_year"], "document_label": ov["document"]["label"], "company_type": ov.get("company_type"),
             "documents": len(fonte_c.list_documents(sc)), "saved": [{"key": s["key"], "updated_at": s["updated_at"]} for s in saved]}
 

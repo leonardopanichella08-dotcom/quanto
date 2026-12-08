@@ -9,7 +9,7 @@ export const docWords = (ov) => (ov?.document?.kind === 'DICHIARAZIONE_REDDITI'
 // Chi è il «socio» di questa impresa: in una ditta individuale c'è solo il titolare.
 export const personWords = (type) => (type === 'DITTA'
   ? { age: 'Quanti anni ha il titolare?', woman: 'Il titolare è una donna', unemployed: 'Il titolare è disoccupato o inoccupato', header: 'Titolare e regolarità', founded: 'Anno di apertura' }
-  : { age: 'Quanti anni ha il socio più giovane?', woman: 'L’impresa è a prevalenza femminile', unemployed: 'Un socio o promotore è disoccupato o inoccupato', header: 'Soci e regolarità', founded: 'Anno di costituzione' })
+  : { age: 'Che età ha la maggioranza dei soci?', woman: 'L’impresa è a prevalenza femminile', unemployed: 'Un socio o promotore è disoccupato o inoccupato', header: 'Soci e regolarità', founded: 'Anno di costituzione' })
 
 // Le pagine che dipendono dal tipo di impresa mettono qui le loro parole: chi sta sotto le legge con useWords() senza passarle di mano in mano.
 export const WordsContext = createContext(docWords(null))

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, ExternalLink, Linkedin, Loader2, Plus, Send, Trash2, Upload } from 'lucide-react'
+import { CampaignRequests } from '../Campaign'
 import { api } from '../../lib/api'
 import { fmtTs } from '../../lib/format'
 import { BarList, Big, ChartTitle, LineChart, Pills } from './charts'
@@ -250,7 +251,7 @@ export default function Marketing({ view, setView }) {
       <Pills items={VIEWS} value={view} onChange={setView} />
       {view === 'overview' && <Overview days={days} setDays={setDays} />}
       {view === 'posts' && <Posts />}
-      {view === 'campaigns' && <Campaigns />}
+      {view === 'campaigns' && <><CampaignRequests /><Campaigns /></>}
       {view === 'accounts' && <Accounts />}
     </div>
   )

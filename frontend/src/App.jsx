@@ -10,13 +10,16 @@ import RegistrationModal from './components/RegistrationModal'
 import HQ from './components/hq/HQ'
 import Guida from './components/Guida'
 import Profile from './components/Profile'
+import NewBusiness from './components/NewBusiness'
+import { ExistingClient, NewClient } from './components/ClientWizard'
+import Application from './components/Application'
 import Landing from './components/Landing'
 import Vision from './components/Vision'
 import AgentPage from './components/AgentPage'
 import SupplyPage from './components/SupplyPage'
 import Sidebar, { MobileBar } from './components/Sidebar'
 import { NeedClient } from './components/Clients'
-import { ArrowLeft, BookOpen, Calculator, GitCompare, HandCoins, Library, ShieldCheck, Split, User } from 'lucide-react'
+import { ArrowLeft, BookOpen, Calculator, GitCompare, HandCoins, Library, PenLine, ShieldCheck, Split, Sprout, User } from 'lucide-react'
 import { PageHead, Wordmark } from './components/ui'
 import { NavContext, profileGo, restoreScroll, scrollTop } from './lib/nav'
 import { api, download, fileToBase64, session, workspace } from './lib/api'
@@ -26,11 +29,14 @@ import { AssistantProvider, useAssistant } from './assistant/AssistantContext'
 
 // L'ordine è quello in cui si lavora: agevolazioni → allocazione (tutti i bandi e il piano) → budget di ogni bando → confronto con chi ha già vinto.
 const TABS = [
-  ['agevolazioni', 'Agevolazioni', HandCoins], ['allocation', 'Allocazione', Split], ['canvas', 'Budget', Calculator], ['pattern', 'Confronto', GitCompare],
+  ['nuova', 'Nuova impresa', Sprout],
+  ['agevolazioni', 'Agevolazioni', HandCoins], ['allocation', 'Allocazione', Split], ['canvas', 'Budget', Calculator], ['pattern', 'Confronto', GitCompare], ['candidatura', 'Candidatura', PenLine],
   ['bandi', 'Bandi', Library], ['auditor', 'Verifica', ShieldCheck], ['guida', 'Guida', BookOpen], ['profilo', 'Profilo', User],
 ]
 // Una riga per pagina: a cosa serve, in parole semplici.
 const HEADS = {
+  nuova: ['Nuova impresa', 'Poche domande davanti al cliente e vedi quali finanziamenti può chiedere. Senza documenti.'],
+  candidatura: ['Candidatura', 'Passo 5, facoltativo. Cosa premia il bando e una bozza dei testi da rivedere.'],
   agevolazioni: ['Agevolazioni', 'Passo 1. Chi assume l’impresa e quale sgravio vale per ogni persona: la scelta migliore la propone l’agente.'],
   bandi: ['Bandi', 'L’archivio: cerca un bando, leggi le sue regole e scegli quello per il tuo budget.'],
   canvas: ['Budget', 'Passo 3. Il budget di ogni bando, controllato regola per regola.'],
@@ -84,6 +90,9 @@ function AppInner({ bridge }) {
   const [clientId, setClientId] = useState(null)            // il lavoro attivo
   const [visited, setVisited] = useState(() => new Set())
   const [menuOpen, setMenuOpen] = useState(false)
+  const [wizard, setWizard] = useState(null)               // le domande a un cliente: {mode: 'new'|'ask', only: una sola domanda}
+  const [profileVersion, setProfileVersion] = useState(0)
+  const [applyId, setApplyId] = useState(null)             // il bando aperto in «Candidatura»
   const budgetLoaded = useRef(false)
   const requestRef = useRef(request)                   // l'ultima versione del budget, anche tra due render (serve all'assistente)
   requestRef.current = request
@@ -130,7 +139,7 @@ function AppInner({ bridge }) {
   const chooseClient = async (id) => {
     if (id === workspace.id()) return
     workspace.set(id); workspace.remember(user, id)
-    setClientId(id); setVisited(new Set([tab])); resetBudget()
+    setClientId(id); setVisited(new Set([tab])); setApplyId(null); resetBudget()
     if (id) await restoreBudget(); else budgetLoaded.current = true
   }
   // ricarica l'elenco dei lavori; `prefer` = lavoro da attivare (undefined = resta quello attuale)
@@ -306,6 +315,34 @@ function AppInner({ bridge }) {
     await selectBando(bandoId); setTemplateOpen(true); nav.go('canvas'); scrollTop()
     return { ok: true, study: d.study }
   }
+  // Una nuova impresa non ha conti da cui partire: le voci sono le spese che il cliente prevede.
+  const budgetNew = async (bandoId) => {
+    const res = await api.newBusinessItems()
+    const r = await budgetFrom(bandoId)
+    if (!r.ok) return r
+    setTemplateOpen(false)
+    const next = { ...requestRef.current, cost_items: [...requestRef.current.cost_items.filter((x) => !String(x.item_id).startsWith('TPL-')), ...res.cost_items] }
+    setRequest((q) => ({ ...q, cost_items: next.cost_items })); setNotice(res.needs_personnel ? [res.needs_personnel.message] : null)
+    return r
+  }
+  // Nuovo cliente: prima chi è e come si chiama, poi le sue domande, una per schermata.
+  const startClient = () => { setWizard({ mode: 'new' }); nav.go('cliente') }
+  const askClient = useCallback((only) => { setWizard({ mode: 'ask', only: typeof only === 'string' ? only : null, n: Date.now() }); nav.go('cliente') }, [])          // eslint-disable-line react-hooks/exhaustive-deps
+  const clientCreated = async (c, fresh) => {
+    await refreshClients(c.id)
+    await api.saveProfile({ company_status: fresh ? 'DA_COSTITUIRE' : 'COSTITUITA' })
+    await refreshClients(c.id)
+    if (fresh) nav.go('nuova'); else askClient()
+  }
+  const leaveClient = async (to) => { await refreshClients(clientId); setWizard(null); setProfileVersion((x) => x + 1); nav.go(to) }
+  const openApplication = (id) => { setApplyId(id); nav.go('candidatura') }
+  const budgetForApplication = async (id) => {
+    if (bando?.bando_id === id && request.cost_items.length) { nav.go('canvas'); return }          // il budget c'è già: si apre, non si rifà
+    try {
+      const r = await (activeClient?.saved.some((s) => s.key === 'new-business') ? budgetNew(id) : budgetFrom(id))
+      if (!r.ok) window.alert(r.study?.verdict || 'Il budget di questo bando non si può ancora preparare.')
+    } catch (e) { window.alert(e.message) }
+  }
   const changeProject = (project_id) => { setRequest((r) => ({ ...r, project_id })); setAttestation(null) }
 
   const exportAs = async (kind) => {
@@ -347,9 +384,9 @@ function AppInner({ bridge }) {
     <TokensModal />
     <div className="min-h-screen text-ink md:flex">
       {!assistant.open && <Sidebar user={user} isOwner={isOwner} tab={tab === 'lab' ? 'canvas' : tab} clients={clients} clientId={clientId} onClient={(id) => { chooseClient(id); setMenuOpen(false) }}
-        onNewClient={() => { nav.go('profilo'); setMenuOpen(false); setTimeout(() => document.getElementById('lavori')?.scrollIntoView({ behavior: 'smooth' }), 250) }}
+        onNewClient={() => { startClient(); setMenuOpen(false) }}
         onGo={(id) => { nav.go(id); setMenuOpen(false) }} onLogout={logout} open={menuOpen} onClose={() => setMenuOpen(false)}
-        groups={[{ title: 'Il percorso', items: TABS.filter(([id]) => ['agevolazioni', 'allocation', 'canvas', 'pattern'].includes(id)) },
+        groups={[{ title: 'Il percorso', items: TABS.filter(([id]) => ['agevolazioni', 'allocation', 'canvas', 'pattern', 'candidatura'].includes(id) || (id === 'nuova' && activeClient?.new_business)) },
           { title: 'Archivio e controllo', items: TABS.filter(([id]) => ['bandi', 'auditor'].includes(id)) }]}
         footer={TABS.filter(([id]) => ['guida', 'profilo'].includes(id))} onAssistant={assistant.openMenu} />}
       <div className="flex-1 min-w-0">
@@ -362,12 +399,17 @@ function AppInner({ bridge }) {
           </div>
         </PageHead>}
 
-        <Keep id="agevolazioni" tab={tab} visited={visited}>{clientId ? <Agevolazioni key={clientId} clientId={clientId} onBudgetFrom={budgetFrom} /> : gate ? <NeedClient onGo={() => nav.go('profilo')} /> : null}</Keep>
+        {tab === 'cliente' && (wizard?.mode === 'ask' && clientId
+          ? <ExistingClient key={`${clientId}-${wizard.n}`} name={activeClient?.name} only={wizard.only} onBack={() => leaveClient('profilo')} onDone={() => leaveClient('profilo')} onFind={() => leaveClient('agevolazioni')} />
+          : <NewClient onCreated={clientCreated} onBack={clients?.length ? () => nav.go('profilo') : null} />)}
+        <Keep id="nuova" tab={tab} visited={visited}>{clientId ? <NewBusiness key={clientId} client={activeClient} onBudget={budgetNew} onApply={openApplication} onSearched={() => refreshClients(clientId)} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
+        {tab === 'candidatura' && (clientId ? <Application key={clientId} bandi={bandi} bandoId={applyId || bando?.bando_id || null} onBando={setApplyId} onBudget={budgetForApplication} /> : gate ? <NeedClient onGo={startClient} /> : null)}
+        <Keep id="agevolazioni" tab={tab} visited={visited}>{clientId ? <Agevolazioni key={clientId} clientId={clientId} onBudgetFrom={budgetFrom} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
         <Keep id="bandi" tab={tab} visited={visited}><BandiLibrary bandi={bandi} selectedId={bando?.bando_id} onSelect={selectBando} onReload={loadBandi} /></Keep>
         <Keep id="canvas" tab={tab} visited={visited}>
           <BudgetCanvas key={clientId || 'x'} bandi={bandi} bando={bando} request={request} fields={fields} validation={validation} loading={loading} error={error} busy={busy} importInfo={importInfo} criteriaTitles={criteriaTitles}
             onSelectBando={(id) => selectBando(id).catch(() => {})} onProjectId={changeProject} onItemsChange={changeItems} onImport={importFile}
-            onValidate={() => validate(request)} onRegister={() => setModalOpen(true)} onExport={exportAs}
+            onValidate={() => validate(request)} onRegister={() => setModalOpen(true)} onExport={exportAs} onApply={bando ? () => openApplication(bando.bando_id) : null}
             onOpenLab={() => { setReplay(null); setLabFrom('canvas'); nav.go('lab') }} onDismissImport={() => setImportInfo(null)} onGoBandi={() => setTab('bandi')}
             onUsePayslip={addPayslipItem} onUseBalance={() => nav.go('allocation')} onUseDraft={addDraftItems}
             onUseTemplate={applyTemplate} onGoProfile={(t) => { nav.go('profilo'); if (t) profileGo(t) }} templateOpen={templateOpen} budgetSet={budgetSet} onSwitchBudget={switchBudget} onCloseBudgetSet={closeBudgetSet}
@@ -382,15 +424,15 @@ function AppInner({ bridge }) {
             <AlgorithmLab validation={labData} title={labData?.project_id} criteriaTitles={criteriaTitles} />
           </div>
         )}
-        <Keep id="allocation" tab={tab} visited={visited}>{clientId ? <AllocationView key={clientId} onGoProfile={(t) => { nav.go('profilo'); if (t) profileGo(t) }} onBudgetFrom={budgetFrom} onOpenBudgets={openBudgetSet} /> : gate ? <NeedClient onGo={() => nav.go('profilo')} /> : null}</Keep>
-        <Keep id="pattern" tab={tab} visited={visited}>{clientId ? <Confronto key={clientId} validation={validation} client={activeClient} bando={bando} /> : gate ? <NeedClient onGo={() => nav.go('profilo')} /> : null}</Keep>
+        <Keep id="allocation" tab={tab} visited={visited}>{clientId ? <AllocationView key={clientId} onGoProfile={(t) => { nav.go('profilo'); if (t) profileGo(t) }} onBudgetFrom={budgetFrom} onOpenBudgets={openBudgetSet} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
+        <Keep id="pattern" tab={tab} visited={visited}>{clientId ? <Confronto key={clientId} validation={validation} client={activeClient} bando={bando} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
         {tab === 'auditor' && (
           <AuditorPortal request={request} defaultProject={params.get('project') || validation?.project_id || request.project_id}
             defaultRoot={params.get('root') || validation?.merkle_root} />
         )}
         {tab === 'guida' && <Guida anchor={guideAnchor} />}
         <Keep id="profilo" tab={tab} visited={visited}>
-          <Profile user={user} isOwner={isOwner} clients={clients} clientId={clientId} onSelectClient={chooseClient} onClientsChanged={refreshClients} onChangePassword={() => setPwOpen(true)} onGoHQ={() => nav.go('hq')} onGoAllocation={() => nav.go('allocation')}
+          <Profile user={user} isOwner={isOwner} clients={clients} clientId={clientId} onSelectClient={chooseClient} onClientsChanged={refreshClients} onNew={startClient} onWizard={askClient} profileVersion={profileVersion} onNewBusiness={() => nav.go('nuova')} onChangePassword={() => setPwOpen(true)} onGoHQ={() => nav.go('hq')} onGoAllocation={() => nav.go('allocation')}
             onUsePayslip={addPayslipItem} onUseBalance={() => nav.go('allocation')} onUseDraft={addDraftItems} />
         </Keep>
         {tab === 'hq' && isOwner && <HQ onReplay={openReplay} user={user} />}

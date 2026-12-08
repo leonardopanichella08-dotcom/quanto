@@ -1,0 +1,124 @@
+"""Nuova impresa, candidatura e richieste di campagna."""
+import base64
+import io
+import json
+import zipfile
+
+from fastapi.testclient import TestClient
+from pypdf import PdfReader
+
+from app.core import application_writer as w, relevance
+from app.core.db import connect
+from main import app
+from tests.conftest import manager_token
+from tests.test_clients import H, mk
+
+client = TestClient(app)
+ANSWERS = {"company_type": "CAPITALI", "company_status": "DA_COSTITUIRE", "region": "Puglia", "ateco_code": "56.10", "founders_age": "U35", "hires": 2,
+           "spend": {"attrezzature": 40000, "consulenze": 10000}}
+
+
+def seed(bando_id, name, meta, summary=""):
+    with connect() as conn:
+        conn.execute("INSERT INTO bandi (bando_id, name, issuer, summary, catalog_meta, meta_at, extraction_status, deadline) VALUES (?,?,?,?,?,?,?,?)",
+                     (bando_id, name, "Ministero", summary, json.dumps(meta), "2026-01-01", "NOT_STARTED", "2099-12-31"))
+
+
+def test_chi_deve_aprire_ha_bisogno_di_una_frase_che_lo_ammetta():
+    fit = relevance.new_company_fit
+    assert fit("Bando X", [], ["Impresa da costituire"]) == "SI"
+    assert fit("Bando X", ["Possono fare domanda le persone fisiche che intendono costituire una società."]) == "SI"
+    assert fit("Sostegno alle nuove imprese", []) == "FORSE"
+    assert fit("Innovazione", ["Domande da ATS da costituire tra imprese."]) is None               # un raggruppamento non è una nuova impresa
+    assert fit("Innovazione", ["Non sono ammesse le imprese da costituire."]) is None
+    assert fit("Innovazione", ["Le imprese che intendono avviare un progetto di ricerca."]) is None
+
+
+def test_la_ricerca_mostra_a_chi_deve_aprire_solo_misure_che_lo_accettano():
+    costs = {"costs": ["Impianti/Macchinari/Attrezzature"], "state": "APERTO"}
+    seed("CAT-APRE", "Aprire bottega", {**costs, "applicant_type": ["Impresa da costituire"]})
+    seed("CAT-GIA", "Macchinari per le imprese", {**costs, "applicant_type": ["Impresa"]})
+    seed("CAT-LOMBARDIA", "Nuove imprese Lombardia", {**costs, "applicant_type": ["Impresa da costituire"], "regions": ["Lombardia"]})
+    cid = mk("Bottega da aprire")
+    r = client.post("/api/v2/new-business/search", json=ANSWERS, headers=H(cid))
+    assert r.status_code == 200, r.text
+    res = r.json()["result"]
+    ids = [x["bando_id"] for x in res["items"]]
+    assert "CAT-APRE" in ids and "CAT-GIA" not in ids and "CAT-LOMBARDIA" not in ids
+    assert res["total_eur"] == 50000
+    assert all(x["grant_eur"] is None for x in res["items"] if x["group"] != "ADATTO")              # nessuna cifra promessa su una misura da verificare
+    assert client.get("/api/v2/new-business", headers=H(cid)).json()["saved"]["answers"]["region"] == "Puglia"
+    old = client.post("/api/v2/new-business/search", json={**ANSWERS, "company_status": "COSTITUITA", "founded_year": 2026}, headers=H(cid)).json()["result"]
+    assert "CAT-GIA" in [x["bando_id"] for x in old["items"]]
+    assert client.post("/api/v2/new-business/search", json={**ANSWERS, "spend": {}}, headers=H(cid)).status_code == 422
+
+
+def test_la_pagina_per_il_cliente_e_una_sola_con_il_logo_dello_studio():
+    from PIL import Image
+    for i in range(6):
+        seed(f"CAT-L{i}", f"Nuove imprese {i} " + "con un titolo ufficiale davvero molto lungo " * 8, {"costs": ["Impianti/Macchinari/Attrezzature"], "state": "APERTO", "applicant_type": ["Impresa da costituire"]})
+    auth = {"Authorization": f"Bearer {manager_token()}"}
+    png = io.BytesIO()
+    Image.new("RGB", (300, 200), "black").save(png, "PNG")
+    logo = "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
+    assert client.patch("/api/v2/auth/me", json={"studio_name": "Studio Rossi", "studio_logo": logo}, headers=auth).json()["studio_logo"] == logo
+    assert client.patch("/api/v2/auth/me", json={"studio_logo": "data:image/png;base64,AAAA"}, headers=auth).status_code == 422
+    cid = client.post("/api/v2/clients", json={"name": "Bar Centrale"}, headers=auth).json()["id"]
+    h = {**auth, **H(cid)}
+    assert client.post("/api/v2/new-business/search", json=ANSWERS, headers=h).status_code == 200
+    r = client.post("/api/v2/new-business/pdf", json={}, headers=h)
+    pdf = PdfReader(io.BytesIO(r.content))
+    text = pdf.pages[0].extract_text()
+    assert len(pdf.pages) == 1 and "Studio Rossi" in text and "Bar Centrale" in text and "Non è una promessa" in text
+    assert len(pdf.pages[0].images) == 1
+
+
+def test_i_criteri_si_leggono_solo_vicino_alla_griglia():
+    text = ("Art. 2\nLa patente a punti prevede 20 punti per il conducente.\nArt. 8 Criteri di valutazione\nEsperienza del team proponente: max 30 punti\n"
+            "Potenzialità del mercato di riferimento - fino a 25 punti\nTotale 100 punti\nIl punteggio minimo per l'ammissione è di 60 punti")
+    c = w.criteria_in(text)
+    assert [(x["points"], x["theme"]) for x in c["criteria"]] == [(30, "team"), (25, "market")]
+    assert c["threshold"]["points"] == 60
+
+
+def test_la_bozza_usa_solo_il_racconto_e_dice_cosa_manca():
+    seed("CAT-CAND", "Bando di prova", {"state": "APERTO"})
+    cid = mk("Forno Verdi")
+    url = "/api/v2/applications/CAT-CAND"
+    assert client.post(f"{url}/draft", headers=H(cid)).status_code == 422                            # senza racconto non si inventa niente
+    story = {"idea": "apriamo il Forno Verdi, con consegna a casa", "team": "due fornai con 12 anni di esperienza, tel 333 1234567"}
+    assert client.put(url, json={"story": story}, headers=H(cid)).status_code == 200
+    d = client.post(f"{url}/draft", headers=H(cid)).json()
+    by = {q["theme"]: q for q in d["questions"]}
+    assert "Apriamo il Forno Verdi" in by["project"]["answer"] and by["market"]["missing"] == 1 and by["budget"]["missing"] == 1
+    assert all(q["unknown_numbers"] == [] for q in d["questions"])
+    assert "Forno Verdi" not in d["prompt"] and "1234567" not in d["prompt"] and "12 anni" in d["prompt"]
+
+
+def test_i_numeri_aggiunti_fuori_da_quanto_si_segnalano_e_i_testi_corretti_restano():
+    seed("CAT-CAND", "Bando di prova", {"state": "APERTO"})
+    cid = mk("Forno Verdi")
+    url = "/api/v2/applications/CAT-CAND"
+    client.put(url, json={"story": {"idea": "un forno da 12.000 euro"}, "questions": ["Descrivere il progetto", "Descrivere il mercato"]}, headers=H(cid))
+    r = client.post(f"{url}/import", json={"text": "### 1\nUn forno da 12000 euro per 350 clienti.\n### 2\nIl quartiere."}, headers=H(cid)).json()
+    assert r["imported"] == 2 and r["questions"][0]["unknown_numbers"] == ["350"]
+    d = client.post(f"{url}/draft", headers=H(cid)).json()
+    assert d["questions"][0]["answer"].startswith("Un forno da 12000 euro")
+    assert client.post(f"{url}/import", json={"text": "testo senza numeri di domanda"}, headers=H(cid)).status_code == 422
+    doc = client.get(f"{url}/docx", headers=H(cid)).content
+    assert "Descrivere il mercato" in zipfile.ZipFile(io.BytesIO(doc)).read("word/document.xml").decode()
+    assert client.get("/api/v2/applications", headers=H(cid)).json()[0]["bando_id"] == "CAT-CAND"
+    assert client.get("/api/v2/applications", headers=H(mk("Altro"))).json() == []
+
+
+def test_la_richiesta_di_campagna_vuole_un_telefono_ed_e_una_sola():
+    auth = {"Authorization": f"Bearer {manager_token()}"}
+    body = {"audience": "ristoranti", "area": "Bari", "days": 30}
+    assert client.post("/api/v2/campaigns", json=body, headers=auth).status_code == 422
+    client.patch("/api/v2/auth/me", json={"phone": "080 1234567"}, headers=auth)
+    r = client.post("/api/v2/campaigns", json=body, headers=auth)
+    assert r.status_code == 201, r.text
+    assert client.post("/api/v2/campaigns", json=body, headers=auth).status_code == 422
+    assert client.patch(f"/api/v2/campaigns/{r.json()['id']}", json={"status": "CHIUSA"}, headers=auth).json()["status"] == "CHIUSA"
+    assert client.post("/api/v2/campaigns", json=body, headers=auth).status_code == 201
+    assert len(client.get("/api/v2/campaigns/all", headers=auth).json()) == 2

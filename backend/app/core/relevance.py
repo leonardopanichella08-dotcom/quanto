@@ -109,6 +109,8 @@ def meta_fails(meta: Dict[str, Any], profile: Dict[str, Any]) -> List[Dict[str, 
     if regions and region and region.lower() not in [x.lower() for x in regions]:
         out.append({"id": "territory", "label": "Territorio", "detail": f"La scheda ufficiale lo riserva a {', '.join(regions[:3])}; la tua sede è in {region}."})
     kinds = [str(x).lower() for x in (meta.get("applicant_type") or [])]
+    if profile.get("company_status") == "DA_COSTITUIRE":
+        kinds = []                                            # per chi deve ancora aprire decide new_company_fit
     if kinds and not [k for k in kinds if "impresa" in k and "da costituire" not in k]:
         out.append({"id": "applicant", "label": "Chi può presentare domanda", "detail": f"La scheda ufficiale lo riserva a: {', '.join(meta['applicant_type'][:3])}. Non a un'impresa già costituita."})
     if catalog_meta._size_ok(meta.get("sizes") or [], size_code) is False:
@@ -194,6 +196,24 @@ def text_fails(name: str, issuer: str, applicants: str, profile: Dict[str, Any],
 _AGE_LIMIT = re.compile(r"(?:costituit[ea]|iscritt[ea] al registro delle imprese|attiv[ea])\s+da\s+(?:non\s+pi[uù]\s+di|meno\s+di|al\s+massimo|massimo|non\s+oltre)\s+(\d{1,3})\s+(mesi|anni)", re.I)
 _AGE_LIMIT_2 = re.compile(r"entro\s+(?:i\s+)?(\d{1,3})\s+(mesi|anni)\s+dalla\s+(?:data\s+di\s+)?costituzione", re.I)
 _NEW_COMPANY_NAME = re.compile(r"(?<![a-z])(nuove imprese|nuova impresa|neo-?impres\w*|imprese neocostituite|neocostituit\w*|autoimpiego|autoimprenditorialit\w*)(?![a-z])")
+# chi non ha ancora costituito l'impresa: serve una frase che lo ammetta. «ATS da costituire» parla di un raggruppamento, non di una nuova impresa.
+_OPENING = re.compile(r"(?:impres\w+|societa|persone fisiche)[^.;]{0,60}?(?:da costituire|costituend\w+|non ancora costituit\w+)|(?:costituend\w+) (?:impres\w+|societa)"
+                      r"|(?:intend\w+|vogli\w+|vuole|impegn\w+ a)\s+(?:a\s+)?(?:costituire|avviare|aprire)\s+(?:un[ao']?\s*)?(?:nuov\w+\s+)?(?:impres\w+|societa|start-?up|attivita (?:imprenditorial|di lavoro autonomo|d'impresa)\w*)"
+                      r"|aspirant\w+ imprenditor\w+|futur\w+ imprenditor\w+|autoimpiego|autoimprenditorialit\w*")
+_OPENING_NOT = re.compile(r"raggruppament|\bati\b|\bats\b|\brti\b|consorz|partenariat|rete di imprese|\bnon (?:sono|possono|e) |esclus")
+_NEWISH = re.compile(r"nuov[ae] (?:micro ?)?impres|neo-?\s?impres|neo-?\s?costituit|creazione d.{0,5}impres|avvio d.{0,12}(?:impres|attivit)|start-?\s?up|microcredito|nuova imprenditorialit")
+
+
+def new_company_fit(head: str, body: List[str], kinds: Optional[List[str]] = None) -> Optional[str]:
+    """La misura accetta chi deve ancora aprire? «SI» se è scritto, «FORSE» se nome o scheda parlano di nuove imprese, None se nessun testo lo dice."""
+    if any("da costituire" in str(k).lower() for k in kinds or []):
+        return "SI"
+    for sent in re.split(r"(?<=[.;])\s+|\n", _fold(". ".join([head, *[b for b in body if b]]))):
+        if _OPENING.search(sent) and not _OPENING_NOT.search(sent):
+            return "SI"
+    return "FORSE" if _NEWISH.search(_fold(head)) else None
+
+
 _TEAM = re.compile(r"(compagine|soci|composte|costituite|partecipat\w*|titolar\w*)[^.;]{0,160}?(prevalen\w*|maggioranza|oltre la met[aà]|totalmente|interamente)", re.I)
 _TEAM_BONUS = re.compile(r"premial|punteggi|priorit|maggiorazion|\briserva\b|quota riservata|incremento", re.I)
 _TEAM_RULE = re.compile(r"compagine|compost[ae]|riservat|esclusivamente|soltanto|devono essere|deve essere", re.I)

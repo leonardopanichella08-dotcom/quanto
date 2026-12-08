@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowRight, CheckCircle2, Linkedin, Mail, PenLine, UserPlus } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Linkedin, Mail, Megaphone, PenLine, UserPlus } from 'lucide-react'
 import { api } from '../../lib/api'
 import Ask from './Ask'
 import { Big, ChartTitle, LineChart } from './charts'
@@ -15,6 +15,7 @@ export default function Today({ data, goto }) {
   const todo = [
     acc.PENDING > 0 && { icon: UserPlus, n: acc.PENDING, text: `richiest${acc.PENDING === 1 ? 'a' : 'e'} di accesso da decidere`, go: () => goto('access') },
     acc.mail_to_send > 0 && { icon: Mail, n: acc.mail_to_send, text: 'e-mail di conferma da inviare', go: () => goto('access') },
+    data.campaigns_new > 0 && { icon: Megaphone, n: data.campaigns_new, text: data.campaigns_new === 1 ? 'richiesta di campagna da uno studio' : 'richieste di campagna dagli studi', go: () => goto('marketing', 'campaigns') },
     toApprove > 0 && { icon: PenLine, n: toApprove, text: `post LinkedIn da approvare`, go: () => goto('marketing', 'posts') },
     unlinked > 0 && { icon: Linkedin, n: unlinked, text: `account LinkedIn da collegare`, go: () => goto('marketing', 'accounts') },
   ].filter(Boolean)

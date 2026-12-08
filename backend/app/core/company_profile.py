@@ -50,7 +50,7 @@ PROFILE_FIELDS: Dict[str, Tuple[str, str, bool]] = {
     "employees": ("Numero di dipendenti", "count", True),
     "is_innovative_startup": ("Start-up innovativa iscritta al registro", "bool", True),
     "ateco_secondary": ("Codici ATECO secondari", "text", False),
-    "founders_age": ("Età del socio più giovane (o del titolare)", "founders_age", False),
+    "founders_age": ("Età della maggioranza dei soci (o del titolare)", "founders_age", False),
     "women_majority": ("L'impresa è a prevalenza femminile (soci o titolare)", "bool", False),
     "founders_unemployed": ("Un socio o promotore è disoccupato o inoccupato", "bool", False),
     "durc_regular": ("L'impresa è regolare con DURC, contributi e imposte", "bool", False),
