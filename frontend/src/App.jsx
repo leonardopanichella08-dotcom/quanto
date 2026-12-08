@@ -46,6 +46,14 @@ const HEADS = {
   profilo: ['Profilo', 'Il profilo dello studio e i suoi lavori: ogni azienda cliente ha i suoi dati, i suoi documenti e i suoi risultati.'],
 }
 
+// Chi deve ancora aprire non ha conti da ripartire: il suo percorso è di tre passi, senza Agevolazioni, Allocazione e Confronto.
+const FRESH_TABS = [['nuova', '1. Finanziamenti', Sprout], ['canvas', '2. Budget', Calculator], ['candidatura', '3. Candidatura', PenLine]]
+const FRESH_HEADS = {
+  nuova: ['Finanziamenti', 'Passo 1. Poche domande davanti al cliente e vedi cosa può chiedere. Senza documenti.'],
+  canvas: ['Budget', 'Passo 2. Le spese previste, controllate con le regole del bando.'],
+  candidatura: ['Candidatura', 'Passo 3, facoltativo. Cosa premia il bando e una bozza dei testi da rivedere.'],
+}
+
 // Le pagine già aperte restano montate (nascoste): tornando indietro si ritrova tutto com'era, senza dover rifare nulla.
 function Keep({ id, tab, visited, children }) {
   if (tab !== id && !visited.has(id)) return null
@@ -371,6 +379,9 @@ function AppInner({ bridge }) {
 
   const activeClient = (clients || []).find((c) => c.id === clientId) || null
   const gate = clients !== null && clients.length === 0
+  const fresh = !!activeClient?.new_business && activeClient.last_year == null
+  const head = (fresh && FRESH_HEADS[tab]) || HEADS[tab]
+  useEffect(() => { if (fresh && ['agevolazioni', 'allocation', 'pattern'].includes(tabRef.current)) nav.go('nuova') }, [fresh, clientId])          // eslint-disable-line react-hooks/exhaustive-deps
   // uno studio senza clienti parte subito dalle domande, non dall'archivio dei bandi
   useEffect(() => { if (gate && tabRef.current === 'bandi') startClient() }, [gate])          // eslint-disable-line react-hooks/exhaustive-deps
   const labData = replay || validation
@@ -388,13 +399,13 @@ function AppInner({ bridge }) {
       {!assistant.open && <Sidebar user={user} isOwner={isOwner} tab={tab === 'lab' ? 'canvas' : tab} clients={clients} clientId={clientId} onClient={(id) => { chooseClient(id); setMenuOpen(false) }}
         onNewClient={() => { startClient(); setMenuOpen(false) }}
         onGo={(id) => { nav.go(id); setMenuOpen(false) }} onLogout={logout} open={menuOpen} onClose={() => setMenuOpen(false)}
-        groups={[{ title: 'Il percorso', items: TABS.filter(([id]) => ['agevolazioni', 'allocation', 'canvas', 'pattern', 'candidatura'].includes(id) || (id === 'nuova' && activeClient?.new_business)) },
+        groups={[fresh ? { title: 'Nuova impresa', items: FRESH_TABS } : { title: 'Il percorso', items: TABS.filter(([id]) => ['agevolazioni', 'allocation', 'canvas', 'pattern', 'candidatura'].includes(id) || (id === 'nuova' && activeClient?.new_business)) },
           { title: 'Archivio e controllo', items: TABS.filter(([id]) => ['bandi', 'auditor'].includes(id)) }]}
         footer={TABS.filter(([id]) => ['guida', 'profilo'].includes(id))} onAssistant={assistant.openMenu} />}
       <div className="flex-1 min-w-0">
       <MobileBar onOpen={() => setMenuOpen(true)} />
       <main className="px-5 md:px-12 pt-10 pb-24 max-w-5xl mx-auto space-y-6">
-        {HEADS[tab] && <PageHead icon={TABS.find(([id]) => id === tab)[2]} title={HEADS[tab][0]} sub={HEADS[tab][1]}>
+        {head && <PageHead icon={TABS.find(([id]) => id === tab)[2]} title={head[0]} sub={head[1]}>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {(registry?.offline || (registry && !registry.intact)) && <span className="chip"><span className={`h-1.5 w-1.5 rounded-full ${banner.dot}`} /><span className={banner.tone}>{banner.text}</span></span>}
             {tab === 'canvas' && bando && <span className="chip">{bando.name}</span>}

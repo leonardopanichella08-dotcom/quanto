@@ -28,7 +28,7 @@ export default function Steps({ steps, first = 0, onFinish, onBack, finishLabel 
     <form ref={box} onSubmit={(e) => { e.preventDefault(); if (!s.options && s.ok !== false) go() }} className="max-w-xl mx-auto pt-2 md:pt-8 space-y-8">
       <div className="space-y-3">
         <div className="h-1 rounded-full bg-tint-2 overflow-hidden" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={n + 1} aria-label="Avanzamento"><span className="block h-full bg-ink rounded-full transition-all duration-300" style={{ width: `${((n + 1) / steps.length) * 100}%` }} /></div>
-        {title && <p className="text-center text-xs text-ink-2">{title}</p>}
+        <p className="flex justify-between gap-4 text-xs text-ink-2"><span className="truncate">{title}</span>{steps.length > 1 && <span className="shrink-0 tabular-nums">{n + 1} di {steps.length}</span>}</p>
       </div>
       <div className="text-center space-y-2"><h2 className="text-2xl md:text-3xl font-semibold tracking-tight text-ink">{s.q}</h2>{s.why && <p className="text-sm text-ink-2">{s.why}</p>}</div>
       {s.options ? (

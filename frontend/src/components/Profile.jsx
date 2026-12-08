@@ -241,7 +241,7 @@ function ClientWorkspace({ active, version, bump, onNewBusiness, onWizard, onGoA
   // un solo passo alla volta: finché mancano i dati di base si torna alle domande, una per schermata
   const fresh = active.new_business && !active.last_year
   const basics = ov && (!ov.company_type || !active.region || ov.last_year == null)
-  const next = !ov ? null : fresh ? { text: 'Trova i finanziamenti con poche domande. I documenti si caricano dopo l’apertura.', btn: 'Vai a Nuova impresa' }
+  const next = !ov ? null : fresh ? { text: 'Trova i finanziamenti con poche domande. I documenti si caricano dopo l’apertura.', btn: 'Vai ai finanziamenti' }
     : basics ? { text: 'Rispondi alle domande che mancano, una alla volta.', btn: 'Continua' } : nextStep(ov, docs)
   const go2 = (t) => (fresh ? onNewBusiness() : basics ? onWizard() : t ? go(t) : onGoAllocation?.())
   const missingN = ov ? ov.missing.length : 0
