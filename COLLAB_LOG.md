@@ -6,9 +6,13 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 ## In corso ora
 | Sessione | Da quando | Su cosa (file o area) | Note |
 |---|---|---|---|
-| Chat QUANTO | 2026-12-08 | Nuova impresa, Candidatura, campagne (file non ancora in commit) | Da fare: prova nel browser, testi «non scrive il progetto» in FAQ, dossier, riassunto, manuale; poi commit e push |
+| — | — | — | — |
 
 ## Diario
+### 2026-12-08 · nuovo cliente una domanda alla volta, nuova impresa, candidatura, campagne
+- `Steps.jsx` + `ClientWizard.jsx`: «+ Nuovo cliente» nel menu, una domanda per schermata. Chi deve ancora aprire ha solo tre passi nel menu (Finanziamenti, Budget, Candidatura).
+- Backend: `new_business.py`, `application_writer.py`, `campaigns.py`, migrazione 26. Resto al Sud 2.0 e Autoimpiego Centro-Nord: regioni ed età dalle pagine Invitalia.
+- Provato nel browser, anche a 375 px; 8 test nuovi verdi, build verde in CI. **Da fare: PDF di dossier e riassunto da rigenerare (testi già aggiornati); i test del backend in CI restano rossi, causa da trovare.**
 ### 2026-12-07 · «Un motore, due mercati» più piccola
 - Tolto il blocco giallo: il motore comune è solo testo sotto un puntino. Sezione da 900 a 680 px. Solo `Engine.css`.
 ### 2026-12-07 · «Un motore, due mercati» rifatta e pagina di QUANTO Supply
