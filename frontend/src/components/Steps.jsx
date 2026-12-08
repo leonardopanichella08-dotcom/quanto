@@ -12,7 +12,7 @@ export default function Steps({ steps, first = 0, onFinish, onBack, finishLabel 
   const box = useRef(null)
   const n = Math.min(i, steps.length - 1)
   const s = steps[n]
-  useEffect(() => { setError(null); box.current?.querySelector('input:not([type=file]), select')?.focus({ preventScroll: true }) }, [s.id])
+  useEffect(() => { setError(null); box.current?.querySelector('input:not([type=file]), select, textarea')?.focus({ preventScroll: true }) }, [s.id])
 
   const go = async (value) => {
     if (busy) return

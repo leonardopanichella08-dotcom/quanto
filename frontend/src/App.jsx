@@ -371,6 +371,8 @@ function AppInner({ bridge }) {
 
   const activeClient = (clients || []).find((c) => c.id === clientId) || null
   const gate = clients !== null && clients.length === 0
+  // uno studio senza clienti parte subito dalle domande, non dall'archivio dei bandi
+  useEffect(() => { if (gate && tabRef.current === 'bandi') startClient() }, [gate])          // eslint-disable-line react-hooks/exhaustive-deps
   const labData = replay || validation
   const isOwner = !!user?.is_owner
 

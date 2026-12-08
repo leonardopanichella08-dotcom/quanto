@@ -4,6 +4,7 @@ import { api, download } from '../lib/api'
 import { fmtEur } from '../lib/format'
 import { Fold, Info } from './ui'
 import ApplicationDocs from './ApplicationDocs'
+import Steps from './Steps'
 
 const ORIGIN = { BANDO: 'Domande lette nei moduli ufficiali.', STUDIO: 'Domande incollate dallo studio.', STANDARD: 'Nei documenti letti non ci sono domande: queste sono le più comuni. Se hai il modulo, incolla le sue.' }
 
@@ -32,6 +33,7 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
   const [copied, setCopied] = useState(false)
   const [paste, setPaste] = useState('')
   const [ask, setAsk] = useState(null)
+  const [telling, setTelling] = useState(false)            // il racconto, una domanda per schermata
   const queue = useRef(Promise.resolve())                 // i salvataggi vanno in fila: due insieme si cancellerebbero a vicenda
   const current = useRef(bandoId)
   current.current = bandoId
@@ -41,7 +43,7 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
     const mine = bandoId
     api.application(mine).then((r) => { if (current.current === mine) { setD(r); setStory(r.story); setError(null) } }).catch((e) => current.current === mine && setError(e.message))
   }, [bandoId])
-  useEffect(() => { setD(null); setError(null); setAsk(null); load() }, [load])
+  useEffect(() => { setD(null); setError(null); setAsk(null); setTelling(false); load() }, [load])
   useEffect(() => { api.applications().then(setStarted).catch(() => {}) }, [bandoId])
 
   const run = (key, fn) => {
@@ -67,6 +69,15 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
   const told = d ? d.story_fields.filter((f) => (story[f.key] || '').trim()).length : 0
   const written = d ? d.questions.filter((q) => q.answer).length : 0
 
+  const must = async (job) => { if (!(await job)) throw new Error('Non sono riuscito a salvare. Riprova.') }
+  if (d && telling) {
+    return <Steps title={d.name} onBack={() => setTelling(false)} finishLabel="Prepara la bozza" busyLabel="Scrivo la bozza…"
+      onFinish={async () => { if (told) await must(run('draft', () => api.draftApplication(bandoId))); setTelling(false) }}
+      steps={d.story_fields.map((f) => ({ id: f.key, q: f.label, why: f.hint, next: (story[f.key] || '').trim() ? 'Avanti' : 'Salta',
+        save: () => ((story[f.key] || '') !== (d.story[f.key] || '') ? must(save({ story: { [f.key]: story[f.key] || '' } })) : null),
+        body: <textarea className="field !text-base min-h-[9rem]" aria-label={f.label} maxLength={3000} value={story[f.key] || ''} onChange={(e) => setStory({ ...story, [f.key]: e.target.value })} /> }))} />
+  }
+
   return (
     <div className="space-y-5">
       <div className="card p-5 flex flex-wrap items-end gap-3">
@@ -80,7 +91,7 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
       {bandoId && !d && !error && <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Leggo il bando…</p>}
       {d && (
         <>
-          <Fold id="cand-premia" title="1. Cosa premia il bando" summary={d.criteria.length ? `${d.criteria.length} criteri letti${d.threshold ? ` · soglia ${d.threshold.points} punti` : ''}` : 'punteggi non trovati nei documenti letti'} open={open.premia ?? true} onToggle={() => toggle('premia', true)}>
+          <Fold id="cand-premia" title="Cosa premia il bando" summary={d.criteria.length ? `${d.criteria.length} criteri letti${d.threshold ? ` · soglia ${d.threshold.points} punti` : ''}` : 'punteggi non trovati nei documenti letti'} open={!!open.premia} onToggle={() => toggle('premia', false)}>
             {d.criteria.length === 0 && <p className="text-sm text-ink-2 pt-2">{d.documents === 0 ? 'Il bando non è ancora stato studiato: aprilo da «Bandi» e premi «Studia».' : 'Nei documenti letti non ci sono punteggi. Alcuni bandi non li usano, altri li mettono in un allegato: controlla la pagina ufficiale.'}</p>}
             <ul className="divide-y divide-line">
               {d.criteria.map((c) => (
@@ -94,18 +105,16 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
             {d.threshold && <p className="text-xs text-ink-2">Soglia: «{d.threshold.quote}»</p>}
           </Fold>
 
-          <Fold id="cand-racconto" title="2. Racconta il progetto" summary={`${told} di ${d.story_fields.length} risposte · valgono per tutti i bandi di questo cliente`} open={open.racconto ?? true} onToggle={() => toggle('racconto', true)}>
-            <div className="grid sm:grid-cols-2 gap-4 pt-2">
-              {d.story_fields.map((f) => (
-                <label key={f.key} className="space-y-1 block"><span className="text-sm font-medium text-ink block">{f.label}</span><span className="text-[11px] text-ink-2 block">{f.hint}</span>
-                  <textarea className="field min-h-[5.5rem]" maxLength={3000} value={story[f.key] || ''} onChange={(e) => setStory({ ...story, [f.key]: e.target.value })} onBlur={() => (story[f.key] || '') !== (d.story[f.key] || '') && save({ story: { [f.key]: story[f.key] || '' } })} /></label>
-              ))}
-            </div>
-          </Fold>
+          <section className="card p-6 text-center space-y-4">
+            <div><h3 className="text-lg font-semibold text-ink">{told ? 'Il racconto del progetto' : 'Racconta il progetto'}</h3>
+              <p className="text-sm text-ink-2">{told ? `${told} di ${d.story_fields.length} risposte. Valgono per tutti i bandi di questo cliente.` : `${d.story_fields.length} domande, una alla volta. Poi QUANTO scrive la bozza.`}</p></div>
+            <button className={told ? 'btn' : 'btn-primary'} onClick={() => setTelling(true)}>{told ? 'Cambia le risposte' : 'Inizia'}</button>
+          </section>
 
+          {(told > 0 || written > 0) && <>
           <section className="card p-5 space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1"><h3 className="text-[15px] font-semibold text-ink">3. I testi</h3><p className="text-xs text-ink-2">{ORIGIN[d.questions_origin]} <button className="underline text-ink" onClick={() => setAsk(d.questions_origin === 'STANDARD' ? '' : d.questions.map((q) => q.text).join('\n'))}>Cambia le domande</button></p></div>
+              <div className="min-w-0 flex-1"><h3 className="text-[15px] font-semibold text-ink">I testi</h3><p className="text-xs text-ink-2">{ORIGIN[d.questions_origin]} <button className="underline text-ink" onClick={() => setAsk(d.questions_origin === 'STANDARD' ? '' : d.questions.map((q) => q.text).join('\n'))}>Cambia le domande</button></p></div>
               <button className="btn-primary" disabled={!!busy || told === 0} onClick={() => run('draft', () => api.draftApplication(bandoId))}>{busy === 'draft' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PenLine className="w-3.5 h-3.5" />}{written ? 'Aggiorna la bozza' : 'Prepara la bozza'}</button>
             </div>
             <p className="text-xs text-ink-2">3 token, oggi gratis. La bozza usa solo il tuo racconto e le cifre del budget. I testi che correggi restano come li hai scritti.</p>
@@ -131,6 +140,8 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
               <p className="text-xs text-ink-2">I testi incollati sostituiscono quelli delle stesse domande.</p>
             </div>
           </Fold>
+
+          </>}
 
           <Fold id="cand-documenti" title="Moduli e allegati ufficiali" summary="cosa presentare e quali dichiarazioni servono" open={!!open.doc} onToggle={() => toggle('doc', false)}>
             <div className="pt-2"><ApplicationDocs bandoId={bandoId} /></div>

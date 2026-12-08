@@ -114,8 +114,8 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
           <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT')} misure controllate per una spesa di {fmtEur(result.total_eur)}.</p>
         </div>
         <button className="btn" onClick={() => { setResult(null) }}><Pencil className="w-3.5 h-3.5" />Cambia le risposte</button>
-        <button className="btn-primary" onClick={pdf} disabled={!!busy}>{busy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Pagina per il cliente</button>
-        <p className="w-full text-xs text-ink-2">{picked.length ? `Nella pagina: ${picked.length} di 4.` : 'Spunta fino a 4 misure da mettere nella pagina. Senza scelta entrano le prime.'}</p>
+        {result.items.length > 0 && <><button className="btn-primary" onClick={pdf} disabled={!!busy}>{busy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Pagina per il cliente</button>
+        <p className="w-full text-xs text-ink-2">{picked.length ? `Nella pagina: ${picked.length} di 4.` : 'Spunta fino a 4 misure da mettere nella pagina. Senza scelta entrano le prime.'}</p></>}
       </div>
       {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
       {result.items.length === 0 && <p className="card p-6 text-sm text-ink-2">Oggi nessuna misura è adatta con queste risposte. Prova a controllare regione, ATECO e spese, oppure ripeti la ricerca più avanti.</p>}

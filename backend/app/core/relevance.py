@@ -43,10 +43,20 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFKD", (text or "").lower().replace("’", "'")).encode("ascii", "ignore").decode()
 
 
+# misure il cui nome indica una zona e non una regione. Elenchi ed età dalle pagine ufficiali di Invitalia (lette l'8/12/2026).
+_SOUTH = {"Abruzzo", "Basilicata", "Calabria", "Campania", "Molise", "Puglia", "Sardegna", "Sicilia"}
+_AREAS = [(re.compile(r"resto al sud 2"), _SOUTH), (re.compile(r"centro[\s-]*nord"), set(_PLACES) - _SOUTH)]
+_UNDER_35 = re.compile(r"resto al sud 2|autoimpiego centro[\s-]*nord")
+
+
 def regions_in(text: str) -> Set[str]:
-    """Regioni nominate nel testo, direttamente o con una loro provincia o capoluogo."""
+    """Regioni nominate nel testo, direttamente, con una loro provincia o capoluogo, o con la zona («Centro-Nord»)."""
     t = _fold(text).replace("friuli venezia giulia", " fvg ")           # «Venezia» dentro il nome della regione non è la provincia veneta
-    return {region for region, rx in _PLACE_RX if rx.search(t)}
+    found = {region for region, rx in _PLACE_RX if rx.search(t)}
+    for rx, area in _AREAS:
+        if rx.search(t):
+            found |= area
+    return found
 
 
 # --- settore: parole che dicono a quale attività è rivolto il bando -> prefissi ATECO ammessi (senza punti)
@@ -199,7 +209,7 @@ _NEW_COMPANY_NAME = re.compile(r"(?<![a-z])(nuove imprese|nuova impresa|neo-?imp
 # chi non ha ancora costituito l'impresa: serve una frase che lo ammetta. «ATS da costituire» parla di un raggruppamento, non di una nuova impresa.
 _OPENING = re.compile(r"(?:impres\w+|societa|persone fisiche)[^.;]{0,60}?(?:da costituire|costituend\w+|non ancora costituit\w+)|(?:costituend\w+) (?:impres\w+|societa)"
                       r"|(?:intend\w+|vogli\w+|vuole|impegn\w+ a)\s+(?:a\s+)?(?:costituire|avviare|aprire)\s+(?:un[ao']?\s*)?(?:nuov\w+\s+)?(?:impres\w+|societa|start-?up|attivita (?:imprenditorial|di lavoro autonomo|d'impresa)\w*)"
-                      r"|aspirant\w+ imprenditor\w+|futur\w+ imprenditor\w+|autoimpiego|autoimprenditorialit\w*")
+                      r"|avvi(?:o|are)\s+(?:di\s+)?(?:un'\s*)?(?:nuov\w+\s+)?iniziativ\w+ (?:economic|imprenditorial)\w*|aspirant\w+ imprenditor\w+|futur\w+ imprenditor\w+|autoimpiego|autoimprenditorialit\w*")
 _OPENING_NOT = re.compile(r"raggruppament|\bati\b|\bats\b|\brti\b|consorz|partenariat|rete di imprese|\bnon (?:sono|possono|e) |esclus")
 _NEWISH = re.compile(r"nuov[ae] (?:micro ?)?impres|neo-?\s?impres|neo-?\s?costituit|creazione d.{0,5}impres|avvio d.{0,12}(?:impres|attivit)|start-?\s?up|microcredito|nuova imprenditorialit")
 
@@ -254,6 +264,10 @@ def founding_checks(texts: List[str], profile: Dict[str, Any], today=None) -> Li
         old = f" La tua è del {founded}." if founded else ""
         out.append({"id": "company_age", "label": "Età dell'impresa", "decisive": True, "result": "UNKNOWN", **({} if founded else {"missing": "founded_year"}),
                     "detail": f"Il bando è per nuove imprese ma il testo letto non dice entro quanti anni dalla costituzione.{old} Va letto nel bando prima di contarlo."})
+    if texts and _UNDER_35.search(_fold(texts[0])):
+        age = profile.get("founders_age")
+        return out + [{"id": "team", "label": "Soci", "decisive": True, "result": "UNKNOWN" if age is None else "OK" if age == "U35" else "FAIL", **({"missing": "founders_age"} if age is None else {}),
+                       "detail": "La misura è per chi ha tra 18 e 35 anni non compiuti ed è senza lavoro o con redditi molto bassi."}]
     for sent in re.split(r"(?<=[.;])\s+", joined):
         if not _TEAM.search(sent) or _TEAM_BONUS.search(sent) or not _TEAM_RULE.search(sent) or _TEAM_ALSO.search(sent):
             continue                                        # «comprese le imprese femminili» o un punteggio in più non sono un requisito

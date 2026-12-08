@@ -34,6 +34,15 @@ def test_chi_deve_aprire_ha_bisogno_di_una_frase_che_lo_ammetta():
     assert fit("Innovazione", ["Le imprese che intendono avviare un progetto di ricerca."]) is None
 
 
+def test_resto_al_sud_vale_in_abruzzo_e_autoimpiego_centro_nord_no():
+    south, north = "Resto al Sud 2.0", "Autoimpiego Centro-Nord"
+    assert "Abruzzo" in relevance.regions_in(south) and "Lazio" not in relevance.regions_in(south)
+    assert "Lazio" in relevance.regions_in(north) and "Abruzzo" not in relevance.regions_in(north)
+    assert relevance.new_company_fit(south, ["Resto al Sud 2.0, l’incentivo per l’avvio di iniziative economiche nel Mezzogiorno"]) == "SI"
+    for age, result in (("U35", "OK"), ("OVER40", "FAIL"), (None, "UNKNOWN")):                      # solo sotto i 35 anni
+        assert [c["result"] for c in relevance.founding_checks([south], {"company_status": "DA_COSTITUIRE", "founders_age": age})] == [result]
+
+
 def test_la_ricerca_mostra_a_chi_deve_aprire_solo_misure_che_lo_accettano():
     costs = {"costs": ["Impianti/Macchinari/Attrezzature"], "state": "APERTO"}
     seed("CAT-APRE", "Aprire bottega", {**costs, "applicant_type": ["Impresa da costituire"]})
