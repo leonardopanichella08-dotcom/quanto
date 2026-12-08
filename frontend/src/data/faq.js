@@ -6,7 +6,7 @@ export const FAQ = [
     cat: 'Che cos’è QUANTO',
     items: [
       ['Che cos’è QUANTO, in una frase?', 'È un motore di dati, regole e calcolo che trasforma gli incentivi pubblici in opportunità per le imprese. Per lo studio trova le agevolazioni adatte a ogni cliente, ne legge le regole dai testi ufficiali, costruisce la parte numerica del progetto e il budget del bando e lo controlla con 60 criteri prima della domanda.'],
-      ['Scrive il progetto da presentare al posto mio?', 'No. QUANTO non scrive la parte descrittiva del progetto, gli obiettivi o la narrativa per la commissione: si occupa della parte numerica, cioè quali agevolazioni spettano, su quali spese, per quale importo e se il budget rispetta le regole.'],
+      ['Scrive il progetto da presentare al posto mio?', 'Prepara una bozza, se lo studio la vuole. La scrive con il racconto del cliente, il budget e i criteri del bando; dove manca un dato lascia «[dato da inserire]». Lo studio la rivede e la firma.'],
       ['È un’intelligenza artificiale che risponde a domande?', 'No. I calcoli sono fatti da regole scritte nel codice, sempre nello stesso modo. Gli agenti organizzano il lavoro e dicono cosa hanno fatto, ma nessun modello linguistico decide una cifra.'],
       ['Che differenza c’è tra QUANTO e un foglio Excel ben fatto?', 'Il foglio lo costruisce e lo aggiorna lo studio, bando per bando. QUANTO legge i documenti del cliente, legge i testi del bando, collega ogni numero alla sua fonte, applica 60 controlli e tiene insieme più agevolazioni senza contare due volte la stessa spesa.'],
       ['Che differenza c’è con un portale che elenca i bandi?', 'Un elenco dice quali bandi esistono. QUANTO dice quali sono davvero per quell’impresa, perché gli altri sono esclusi, quanto vale ciascuno sulle spese dell’impresa e come deve essere fatto il budget per rispettare le regole.'],
@@ -272,7 +272,7 @@ export const FAQ = [
   {
     cat: 'Limiti e cose da sapere',
     items: [
-      ['Che cosa QUANTO non fa?', 'Non scrive la parte descrittiva del progetto, non presenta la domanda al posto dello studio, non promette l’esito e non inventa dati che i documenti non contengono.'],
+      ['Che cosa QUANTO non fa?', 'Non firma e non presenta la domanda al posto dello studio, non promette l’esito e non inventa dati che i documenti non contengono.'],
       ['Ci sono bandi che QUANTO non sa valutare in euro?', 'Sì: quelli i cui testi ufficiali non scrivono una percentuale o un importo. Restano senza importo e lo dicono.'],
       ['Le pagine dei bandi sono sempre leggibili?', 'Non tutte: le pagine costruite solo in JavaScript danno poco testo e i PDF scansionati non si leggono senza riconoscimento ottico. QUANTO lo segnala.'],
       ['Le tabelle dei contratti collettivi ci sono tutte?', 'No: oggi sono pubblicati alcuni contratti (commercio, metalmeccanici, terzo settore). Per gli altri il controllo del costo orario resta in attesa.'],

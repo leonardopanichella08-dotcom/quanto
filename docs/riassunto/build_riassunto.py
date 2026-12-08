@@ -198,7 +198,7 @@ def build() -> Path:
     story.append(Paragraph("QUANTO trasforma gli incentivi pubblici in opportunità per le imprese. È un motore di dati, regole e calcolo, oggi per gli studi di commercialisti e i consulenti di finanza agevolata. Segue tre tipi di impresa (società di capitali, società di persone, ditte individuali) e non cerca solo bandi: anche sgravi INPS, tirocini e apprendistato. Dato un cliente, dice <b>a quali bandi può partecipare</b>, "
                            "<b>quanto valgono in euro</b>, <b>come combinarli</b> senza far pagare due volte la stessa spesa, costruisce il <b>budget del progetto</b> e lo controlla con <b>60 regole</b>. "
                            "Ogni numero porta la sua fonte e, a parità di dati, il risultato è sempre lo stesso.", S["lead"]))
-    P("QUANTO non scrive progetti né testi di candidatura: fa la parte che si calcola. Il resto, la parte che si racconta e si negozia con il cliente, resta allo studio.")
+    P("QUANTO calcola e, se lo studio vuole, prepara una bozza della candidatura. Lo studio la rivede e la firma.")
     SP(8)
     H1("Le tre garanzie")
     table([["Non inventa mai un dato", "Ogni numero ha una fonte", "Stesso dato, stesso risultato"],
@@ -287,7 +287,7 @@ def build() -> Path:
        "Se le regole di un bando cambiano, cambia l'impronta di ogni budget calcolato con quelle regole: il passato non si riscrive in silenzio."])
     H2("Cosa QUANTO non fa, e dice")
     table([["Limite", "Come lo gestisce"], ["Non prevede l'esito di un bando", "Il potenziale è un massimo teorico; il Confronto è una statistica sulla struttura della spesa, non una previsione"],
-           ["Non scrive il progetto", "Produce solo la componente numerica: budget, ammissibilità, allocazione"], ["Non somma garanzie e contributi", "Le garanzie pubbliche si calcolano a parte, come importo garantibile"],
+           ["Non firma la candidatura", "Prepara una bozza: lo studio la rivede, la firma e la presenta"], ["Non somma garanzie e contributi", "Le garanzie pubbliche si calcolano a parte, come importo garantibile"],
            ["Una percentuale di un bando non si trova", "Il bando resta senza importo e lo dice; si può rilanciare lo studio per cercarla"],
            ["Non consulta da solo il registro nazionale degli aiuti", "Legge la visura caricata e la confronta con i documenti; finché la verifica non è completa il tetto de minimis resta prudente"],
            ["Non trasforma costi ordinari in costi di progetto", "Distingue le spese nuove da quelle correnti; il personale si rendiconta sulle ore vere e alla retribuzione vera, confrontata con la busta paga"],

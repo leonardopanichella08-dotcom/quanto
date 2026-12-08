@@ -66,6 +66,7 @@ export default function Sidebar({ onAssistant, user, isOwner, tab, onGo, clients
         <button className="md:hidden ml-auto btn !px-2 !py-1.5" onClick={onClose} aria-label="Chiudi il menu"><X className="w-4 h-4" /></button>
       </div>
       <Workspace clients={clients} clientId={clientId} onChange={onClient} onNew={onNewClient} />
+      {clients?.length > 0 && <button className="btn w-full justify-center -mt-2" onClick={onNewClient}>+ Nuovo cliente</button>}
       {onAssistant && (
         <button className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-ink text-white text-[14px] font-medium hover:bg-ink/90" onClick={() => { onAssistant(); onClose?.() }}>
           <Sparkles className="w-4 h-4 shrink-0" />Assistente<span className="ml-auto text-[10px] font-normal text-white/60">fa lui per te</span>

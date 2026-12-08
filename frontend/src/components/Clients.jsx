@@ -1,24 +1,7 @@
 import React, { useState } from 'react'
-import { Briefcase, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Briefcase, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { fmtNum } from '../lib/format'
-
-/** Selettore del lavoro attivo (l'azienda cliente su cui si sta lavorando), sempre visibile nella barra. */
-export function ClientSwitcher({ clients, clientId, onChange, onNew }) {
-  if (!clients) return null
-  if (clients.length === 0) return <button className="btn !py-1.5 text-xs" onClick={onNew}><Plus className="w-3.5 h-3.5" />Apri il primo lavoro</button>
-  return (
-    <label className="relative inline-flex items-center gap-1.5 text-xs text-ink-2" title="Il lavoro attivo: tutte le pagine mostrano i dati di questa azienda">
-      <Briefcase className="w-3.5 h-3.5 text-mute shrink-0" />
-      <select aria-label="Lavoro attivo" value={clientId || ''} onChange={(e) => (e.target.value === '__new' ? onNew() : onChange(Number(e.target.value)))}
-        className="field !py-1.5 !pr-7 !w-auto max-w-[15rem] truncate appearance-none text-xs font-medium">
-        {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        <option value="__new">+ Nuovo lavoro…</option>
-      </select>
-      <ChevronDown className="w-3 h-3 absolute right-2 pointer-events-none text-mute" />
-    </label>
-  )
-}
 
 /** Quando serve un lavoro attivo e non c'è. */
 export function NeedClient({ onGo }) {

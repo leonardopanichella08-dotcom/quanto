@@ -222,13 +222,13 @@ Un file che non si riconosce resta archiviato, senza inventare nulla. I tracciat
 
 **Tutti i file dell'azienda** si possono aprire, scaricare uno per uno o tutti insieme in un archivio ZIP con l'elenco.
 
-## 7 bis. Che tipo di impresa è, e la scheda in un minuto
+## 7 bis. Che tipo di impresa è, e le domande al cliente
 
 QUANTO lavora con tre tipi di impresa, perché cambia il documento di partenza e quindi i dati da inserire:
 - **Società di capitali** (SRL, SRLS, SPA…): partono dal **bilancio** e dalla visura. Servono ricavi e i costi per categoria.
 - **Società di persone** (SNC, SAS, società semplice) e **ditte individuali o liberi professionisti**: non hanno il bilancio, hanno la **dichiarazione dei redditi** (Modello Redditi). Bastano **due numeri**: i ricavi o i compensi (quadro RF, RG o RE) e le spese per lavoro dipendente; il resto è facoltativo.
 
-**Chi ha scelto società di persone o ditta individuale non legge mai la parola «bilancio»**: ogni schermata, messaggio e domanda dell'assistente parla di «dichiarazione dei redditi» (e di «periodo d'imposta»), il passo del profilo chiede i due numeri invece di caricare il PDF, la forma giuridica non è più obbligatoria e la domanda sulla start-up innovativa non compare. Il tipo di impresa **si deduce da solo** dalla forma giuridica della visura (S.r.l., S.N.C., «impresa individuale»…); se non si riconosce, è la prima domanda della scheda. La **scheda in un minuto** (Profilo) raccoglie quasi tutto con un tocco: tipo di impresa, impresa già costituita o da costituire, regione e provincia, codice ATECO (anche secondari), dipendenti, anno di costituzione una **sola domanda sull'età** del socio più giovane o del titolare (meno di 35 anni, da 35 a 39, 40 o più: chi ha meno di 35 anni ne ha anche meno di 40, quindi non si chiede due volte) e tre risposte sì/no che nessun documento può dare: impresa a prevalenza femminile (per una ditta: «il titolare è una donna»), un socio o il titolare disoccupato o inoccupato, impresa regolare con DURC, contributi e imposte (più «start-up innovativa» solo per le società di capitali). «Non so» lascia la risposta vuota: le agevolazioni che dipendono da quella risposta restano «da verificare», non vengono scartate né indovinate.
+**Chi ha scelto società di persone o ditta individuale non legge mai la parola «bilancio»**: ogni schermata, messaggio e domanda dell'assistente parla di «dichiarazione dei redditi» (e di «periodo d'imposta»), il passo del profilo chiede i due numeri invece di caricare il PDF, la forma giuridica non è più obbligatoria e la domanda sulla start-up innovativa non compare. Il tipo di impresa **si deduce da solo** dalla forma giuridica della visura (S.r.l., S.N.C., «impresa individuale»…); se non si riconosce, è la prima domanda della scheda. Le **domande al cliente** (pulsante «Nuovo cliente», una per schermata) raccolgono quasi tutto con un tocco: tipo di impresa, impresa già costituita o da costituire, regione e provincia, codice ATECO (anche secondari), dipendenti, anno di costituzione una **sola domanda sull'età** della maggioranza dei soci o del titolare (meno di 35 anni, da 35 a 39, 40 o più: chi ha meno di 35 anni ne ha anche meno di 40, quindi non si chiede due volte) e tre risposte sì/no che nessun documento può dare: impresa a prevalenza femminile (per una ditta: «il titolare è una donna»), un socio o il titolare disoccupato o inoccupato, impresa regolare con DURC, contributi e imposte (più «start-up innovativa» solo per le società di capitali). «Non so» lascia la risposta vuota: le agevolazioni che dipendono da quella risposta restano «da verificare», non vengono scartate né indovinate.
 
 ## 7 ter. Le agevolazioni che non sono bandi
 
@@ -468,7 +468,7 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 
 ## 16. Quello che QUANTO non fa
 
-- Non scrive il progetto né il testo di una candidatura.
+- Non firma e non presenta la candidatura: ne prepara una bozza, se lo studio la vuole (sezione 26).
 - Non prevede l'esito di un bando: il Confronto è una statistica, il potenziale è un massimo teorico.
 - Non somma garanzie e contributi.
 - Non usa percentuali da fonti non ufficiali.
@@ -586,3 +586,13 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 **I dati di uno studio restano dello studio.** Non alimentano campagne per i fornitori. Nel motore comune entra solo un budget che lo studio pubblica, in forma anonima.
 
 **Cosa non si promette mai**, agli studi come ai fornitori: finanziamenti garantiti o acquisti gratuiti. Si tengono distinti incentivo potenziale, verifica preliminare, eleggibilità effettiva, domanda presentata, domanda approvata e beneficio ottenuto.
+
+## 26. Nuovo cliente, nuova impresa e candidatura (8 dicembre 2026)
+
+**Si parte da «Nuovo cliente», nel menu.** Una domanda per schermata: chi hai davanti, come si chiama, poi le domande giuste per quel caso. Se si carica la visura, le risposte che contiene si saltano. Ogni risposta si cambia dal Profilo, toccando la riga.
+
+**Nuova impresa** è per chi deve ancora aprire o ha appena aperto. Non serve il bilancio: si dicono forma, soci, regione, attività, assunzioni e spese previste. QUANTO cerca in tutto il catalogo e divide le misure in adatte, da verificare e da studiare. L'importo compare solo per le adatte. Se il testo ufficiale non dice che può partecipare anche chi deve ancora aprire, la misura resta fuori fino all'apertura. Per il cliente c'è un PDF di una pagina con il logo dello studio.
+
+**Candidatura** è facoltativa e vale per tutti i clienti. QUANTO mostra i punti da scrivere e i criteri del bando, poi prepara la bozza con il racconto del cliente e il budget. Dove manca un dato scrive «[dato da inserire]». Lo studio può copiare una richiesta per la propria AI, senza nome dell'impresa, partita IVA, codice fiscale e recapiti, e riportare il testo: i numeri che non sono nei dati vengono segnalati, i fatti scritti a parole vanno riletti.
+
+**Campagna marketing.** Dal Profilo lo studio può inviare la richiesta di una campagna. Arriva al titolare nel Quartier Generale: per ora è solo una richiesta.
