@@ -2,3 +2,5 @@
 pytest>=8
 # PostgreSQL incorporato per provare in locale senza installare nulla (in CI si usa un servizio PostgreSQL vero)
 pixeltable-pgserver>=0.6; python_version >= "3.9"
+# in CI scrive gli errori dei test come note sul commit, leggibili senza accesso ai log
+pytest-github-actions-annotate-failures>=0.3
