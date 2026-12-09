@@ -3,7 +3,7 @@ import { ChevronRight, Loader2 } from 'lucide-react'
 import { api } from '../lib/api'
 
 const SHORT = { company_type: 'Tipo di impresa', region: 'Regione', ateco_code: 'Codice ATECO', employees: 'Dipendenti', founded_year: 'Anno di apertura', founders_age: 'Età', women_majority: 'A maggioranza femminile',
-  founders_unemployed: 'Titolare o socio disoccupato', durc_regular: 'In regola con i contributi', is_innovative_startup: 'Start-up innovativa' }
+  founders_unemployed: 'Titolare o socio disoccupato', exports_10pct: 'Vende all’estero (almeno 10%)', durc_regular: 'In regola con i contributi', is_innovative_startup: 'Start-up innovativa' }
 
 /** Le risposte del cliente, in una lista. Si tocca una riga e si cambia solo quella, nella sua schermata. */
 export default function QuickProfile({ version = 0, onAnswer }) {

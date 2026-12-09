@@ -212,7 +212,7 @@ def build() -> Path:
        "<b>Consulenti e boutique di finanza agevolata</b> che costruiscono budget e piani di allocazione e hanno bisogno di ripetibilità e di una fonte per ogni cifra.",
        "<b>Direttori finanziari e consulenti d'impresa</b> che pianificano più fondi insieme per l'azienda che seguono e vogliono sapere chi paga cosa lungo l'anno."])
     SP(4)
-    kpis([("60", "regole applicate a ogni voce di budget"), ("8", "bandi con un modello di calcolo curato a mano"), ("90", "fonti ufficiali dei bandi, controllate ogni notte"), ("703", "test automatici scritti per il sistema")])
+    kpis([("60", "regole applicate a ogni voce di budget"), ("8", "bandi con un modello di calcolo curato a mano"), ("90", "fonti ufficiali dei bandi, controllate ogni notte"), ("723", "test automatici scritti per il sistema")])
     story.append(PageBreak())
 
     # ------------------------------------------------------------------ 2. come lavora
@@ -234,6 +234,7 @@ def build() -> Path:
        "<b>Sa che non tutti i bandi chiedono un progetto.</b> Ogni bando dice come si accede. 20.000 € di fiere valgono per SIMEST, non per la ricerca.",
        "<b>Verifica il de minimis sul registro.</b> Senza visura recente il piano usa un residuo prudente (270.000 € invece di 283.500 €).",
        "<b>Dice quanto vale davvero un contributo e quando lo incassi.</b> 60.000 € al 50% di probabilità valgono 24.000 € netti.",
+       "<b>Segue anche chi deve ancora aprire.</b> Poche domande, una alla volta, e si vede cosa può chiedere. Senza bilancio.",
        "<b>Si ricorda di tutto.</b> Ogni scelta resta salvata per cliente."])
     H2("Due modi di lavorare")
     table([["Da soli", "Con l'assistente"], ["Si naviga tra le pagine (Allocazione, Budget, Confronto…) e si inseriscono i dati dove servono.",
@@ -307,7 +308,7 @@ def build() -> Path:
                    ("Cosa succede se un bando cambia?", "Il team di QUANTO aggiorna le regole e il bando si può studiare di nuovo. Cambia l'impronta dei budget calcolati con le regole nuove, quindi si vede sempre con quale versione è stato fatto un calcolo."),
                    ("Che cosa insegna il Confronto, e a chi?", "Impara dai template dello studio e, in forma anonima e solo in gruppi di almeno tre, da quelli di tutti. Si può scegliere di confrontarsi con il solo studio. Con pochi dati lo dice invece di inventare un consiglio."),
                    ("Quanto costa?", "Oggi è una fase di prova: tutto è gratuito. Il listino previsto: Studio 209 € al mese o 1.999 € all'anno con 15 token al mese; Studio Pro 499 € o 4.790 € con 40 token. I token servono per il piano di allocazione (da 2 a 4,8, secondo i dati), consegnare un budget (da 1 a 2) e studiare un bando nuovo (3). Pubblicare un budget per tutti regala 0,5 token. Altri 10 token: 149 €. Il pagamento online non è ancora attivo."),
-                   ("Cosa non devo aspettarmi?", "Un testo di candidatura, una previsione sull'esito del bando o un importo per un bando di cui nessuna fonte ufficiale dichiara la percentuale.")]:
+                   ("Cosa non devo aspettarmi?", "Una candidatura già pronta da firmare, una previsione sull'esito del bando o un importo per un bando di cui nessuna fonte ufficiale dichiara la percentuale.")]:
         H2(q)
         P(ans)
     story.append(PageBreak())

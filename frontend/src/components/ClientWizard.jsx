@@ -62,6 +62,7 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
     { id: 'women_majority', q: solo ? 'Il titolare è una donna?' : 'La maggioranza dei soci è di donne?', why: 'Ci sono agevolazioni per le imprese femminili.', value: v.women_majority, save: keep('women_majority'), options: YESNO },
     { id: 'founders_unemployed', only: true, q: solo ? 'Il titolare è disoccupato?' : 'Un socio è disoccupato?', value: v.founders_unemployed, save: keep('founders_unemployed'), options: YESNO },
     { id: 'durc_regular', q: 'È in regola con contributi e imposte?', why: 'Quasi ogni agevolazione chiede il DURC regolare.', value: v.durc_regular, save: keep('durc_regular'), options: YESNO },
+    ...(tax ? [] : [{ id: 'exports_10pct', q: 'Almeno il 10% del fatturato viene dall’estero?', why: 'Vale anche se vende a clienti che esportano. Serve per i fondi SIMEST.', value: v.exports_10pct, save: keep('exports_10pct'), options: YESNO }]),
     ...(tax ? [] : [{ id: 'is_innovative_startup', q: 'È una start-up innovativa?', why: 'Solo se è iscritta alla sezione speciale del Registro delle imprese.', value: v.is_innovative_startup, save: keep('is_innovative_startup'), options: YESNO }]),
     tax ? { id: 'balance', q: 'Due numeri dall’ultima dichiarazione', why: `Dichiarazione dei redditi del ${lastYear}. Se non li hai, vai avanti.`,
       ok: !money.revenue_eur === !money.personnel_eur, save: () => (money.revenue_eur ? api.saveFinancials(lastYear, { revenue_eur: Number(money.revenue_eur), personnel_eur: Number(money.personnel_eur) }) : null),

@@ -1,13 +1,27 @@
 """I documenti aggiunti all'azienda di prova (visura aiuti, preventivi, fatture XML, XBRL, bilancio di verifica CSV): QUANTO li legge e li incrocia con il resto."""
+from datetime import date
+
 from fastapi.testclient import TestClient
 
+from app.core import aids_register, company_facts
 from main import app
 from tests.test_sample_company import upload_all
 
 client = TestClient(app)
 
 
-def test_new_sample_documents_are_read_and_cross_checked(tmp_path):
+def on_day(monkeypatch, iso):
+    """I documenti di prova hanno date vere (visura del 14/10/2026, valida 30 giorni): il giorno si fissa, altrimenti il test scade con loro."""
+    class Day(date):
+        @classmethod
+        def today(cls):
+            return cls.fromisoformat(iso)
+    for module in (company_facts, aids_register):
+        monkeypatch.setattr(module, "date", Day)
+
+
+def test_new_sample_documents_are_read_and_cross_checked(tmp_path, monkeypatch):
+    on_day(monkeypatch, "2026-10-20")
     docs = upload_all(tmp_path)
     keys = lambda name: {f["field_key"] for f in docs[name]["fields"]}
     assert keys("51_Visura_aiuti_RNA_14-10-2026.pdf") == {"rna_visura", "rna_aid"} and len(docs["51_Visura_aiuti_RNA_14-10-2026.pdf"]["fields"]) == 10
@@ -42,3 +56,9 @@ def test_new_sample_documents_are_read_and_cross_checked(tmp_path):
     assert saved.status_code == 200
     b = client.get("/api/v2/profile/aids").json()
     assert b["status"] == "VERIFICATO" and b["usable_residual_eur"] == 283500.0 and b["suggested_answers"] is None
+
+    # due mesi dopo la stessa visura è vecchia: si segnala e il residuo torna prudente
+    on_day(monkeypatch, "2026-12-20")
+    late = {c["key"]: c for c in client.get("/api/v2/profile/consistency").json()["checks"]}
+    assert late["visura_rna"]["status"] == "WARN"
+    assert client.get("/api/v2/profile/aids").json()["status"] != "VERIFICATO"

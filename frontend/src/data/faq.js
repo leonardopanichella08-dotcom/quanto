@@ -31,7 +31,7 @@ export const FAQ = [
       ['Posso seguire più clienti con un solo account?', 'Sì. L’account è dello studio e ogni impresa cliente è un «lavoro» separato, con i suoi documenti, il suo profilo, le sue scelte e i suoi budget.'],
       ['I dati di un cliente si mescolano con quelli di un altro?', 'No. Ogni dato vive con la chiave «studio + lavoro»: tutte le pagine mostrano solo l’impresa scelta in cima al menu.'],
       ['Quanto tempo fa risparmiare?', 'Non lo dichiariamo con un numero perché non ci sono ancora pratiche reali misurate. Il lavoro che QUANTO toglie è la ricerca manuale dei bandi, la lettura dei testi e la costruzione del budget da zero.'],
-      ['Che cosa resta allo studio?', 'Il rapporto con il cliente, la scelta delle agevolazioni, la parte descrittiva del progetto, la verifica finale e la firma. QUANTO prepara i numeri e dice cosa manca.'],
+      ['Che cosa resta allo studio?', 'Il rapporto con il cliente, la scelta delle agevolazioni, la revisione dei testi, la verifica finale e la firma. QUANTO prepara i numeri e dice cosa manca.'],
       ['Posso mostrare i risultati al cliente?', 'Sì: ogni cifra porta la sua fonte e ogni bando escluso il suo motivo. Si possono esportare il budget in Excel e PDF e un dossier con il registro firmato.'],
       ['Funziona anche per ditte individuali e società di persone?', 'Sì. Per loro il documento di partenza è la dichiarazione dei redditi e bastano due numeri: ricavi e costo del personale. L’app non parla mai di «bilancio» a chi non lo ha.'],
       ['Funziona per imprese ancora da costituire?', 'Sì, con un percorso diverso: alcune misure (per esempio quelle per nuove imprese) valgono solo prima o dopo la costituzione, e QUANTO lo indica.'],

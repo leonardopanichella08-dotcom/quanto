@@ -35,7 +35,7 @@ def test_official_title_replaces_the_shortened_name_taken_from_the_address(monke
 def test_ranking_uses_the_sector_and_breaks_ties_by_the_closing_date():
     seed("CAT-ICT", "Misura per l'ICT", {"costs": ["Costo del personale"], "sectors": ["ICT", "Elettronica"], "state": "APERTO"}, deadline="2030-01-01")
     seed("CAT-MECCANICA", "Misura per la meccanica", {"costs": ["Costo del personale"], "sectors": ["Meccanica", "Metallurgia"], "state": "APERTO"}, deadline="2030-01-01")
-    seed("CAT-PRIMA", "Misura che scade prima", {"costs": ["Costo del personale"], "state": "APERTO"}, deadline="2027-03-01")
+    seed("CAT-PRIMA", "Misura che scade prima", {"costs": ["Costo del personale"], "state": "APERTO"}, deadline="2028-03-01")
     seed("CAT-DOPO", "Misura che scade dopo", {"costs": ["Costo del personale"], "state": "APERTO"}, deadline="2029-03-01")
     out = catalog_meta.rank_for_profile({"ateco_code": "62.01.00"}, {"PERSONNEL": 100.0})
     by = {i["bando_id"]: i for i in out["items"]}

@@ -88,6 +88,7 @@ SABATINI: Dict[str, Any] = {
     "issuer": "MIMIT",
     "status": "APERTO",
     "period": None,
+    "limits": {"min_spend_eur": 20000, "min_spend_text": "Il finanziamento va da 20.000 € a 4.000.000 €"},
     "legal_refs": [
         "Decreto interministeriale 19 gennaio 2024, n. 43", "Circolare n. 410823 del 6 dicembre 2022 (punto 7.4: spese non ammissibili)",
         "Decreto ministeriale 18 giugno 2025", "Legge di bilancio 2026 (rifinanziamento)", "D.L. 69/2013, art. 2, comma 4", "D.L. 34/2019, art. 21; L. 160/2019 (investimenti green)",
@@ -177,6 +178,7 @@ SMART_START: Dict[str, Any] = {
     "issuer": "Invitalia S.p.A. / MIMIT",
     "status": "APERTO (sportello sempre aperto, senza graduatorie né click day)",
     "period": {"from": None, "to": None},
+    "limits": {"min_spend_eur": 100000, "min_spend_text": "Piani di spesa tra 100.000 € e 1.500.000 €"},
     "extraction_status": "PARTIAL",
     "legal_refs": [
         "Art. 25, decreto-legge 18 ottobre 2012, n. 179, conv. L. 17 dicembre 2012, n. 221 (definizione di start-up innovativa), come modificato dalla legge 16 dicembre 2024, n. 193",
@@ -198,10 +200,10 @@ SMART_START: Dict[str, Any] = {
         "eligible_categories": {"source": "MIMIT: immobilizzazioni materiali (impianti, macchinari, attrezzature tecnologiche nuovi), immobilizzazioni immateriali (brevetti, marchi, licenze, know-how), servizi funzionali (progettazione, consulenze specialistiche, marketing, collaborazioni di ricerca) e personale dipendente/collaboratori. È ammesso anche capitale circolante fino al 20% (materie prime, servizi, hosting), non rappresentabile con le categorie di costo del motore.", "confidence": "PRIMARIA"},
     },
     "requirements": [
-        R("Beneficiari", "OBBLIGO", "Start-up innovative iscritte alla sezione speciale del registro imprese con i requisiti dell'art. 25 D.L. 179/2012 (come modificato dalla L. 193/2024); ammesse anche persone fisiche che costituiscono la start-up entro 30 giorni dall'ammissione e imprese estere con sede operativa in Italia.", [34], "MIMIT — Beneficiari"),
+        R("Beneficiari", "OBBLIGO", "Start-up innovative costituite da non più di 60 mesi, iscritte alla sezione speciale del registro imprese con i requisiti dell'art. 25 D.L. 179/2012 (come modificato dalla L. 193/2024); ammesse anche persone fisiche che costituiscono la start-up entro 30 giorni dall'ammissione e imprese estere con sede operativa in Italia.", [34], "MIMIT — Beneficiari"),
         R("Importo del piano", "LIMITE", "Piani di spesa tra 100.000 € e 1.500.000 €, da concludere entro 24 mesi dalla stipula del contratto di finanziamento.", [46], "MIMIT — Importi"),
         R("Intensità del finanziamento", "INFO", "Finanziamento a tasso zero (durata massima 10 anni) pari all'80% delle spese ammissibili; 90% se la start-up è composta interamente da donne e/o giovani under 35, o include un ricercatore con dottorato da non più di 6 anni; per le regioni del Mezzogiorno la restituzione richiesta è pari al 70% dell'importo finanziato.", [48], "MIMIT — Intensità dell'agevolazione"),
-        R("Servizi di tutoraggio", "INFO", "10.000 € di servizi di tutoraggio tecnico-gestionale per le start-up costituite da non più di 36 mesi.", [], "MIMIT — Tutoraggio"),
+        R("Servizi di tutoraggio", "INFO", "10.000 € di servizi di tutoraggio tecnico-gestionale per le start-up con non più di 36 mesi di vita.", [], "MIMIT — Tutoraggio"),
         R("Conversione in fondo perduto", "INFO", "Fino al 50% delle somme investite da soggetti terzi o soci persone fisiche può essere convertito in contributo a fondo perduto, entro il 50% del totale delle agevolazioni concesse.", [48], "MIMIT — Conversione"),
         R("Fondo perduto zone sismiche", "INFO", "Contributo a fondo perduto pari al 30% delle spese per le imprese nei comuni colpiti dagli eventi sismici 2016-2017.", [48], "MIMIT — Sezione sisma"),
         R("Regime di aiuto", "OBBLIGO", "Regolamenti (UE) n. 1407/2013 (de minimis), n. 651/2014 (GBER) e n. 717/2014 (pesca).", [48, 49], "MIMIT — Regime di aiuto"),
@@ -219,8 +221,9 @@ INVESTIMENTI_SOSTENIBILI_40: Dict[str, Any] = {
     "bando_id": "INVESTIMENTI-SOSTENIBILI-4.0-2026",
     "name": "Investimenti Sostenibili 4.0 — Bando 2026 (PN RIC 2021-2027)",
     "issuer": "Invitalia S.p.A. / MIMIT",
-    "status": "APERTO (invio domande dal 6 ottobre 2026)",
-    "period": {"from": "2026-10-06", "to": None},
+    "status": "CHIUSO (risorse esaurite: Invitalia lo indica chiuso dal 7 ottobre 2026)",
+    "period": {"from": "2026-10-06", "to": "2026-10-07"},
+    "limits": {"regions": ["Basilicata", "Calabria", "Campania", "Molise", "Puglia", "Sardegna", "Sicilia"]},
     "legal_refs": [
         "Programma Nazionale «Ricerca, Innovazione e Competitività per la transizione verde e digitale» FESR 2021-2027",
         "Art. 1, comma 101, legge 30 dicembre 2023, n. 213 (obbligo di copertura assicurativa contro le calamità naturali)",
@@ -308,6 +311,7 @@ SIMEST_394: Dict[str, Any] = {
     "issuer": "SIMEST (Gruppo CDP) / MAECI",
     "status": "APERTO (sportello a fondo rotativo)",
     "period": {"from": "2024-10-28", "to": None},
+    "limits": {"min_spend_eur": 10000, "min_spend_text": "Importo minimo 10.000 €", "min_statements": 2, "needs_export": True, "grant_needs_requirement": True},
     "legal_refs": [
         "Art. 2, comma 1, D.L. 28 maggio 1981, n. 251, conv. L. 29 luglio 1981, n. 394 (Fondo 394/81)",
         "Art. 6 D.L. 25 giugno 2008, n. 112, conv. L. 6 agosto 2008, n. 133",

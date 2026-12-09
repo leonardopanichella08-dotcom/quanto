@@ -57,6 +57,7 @@ def _search_profile(scope: str, answers: Dict[str, Any]) -> Dict[str, Any]:
     profile = cp.profile_values(scope)
     if answers.get("innovative") is not None and profile.get("company_type") not in ("PERSONE", "DITTA"):
         profile["is_innovative_startup"] = bool(answers["innovative"])
+    profile["spend_is_plan"], profile["plan_works_eur"] = True, (answers.get("spend") or {}).get("lavori")
     hires = answers.get("hires")
     if profile.get("company_status") == "DA_COSTITUIRE" and hires is not None:
         profile["size"] = cp.size_class(int(hires), None)
@@ -65,6 +66,8 @@ def _search_profile(scope: str, answers: Dict[str, Any]) -> Dict[str, Any]:
 
 def _studied(r: Dict[str, Any], total: float) -> Dict[str, Any]:
     est = r.get("estimate") or {}
+    if est.get("kind") == "RISPARMIO_FISCALE":              # chi ha appena aperto di solito non ha ancora utili: il risparmio non si promette
+        r = {**r, "fit": "DA_VERIFICARE", "notes": ["È uno sconto sulle tasse, non soldi sul conto: serve solo se l'impresa avrà utili e compra beni tecnologici ammessi dalla legge."]}
     grant = est.get("covered_eur") if est.get("summable") else None            # un prestito o una garanzia non sono soldi che restano
     if r["fit"] != "ADATTO":
         grant = None                                                            # una misura da verificare non ha ancora un importo da promettere
@@ -95,8 +98,9 @@ def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> 
         fields["founded_year"] = None
     cp.update_profile(scope, fields, actor=actor)
     by_cat, total = by_category(spend), round(sum(spend.values()), 2)
-    res = matching.match_all(_search_profile(scope, answers), by_cat, date.today().year)
+    res = matching.match_all(_search_profile(scope, {**answers, "spend": spend}), by_cat, date.today().year)
     studied = [_studied(r, total) for r in res["results"] if r["fit"] != "NON_ADATTO"]
+    studied.sort(key=lambda x: x["group"] != "ADATTO")
     catalog = [_catalog(x) for x in res["catalog"]["items"] if not x.get("unread")]
     catalog.sort(key=lambda x: not x["for_new"])             # ordinamento stabile: prima le misure nate per chi apre, poi l'affinità
     excluded = [{"name": r["name"], "reason": next(c["detail"] for c in r["checks"] if c["result"] == "FAIL")} for r in res["results"] if r["fit"] == "NON_ADATTO"]
@@ -181,7 +185,7 @@ def client_pdf(scope: str, client_name: str, studio: Dict[str, Any], bando_ids: 
     for x in items:
         put(x["name"], 12, True, 1, max_lines=2)
         if x["grant_eur"]:
-            money = f"Contributo stimato {eur(x['grant_eur'])}. A carico tuo circa {eur(x['own_eur'])}."
+            money = f"{x['kind'] or 'Contributo'}: circa {eur(x['grant_eur'])}. A carico tuo circa {eur(x['own_eur'])}."
         elif x.get("benefit_text"):
             money = f"Agevolazione indicata dall'ente: {x['benefit_text']}."
         else:

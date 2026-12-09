@@ -595,4 +595,8 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 
 **Candidatura** è facoltativa e vale per tutti i clienti. QUANTO mostra i punti da scrivere e i criteri del bando, poi prepara la bozza con il racconto del cliente e il budget. Dove manca un dato scrive «[dato da inserire]». Lo studio può copiare una richiesta per la propria AI, senza nome dell'impresa, partita IVA, codice fiscale e recapiti, e riportare il testo: i numeri che non sono nei dati vengono segnalati, i fatti scritti a parole vanno riletti.
 
+**Requisiti confrontati con l'impresa.** Per i bandi curati QUANTO controlla regioni, spesa minima, anni di conti depositati ed export. Esempio: SIMEST chiede almeno due anni di conti depositati e il 10% del fatturato dall'estero, quindi non si propone a chi ha appena aperto. Se un dato manca lo si chiede, e la misura resta «da verificare». Per la Nuova Sabatini i lavori nei locali non contano. L'iperammortamento è uno sconto sulle tasse: a una nuova impresa si mostra senza cifra.
+
+**Pagine di Invitalia.** Ogni pagina dichiara stato, categoria e destinatari. Entrano in ricerca solo gli incentivi non chiusi e rivolti alle imprese, con le loro regioni. Resto al Sud 2.0 e Autoimpiego Centro-Nord: 18-35 anni, senza lavoro, niente agricoltura e pesca, domanda nel mese di apertura o in quello dopo, prima di iniziare a lavorare.
+
 **Campagna marketing.** Dal Profilo lo studio può inviare la richiesta di una campagna. Arriva al titolare nel Quartier Generale: per ora è solo una richiesta.

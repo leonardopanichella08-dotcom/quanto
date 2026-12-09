@@ -175,6 +175,47 @@ def relevance_checks(bando_id: str, detail: Dict[str, Any], profile: Dict[str, A
     return checks, missing
 
 
+def limit_checks(limits: Dict[str, Any], profile: Dict[str, Any], usable_eur: float, today: date) -> List[Dict[str, Any]]:
+    """I limiti scritti nella scheda curata, confrontati con l'impresa. FAIL se il dato li smentisce, UNKNOWN se il dato manca (mai sommato)."""
+    out: List[Dict[str, Any]] = []
+
+    def add(cid: str, label: str, result: str, detail: str, missing: Optional[str] = None) -> None:
+        out.append({"id": cid, "label": label, "decisive": True, "result": result, "detail": detail, **({"missing": missing} if missing else {})})
+
+    region, kind, founded = profile.get("region"), profile.get("company_type"), profile.get("founded_year")
+    if limits.get("regions"):
+        where = ", ".join(limits["regions"])
+        if not region:
+            add("territory", "Territorio", "UNKNOWN", f"Vale solo in {where}: indica la regione della sede nel profilo.", "region")
+        else:
+            ok = region in limits["regions"]
+            add("territory", "Territorio", "OK" if ok else "FAIL", f"Sede in {region}, come richiesto." if ok else f"Vale solo in {where}; la tua sede è in {region}.")
+    least = limits.get("min_spend_eur")
+    if least and usable_eur < least:
+        plan = profile.get("spend_is_plan")                    # «Nuova impresa»: le spese sono il progetto. Per gli altri sono quelle dell'anno, e il progetto può essere più grande
+        add("min_spend", "Importo minimo", "FAIL" if plan else "UNKNOWN",
+            f"{limits['min_spend_text']}: le spese ammesse " + (f"previste sono {_it_eur(usable_eur)}." if plan else f"di quest'anno sono {_it_eur(usable_eur)}. Vale solo con un progetto più grande."))
+    if limits.get("min_statements"):
+        n = limits["min_statements"]
+        need = f"È per società che hanno già depositato i conti di almeno {n} anni"
+        if kind in ("PERSONE", "DITTA"):
+            add("statements", "Conti depositati", "FAIL", need + ": una ditta o una società di persone non li deposita.")
+        elif founded and int(founded) > today.year - n:
+            add("statements", "Conti depositati", "FAIL", f"{need}: la tua è del {founded}.")
+        elif not founded:
+            add("statements", "Conti depositati", "UNKNOWN", need + ": indica l'anno di costituzione nel profilo.", "founded_year")
+    if limits.get("needs_export"):
+        exports = profile.get("exports_10pct")
+        if exports:
+            add("export", "Vendite all'estero", "OK", "Almeno il 10% del fatturato viene dall'estero o da clienti che esportano.")
+        else:
+            add("export", "Vendite all'estero", "UNKNOWN", "Chiede che almeno il 10% del fatturato venga dall'estero o da clienti che esportano (il 3% se l'impresa è energivora), oppure un progetto tutto sull'intelligenza artificiale."
+                + (" Il profilo dice di no: resta possibile solo con le eccezioni." if exports is False else " Indicalo nel profilo."), "exports_10pct" if exports is None else None)
+    if limits.get("grant_needs_requirement") and not (region in relevance._SOUTH or profile.get("founders_age") == "U35" or profile.get("women_majority") or profile.get("is_innovative_startup")):
+        add("grant_requirement", "Fondo perduto", "UNKNOWN", "La quota a fondo perduto spetta solo con un requisito in più: sede al Sud, maggioranza di giovani o donne, certificazioni ambientali, export oltre il 20% o impresa innovativa.")
+    return out
+
+
 def is_relevant(bando_id: str, profile: Dict[str, Any]) -> bool:
     """Falso se il bando non può riguardare l'azienda (altra regione, altro settore, soggetti che non sono imprese)."""
     detail = bandi.get_bando_detail(bando_id)
@@ -188,6 +229,9 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
         return None
     rules = _rules(detail)
     by_cat, excluded_types = _without_excluded_types(rules, by_cat, by_type)
+    works = float(profile.get("plan_works_eur") or 0)          # «Nuova impresa»: i lavori nei locali non sono beni strumentali per chi esclude gli immobili (Nuova Sabatini)
+    if works and "REAL_ESTATE" in (rules.get("excluded_asset_natures") or []):
+        by_cat = {**by_cat, "CAPITAL_ASSETS": max(0.0, by_cat.get("CAPITAL_ASSETS", 0.0) - works)}
     row = Ingestion.get_bando(bando_id) or {}
     checks: List[Dict[str, Any]] = []
     missing: List[str] = []
@@ -220,9 +264,14 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
     rel_checks, rel_missing = relevance_checks(bando_id, detail, profile)
     checks += rel_checks
     missing += rel_missing
+    for c in limit_checks(bandi.curated_limits(bando_id), profile, sum(by_cat.get(c, 0.0) for c in usable), today):
+        if c.get("missing"):
+            missing.append(c["missing"])
+        if c["id"] not in {x["id"] for x in checks}:
+            checks.append({k: v for k, v in c.items() if k != "missing"})
     # requisiti sull'impresa scritti nel testo: età dalla costituzione e compagine (ON Tasso Zero non è per un'impresa del 2010)
     req_texts = [r["text"] for r in detail.get("requirements", []) if r["kind"] != "DA_REVISIONARE"]
-    for c in relevance.founding_checks([detail.get("name", ""), (detail.get("catalog") or {}).get("summary") or "", ((detail.get("benefit") or {}).get("summary")) or "", *req_texts], profile):
+    for c in relevance.founding_checks([detail.get("name", ""), (detail.get("catalog") or {}).get("summary") or "", ((detail.get("benefit") or {}).get("summary")) or "", *req_texts], profile, today):
         if c["id"] in {x["id"] for x in checks}:
             continue
         miss = c.pop("missing", None)

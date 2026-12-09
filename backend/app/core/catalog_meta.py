@@ -184,6 +184,68 @@ def parse_page(raw_html: str) -> Dict[str, Any]:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ le pagine di Invitalia
+# Nella stessa sezione del sito ci sono incentivi, servizi per la PA, albi fornitori e iniziative chiuse da anni. Ogni pagina dichiara stato, categoria e destinatari:
+# si tiene solo ciò che è per le imprese, e solo con quei dati. ``inv_v`` segna le pagine lette così: le altre si rileggono e intanto non si propongono.
+INV_VERSION = 1
+INV_PATTERN = '"inv_v": ' + str(INV_VERSION)
+_INV_WHO_BUSINESS = re.compile(r"impres|\bpmi\b|start-?up|professionist|lavorator\w* autonom|giovani tra", re.I)
+_INV_WHO_SPECIAL = re.compile(r"docenti|incubatori|imprese sociali, cooperative|confiscate|vittime di mancati|parti offese|frequentano la scuola", re.I)      # soggetti che il profilo non può riconoscere
+
+
+# spesa minima del progetto e anni di vita richiesti, scritti nelle sottopagine ufficiali di ogni misura («Cos'è», «A chi si rivolge», FAQ; lette l'8/12/2026)
+INV_LIMITS = {"digital-transformation": (50_000, 2), "economia-circolare": (500_000, 2), "fondo-nazionale-efficienza-energetica": (250_000, 2), "sviluppo-competenze-specialistiche-delle-pmi": (10_000, 0)}
+
+
+def too_small_or_young(url: Optional[str], meta: Dict[str, Any], total: float, founded: Optional[int]) -> bool:
+    """Il progetto è sotto la spesa minima della misura, o l'impresa non può ancora avere i due anni di conti che chiede."""
+    least, years = INV_LIMITS.get((url or "").rstrip("/").rsplit("/", 1)[-1], (0, 0)) if is_invitalia(url) else (0, 0)
+    return total < max(least, meta.get("min_spend_eur") or 0) or bool(years and founded and int(founded) > date.today().year - years)
+
+
+def is_invitalia(url: Optional[str]) -> bool:
+    return "invitalia.it/" in (url or "").lower()
+
+
+def invitalia_pending(url: Optional[str], meta: Dict[str, Any]) -> bool:
+    """Pagina di Invitalia non ancora letta con le regole nuove: non si sa se è un incentivo, né se è aperto."""
+    return is_invitalia(url) and meta.get("inv_v") != INV_VERSION
+
+
+def _inv_section(text: str, title: str) -> str:
+    m = re.search(NL + title + NL + "(.+?)(?=" + NL + "[A-ZÀÈÉÌÒÙÓÚ’'][A-ZÀÈÉÌÒÙÓÚ’' ]{5,}" + NL + "|" + NL + "Stato incentivo)", text, re.S)
+    return m.group(1).strip() if m else ""
+
+
+def invitalia_facts(text: str) -> Dict[str, Any]:
+    """Stato, destinatari, regioni e investimento minimo dichiarati dalla pagina. ``not_a_grant`` se non è un incentivo che un'impresa può chiedere."""
+    out: Dict[str, Any] = {"inv_v": INV_VERSION}
+    state = re.search("Stato incentivo o strumento" + NL + "(.+)", text)
+    said = state.group(1).strip().lower() if state else ""
+    kind = next((ln for ln in text.split(NL) if ln.startswith(("Incentivi e strumenti per", "Soluzioni e strumenti per"))), "")
+    who, what = _inv_section(text, "A CHI SI RIVOLGE"), _inv_section(text, "COS[’']È") or _inv_section(text, "COSA È")
+    if "chius" in said:
+        out["official_state"] = out["state"] = "CHIUSO"
+    elif "apertura" in said:
+        out["state"] = "IN_ARRIVO"
+    elif "attiv" in said:
+        out["state"] = "APERTO"
+    if not said or "impres" not in kind or "per le PA" in kind or not _INV_WHO_BUSINESS.search(who) or _INV_WHO_SPECIAL.search(who + " " + what[:400]):
+        out["not_a_grant"] = True
+        return out
+    out["who"] = _sentences(who.replace(NL, "; "), 500)
+    if "tutta italia" not in who.lower():
+        for sent in re.split(r"(?<=[.])\s+|" + NL, who + NL + what):
+            named = relevance.regions_in(sent)
+            if len(named) >= 2 and not re.search(r"riservat|di cui|dotazione|tutte le regioni", sent, re.I):      # «di cui 71 milioni riservati alle regioni…» non limita la misura
+                out["regions"] = sorted(named)
+                break
+    sums = [float(x.replace(",", ".")) for x in re.findall(r"(?:investimento minimo richiesto è di|si riduce a|investimenti compresi tra) ([\d,]+)", what)]
+    if sums:
+        out["min_spend_eur"] = min(sums) * 1_000_000
+    return out
+
+
 # Quanto un testo «parla come un bando»: quante delle espressioni tipiche di un bando compaiono davvero nella pagina o nel documento.
 GRANT_SIGNALS = ("beneficiari", "soggetti ammessi", "soggetti ammissibili", "destinatari", "requisiti di ammissibilit", "spese ammissibili", "dotazione finanziaria", "risorse disponibili",
                  "presentazione delle domande", "presentare la domanda", "presentazione della domanda", "termine per la presentazione", "a fondo perduto", "intensit", "importo massimo",
@@ -230,7 +292,7 @@ def cost_categories(meta: Dict[str, Any]) -> Optional[List[str]]:
 # una voce si (ri)legge se non ha ancora la scheda o se l'ha letta una versione più vecchia (v2 aggiunge il titolo ufficiale: quello nell'indirizzo è accorciato)
 READ_VERSION = 2                                              # alzare quando la scheda salva qualcosa di nuovo: le voci già lette si rileggono
 TITLE_PATTERN = '%"read_v": ' + str(READ_VERSION) + '%'
-NEEDS_READING = "(meta_at IS NULL OR catalog_meta IS NULL OR catalog_meta NOT LIKE ?)"
+NEEDS_READING = "(meta_at IS NULL OR catalog_meta IS NULL OR catalog_meta NOT LIKE ? OR (source_url LIKE '%invitalia.it/%' AND catalog_meta NOT LIKE '%" + INV_PATTERN + "%'))"
 
 
 def _fetch(url: str):
@@ -239,7 +301,11 @@ def _fetch(url: str):
         if raw[:4] == b"%PDF" or ctype == "application/pdf":
             text, _, _ = research.pdf_to_text(raw, budget=8.0)
             return parse_document(text), None
-        return parse_page(research._decode(raw, ctype)), None
+        html = research._decode(raw, ctype)
+        meta = parse_page(html)
+        if is_invitalia(url):
+            meta.update(invitalia_facts(research.html_to_text(html)[0]))
+        return meta, None
     except Exception as exc:  # noqa: BLE001 - una pagina che non risponde non ferma il lotto
         return None, type(exc).__name__
 
@@ -293,12 +359,12 @@ def describe_batch(limit: int = 120, workers: int = 16, budget_s: float = 40.0, 
             title = None if harvested else meta.get("title")               # il nome di una voce raccolta è il testo del collegamento: l'og:title di molti siti è solo il nome del sito
             if harvested:
                 meta.pop("title", None)
-            rejected = harvested and meta.get("grant_signals", 0) < MIN_GRANT_SIGNALS
+            rejected = bool(meta.get("not_a_grant")) or harvested and meta.get("grant_signals", 0) < MIN_GRANT_SIGNALS
             if rejected:
                 meta["not_a_grant"] = True
                 report["rejected"] = report.get("rejected", 0) + 1
             conn.execute("UPDATE bandi SET summary=?, catalog_meta=?, meta_at=?, name=COALESCE(?, name), "
-                         "deadline=CASE WHEN deadline IS NULL OR deadline='non indicata' THEN ? ELSE deadline END" + (", extraction_status='REJECTED'" if rejected else "") + " WHERE bando_id=?",
+                         "deadline=CASE WHEN deadline IS NULL OR deadline='non indicata' THEN ? ELSE deadline END" + (", extraction_status=CASE WHEN extraction_status='NOT_STARTED' THEN 'REJECTED' ELSE extraction_status END" if rejected else "") + " WHERE bando_id=?",
                          (summary, json.dumps(meta, ensure_ascii=False), now, title, meta.get("closes") or "non indicata", r["bando_id"]))
             report["read"] += 1
     report["remaining"] = max(0, remaining - report["read"])
@@ -377,6 +443,10 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             "AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (today,)).fetchall()
         unread_rows = conn.execute("SELECT b.bando_id, b.name, b.issuer, b.source_url, b.deadline, b.summary, b.catalog_meta FROM bandi b WHERE b.bando_id LIKE 'CAT-%' "
                                    "AND b.extraction_status = 'NOT_STARTED' AND b.meta_at IS NULL AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (today,)).fetchall()
+    with connect() as conn:                                        # i bandi curati hanno già la loro scheda: la stessa misura non si propone due volte
+        curated = {re.sub(r"\W", "", r["name"].lower().split("—")[0]) for r in conn.execute("SELECT name FROM bandi WHERE catalog_status='CURATED'").fetchall()}
+    curated |= {"benistrumentalinuovasabatini"}
+    unread_rows = [r for r in unread_rows if not is_invitalia(r["source_url"])]
     without = len(unread_rows)
     scored, excluded = [], 0
     opening = profile.get("company_status") == "DA_COSTITUIRE"      # chi deve ancora aprire vede solo le misure che lo accettano per iscritto o nate per le nuove imprese
@@ -402,17 +472,21 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
                        **{k: v for k, v in funding_modes.from_forms(None, r["name"]).items() if k in ("budget", "noun")}})
     for r in rows:
         meta = json.loads(r["catalog_meta"] or "{}")
-        if meta.get("state") == "CHIUSO":
+        if meta.get("state") == "CHIUSO" or invitalia_pending(r["source_url"], meta) or too_small_or_young(r["source_url"], meta, total, profile.get("founded_year")):
+            excluded += 1
+            continue
+        if is_invitalia(r["source_url"]) and re.sub(r"\W", "", r["name"].lower()) in curated:
             excluded += 1
             continue
         if relevance.text_fails(r["name"], r["issuer"] or "", "", profile, meta):          # altra regione (anche da provincia), altro settore o soggetti che non sono imprese
             excluded += 1
             continue
-        if any(c["result"] == "FAIL" for c in relevance.founding_checks([r["name"], r["summary"] or "", " ".join(meta.get("tags") or [])], profile)):
+        founding = relevance.founding_checks([r["name"], r["summary"] or "", meta.get("who") or "", " ".join(meta.get("tags") or [])], profile)
+        if any(c["result"] == "FAIL" for c in founding):
             excluded += 1                                   # «imprese costituite da non più di 60 mesi» e l'impresa è del 2010
             continue
         reasons: List[str] = []
-        flags: List[str] = []
+        flags: List[str] = [c["detail"] for c in founding if c["result"] == "UNKNOWN"]
         regions = meta.get("regions") or []
         if regions and region and region not in regions and not any(region.lower() == x.lower() for x in regions):
             excluded += 1
@@ -424,7 +498,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             flags.append("regione")
         kinds = [str(x).lower() for x in (meta.get("applicant_type") or [])]           # «Impresa», «Ente del Terzo settore», «Persona fisica», «Pubblica amministrazione»…
         company_kinds = [k for k in kinds if "impresa" in k and "da costituire" not in k]
-        accepts = relevance.new_company_fit(f"{r['name']}. {' '.join(meta.get('tags') or [])}", [r["summary"] or ""], kinds)
+        accepts = relevance.new_company_fit(f"{r['name']}. {' '.join(meta.get('tags') or [])}", [r["summary"] or "", meta.get("who") or ""], kinds)
         if opening:
             if not accepts:
                 excluded += 1

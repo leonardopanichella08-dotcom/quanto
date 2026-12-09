@@ -78,12 +78,12 @@ def build(m):  # noqa: C901 - un documento lungo è una sola funzione di testo
        ["19 Team interno e revisione delle regole", "[[PARZIALE]]", "Le regole e le tabelle le cura un team interno di QUANTO dal Quartier Generale (coda di revisione, scheda di revisione per bando); il team è da costituire."],
        ["20-22 Go-to-market", "[[PARZIALE]]", "Professional: contatto diretto avviato a novembre, nessuno studio pagante. Supply: non avviata. Accesso su richiesta approvata dal titolare; token visibili, pagamenti non attivi."]], [52, 22, 96])
     H2("Numeri del sistema")
-    P("Il codice è stato ricontato il 7 dicembre 2026; i dati online che richiedono l'accesso (catalogo, bandi, regole, database) sono quelli dell'ultima lettura con accesso, il **4 ottobre 2026**.")
+    P("Il codice è stato ricontato l'8 dicembre 2026; i dati online che richiedono l'accesso (catalogo, bandi, regole, database) sono quelli dell'ultima lettura con accesso, il **4 ottobre 2026**.")
     T([["Dato", "Valore"],
-       ["Test automatici backend (7/12)", f"{FACTS['tests']}. {FACTS['tests_note']}"],
-       ["Endpoint REST (7/12)", f"{FACTS['endpoints']} operazioni sotto /api/v2 (più la radice /)"],
-       ["Migrazioni del database (7/12)", f"{FACTS['migrations']} (init, fonte_b, fonte_c, funding_lines, users, pattern, draft_doc_type, enable_rls, requirement_figures, company_profile, catalog_meta, forecast_template, retire_demo, budget_templates, clients, user_profile e, da ottobre, token, fonti e documenti di domanda, segnali di pertinenza, newsletter, richieste di accesso, marketing)"],
-       ["Tabelle (7/12)", f"{FACTS['tables']} più la tabella delle migrazioni, tutte con Row Level Security attiva"],
+       ["Test automatici backend (8/12)", f"{FACTS['tests']}. {FACTS['tests_note']}"],
+       ["Endpoint REST (8/12)", f"{FACTS['endpoints']} operazioni sotto /api/v2 (più la radice /)"],
+       ["Migrazioni del database (8/12)", f"{FACTS['migrations']} (init, fonte_b, fonte_c, funding_lines, users, pattern, draft_doc_type, enable_rls, requirement_figures, company_profile, catalog_meta, forecast_template, retire_demo, budget_templates, clients, user_profile e, da ottobre, token, fonti e documenti di domanda, segnali di pertinenza, newsletter, richieste di accesso, marketing)"],
+       ["Tabelle (8/12)", f"{FACTS['tables']} più la tabella delle migrazioni, tutte con Row Level Security attiva"],
        ["Criteri del motore", "60 su 60 implementati"],
        ["Bandi curati a mano (12/10)", "8: Transizione 5.0 (iperammortamento), Nuova Sabatini, Horizon Europe, Smart&Start Italia, Investimenti Sostenibili 4.0, Fondo di Garanzia PMI, SIMEST 394/81, FVG Validazione TRL"],
        ["Catalogo nazionale (online, 4/10)", f"{FACTS['catalog_total']} voci aperte o senza data (da 5.975 prima della pulizia); {FACTS['catalog_open']} con scadenza futura certa, {FACTS['catalog_undated']} senza data; tutte con la scheda letta"],
@@ -129,7 +129,7 @@ def build(m):  # noqa: C901 - un documento lungo è una sola funzione di testo
     H2("MODULO 1 — La missione: motore di budgeting, non copilota di scrittura")
     H3("1.1 Cosa NON è QUANTO")
     P("QUANTO prepara una bozza facoltativa della candidatura, senza modelli linguistici: ordina il racconto del cliente secondo i criteri del bando e lascia «[dato da inserire]» dove manca un dato. Non la firma e non la presenta. "
-      "Il testo che l'app produce è solo la frase di riepilogo di un calcolo già fatto, oggi un template fisso con le cifre iniettate dal motore (campo `explanation_source: TEMPLATE` nella risposta di validazione).")
+      "Anche la frase di riepilogo di un calcolo è un template fisso, con le cifre iniettate dal motore (campo `explanation_source: TEMPLATE` nella risposta di validazione).")
     H3("1.2 La genesi del problema")
     P("Invariata: il consulente tradizionale lavora a compartimenti stagni e produce budget generici; l'IA generica stima invece di calcolare e sbaglia sistematicamente sui numeri (costi orari fuori scala, lordo e netto confusi, categorie di beni non ammesse). "
       "QUANTO occupa lo spazio in mezzo: calcola e prepara una bozza, che lo studio rivede. Il caso che l'ha reso concreto è stato il nostro: un'azienda con bilanci e buste paga vuole sapere a quali bandi può accedere, quali spese rientrano, di quanto vanno ridotte e quanto vale il contributo.")
@@ -158,6 +158,9 @@ def build(m):  # noqa: C901 - un documento lungo è una sola funzione di testo
     H3("2.2 Missione Due — pianificazione ordinaria  [[FATTO]]")
     P("Lo studio apre un lavoro per l'azienda cliente e carica visura e bilanci (anche più anni) nel Profilo; l'Allocazione stima le spese dell'anno successivo, valuta i bandi studiati e il catalogo con un valore in euro per ciascuno, "
       "mostra quanto ogni bando coprirebbe e quali voci vanno ridotte per rispettare i tetti, calcola il **potenziale massimo** con tutti i bandi insieme e il piano ottimo: quale fonte copre quale spesa, quanto resta a carico, come si distribuisce mese per mese (Moduli 12 e 24).")
+    H3("2.2 bis Chi deve ancora aprire  [[FATTO]]")
+    P("Lo studio preme «Nuovo cliente» e risponde a una domanda per schermata. Una nuova impresa non ha conti: bastano forma, soci, regione, attività, assunzioni e spese previste. QUANTO cerca in tutto il catalogo e mostra solo le misure che, nei testi ufficiali, parlano di nuove imprese o accettano chi deve ancora aprire. "
+      "L'importo compare solo per le misure adatte. Il percorso ha tre passi: Finanziamenti, Budget, Candidatura. Esempio: un bar in Abruzzo, titolare sotto i 35 anni e senza lavoro, vede Resto al Sud 2.0 e non Autoimpiego Centro-Nord. Per il cliente c'è una pagina in PDF con il logo dello studio.")
     H3("2.3 Il filo conduttore")
     P("Le due missioni condividono motore, fonti A/B/C e console. L'effetto di lock-in descritto nella v2.1 è ora concreto: il **profilo aziendale** è il ponte. Un'azienda che ha caricato i suoi documenti per la pianificazione arriva al bando con la bozza di budget già costruita sui propri bilanci.")
 
@@ -216,6 +219,8 @@ def build(m):  # noqa: C901 - un documento lungo è una sola funzione di testo
        ["Confronto", "Template di budget dello studio, consiglio per nicchia e bando, due motori, stili, mappa nicchie-bandi; solo bandi affini al lavoro attivo.", "Vista 3 Demo Pattern (riscritta)"],
        ["Bandi", "Libreria dei bandi studiati e curati; sfoglia tutto il catalogo con le descrizioni; cerca sul web; pulsante «Studia il bando». Non si caricano più bandi da testo libero (solo il Quartier Generale).", "Vista «Bandi attivi»"],
        ["Budget", "Voci per categoria, controllo dei 60 criteri, Ispettore, modifica voce, bozza dal profilo azienda, ripartizione tra i pacchetti di lavoro (WP), import Excel/PDF, export XLSX/PDF, registrazione dell'impronta.", "Vista 1 Budget Canvas + Vista 4 Report"],
+       ["Nuova impresa (Finanziamenti)", "Domande una alla volta per chi deve aprire o ha appena aperto, misure del catalogo divise in adatte, da verificare e da studiare, pagina in PDF per il cliente.", "Nuova (2.2 bis)"],
+       ["Candidatura", "Facoltativa: criteri premiati dal bando, racconto del progetto una domanda alla volta, bozza dei testi senza modelli linguistici, export Word.", "Nuova (1.1)"],
        ["Verifica", "Auditor Portal: verifica impronta, ricalcolo dai dati, manomissione simulata.", "Modulo 17 (anticipato)"],
        ["Guida", "Percorso rapido, Merkle passo passo, ogni funzione con un esempio, glossario.", "—"],
        ["Profilo", "Quattro sezioni: Lavori (le aziende clienti), Studio e dati, Sicurezza, Piano e dati; dentro ogni lavoro il profilo dell'azienda con procedura guidata, bilanci, documenti (anteprima, download singolo, ZIP).", "Nuova (Modulo 9.4)"],
@@ -313,7 +318,7 @@ def build(m):  # noqa: C901 - un documento lungo è una sola funzione di testo
       "con i nomi dei file da cui vengono i dati e un punto di attenzione sopra il 25% annuo. Variazioni non plausibili (sotto −95% o sopra +500%) e categorie sconosciute sono errori. Se l'ultimo bilancio è di due anni prima, la stima avvisa che proietta più anni.")
     P("**Abbinamento ai bandi (`/profile/match`).** Per ogni bando con regole o requisiti letti: controlli con esito OK / NON OK / DA VERIFICARE (apertura, categorie ammesse, ATECO, territorio, start-up, chi può presentare domanda), **valore in euro con intervallo prudente-massimo** (Modulo 24) e le riduzioni imposte dai tetti. "
       "Risultato: **Adatto** (nessun NO, nessun controllo decisivo da verificare, c'è un valore), **Da verificare** (manca un dato decisivo o il valore), **Non adatto** (almeno un NO). "
-      "Esempio con le cifre dell'azienda di prova: per «Investimenti Sostenibili 4.0» (aliquota 75%, solo beni strumentali) i 112.700 € di beni strumentali del 2025 danno 84.525 €. "
+      "Esempio con le cifre dell'azienda di prova: per «Investimenti Sostenibili 4.0» (aliquota 75%, solo beni strumentali) i 112.700 € di beni strumentali del 2025 danno 84.525 € (solo come esempio di calcolo: il bando è chiuso dal 7 ottobre 2026 e valeva solo in sette regioni del Sud). "
       "Formula dei tetti: se una categoria supera la sua quota massima c del totale ammissibile, l'importo ammissibile è c × (altre spese ammesse) / (1 − c); con consulenze 40.000 €, altre spese 224.200 € e tetto del 10%, ne sono ammissibili 24.911 €.")
     P("**Quando manca la percentuale.** Il bando non riceve un importo inventato: resta nell'elenco «Bandi senza una percentuale nei documenti letti» con il motivo, e si può rilanciare lo studio, che ora cerca apposta la percentuale. Le garanzie pubbliche non sono un guadagno e non si sommano: si calcola solo l'importo garantibile.")
     P("**Bozza di budget per un bando (`/profile/template`).** Si costruisce sui dati dell'azienda e sulle regole del bando, non copiando l'ultimo bilancio. "
@@ -933,6 +938,7 @@ def build(m):  # noqa: C901 - un documento lungo è una sola funzione di testo
        ["Progetti, idee di progetto e verifica de minimis (v4.4)", "15/10/2026", "Tipologie di progetto lette dai bandi, idee di progetto dai documenti con spese nuove e ordinarie separate, piano sul progetto scelto, tetto teorico di ammissibilità al posto del potenziale massimo, impresa unica e visura aiuti dell'RNA con confronto, residuo prudente e conferma (Modulo 31)."],
        ["Più documenti, realtà dell'allocazione, livelli CCNL, Profilo guidato e token (v4.5)", "15-21/10/2026", "Token attivi (31.17); bisogni di crescita e tutti i bandi nell'allocazione (31.18); tipi di impresa, agevolazioni non-bando e bisogni per reparto (31.19); fonti ufficiali dei bandi, documenti per la domanda e tetti provvisori (31.20); pertinenza dei bandi e nuova pagina Allocazione (31.21); agevolazioni scelte nel totale (31.22); revisione di tutto il portale (31.23); 48 template di esempio nel collettivo (25.5); Profilo con sezioni apribili, prossimo passo e verifica rapida (31.13); Allocazione con scenari Piano dell'anno / Progetto e testi ridotti (31.14); fatture XML, XBRL, CSV, visura RNA, libro soci, dichiarazioni, preventivi letti e incrociati; coerenza tra documenti; passo 8 «quanto vale davvero e quando incassi»; bozza dei livelli CCNL mancanti; voci escluse in revisione; azienda di prova di 57 documenti che si aggiorna da sola; 549 test (Modulo 31, 31.7–31.12)."],
        ["Accessi, Quartier Generale, homepage e assistente", "15-28/11/2026", "Accesso su richiesta, Quartier Generale in cinque voci con dati e marketing, homepage minimale e centrata, pagine dei quattro agenti, assistente a tutto schermo con le mascotte."],
-       ["Strategia «un motore, due mercati» (v5.0)", "07/12/2026", "Dossier, riassunto, manuale, analisi dei concorrenti, domande frequenti, homepage e pagina «La visione» allineati al pitch v12; listino aggiornato nel codice; conteggi rifatti."]], [34, 28, 108])
+       ["Strategia «un motore, due mercati» (v5.0)", "07/12/2026", "Dossier, riassunto, manuale, analisi dei concorrenti, domande frequenti, homepage e pagina «La visione» allineati al pitch v12; listino aggiornato nel codice; conteggi rifatti."],
+       ["Nuovo cliente, nuova impresa e candidatura", "08/12/2026", "Inserimento del cliente una domanda per schermata, ricerca per chi deve ancora aprire, bozza facoltativa della candidatura, logo dello studio, richiesta di campagna marketing; migrazione 26."]], [34, 28, 108])
 
     NOTE("Fine del documento. Ogni numero riportato è stato letto dal sistema o dal codice alla data indicata; dove un dato non esiste (pratiche reali, metriche di successo, benchmark) il documento lo dichiara.")

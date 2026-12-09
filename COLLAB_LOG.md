@@ -9,10 +9,13 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-08 · requisiti dei bandi confrontati con l'impresa
+- Investimenti Sostenibili 4.0 risulta chiuso (Invitalia, 7/10). `limits` nei bandi curati + `matching.limit_checks`; nuovo dato di profilo `exports_10pct`. Pagine Invitalia lette con `invitalia_facts` (stato, destinatari, regioni): le vecchie si rileggono da sole e intanto non si propongono.
+- Test: `test_requisiti_impresa.py`; corretti i test che dipendevano dalla data di oggi. PDF di dossier e riassunto rigenerati.
 ### 2026-12-08 · nuovo cliente una domanda alla volta, nuova impresa, candidatura, campagne
 - `Steps.jsx` + `ClientWizard.jsx`: «+ Nuovo cliente» nel menu, una domanda per schermata. Chi deve ancora aprire ha solo tre passi nel menu (Finanziamenti, Budget, Candidatura).
 - Backend: `new_business.py`, `application_writer.py`, `campaigns.py`, migrazione 26. Resto al Sud 2.0 e Autoimpiego Centro-Nord: regioni ed età dalle pagine Invitalia.
-- Provato nel browser, anche a 375 px; 8 test nuovi verdi, build verde in CI. **Da fare: PDF di dossier e riassunto da rigenerare (testi già aggiornati); i test del backend in CI restano rossi, causa da trovare.**
+- Provato nel browser, anche a 375 px; 8 test nuovi verdi, build verde in CI.
 ### 2026-12-07 · «Un motore, due mercati» più piccola
 - Tolto il blocco giallo: il motore comune è solo testo sotto un puntino. Sezione da 900 a 680 px. Solo `Engine.css`.
 ### 2026-12-07 · «Un motore, due mercati» rifatta e pagina di QUANTO Supply

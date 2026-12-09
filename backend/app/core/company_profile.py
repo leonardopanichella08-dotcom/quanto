@@ -53,6 +53,7 @@ PROFILE_FIELDS: Dict[str, Tuple[str, str, bool]] = {
     "founders_age": ("Età della maggioranza dei soci (o del titolare)", "founders_age", False),
     "women_majority": ("L'impresa è a prevalenza femminile (soci o titolare)", "bool", False),
     "founders_unemployed": ("Un socio o promotore è disoccupato o inoccupato", "bool", False),
+    "exports_10pct": ("Almeno il 10% del fatturato viene dall'estero o da clienti che esportano", "bool", False),
     "durc_regular": ("L'impresa è regolare con DURC, contributi e imposte", "bool", False),
 }
 
@@ -63,7 +64,7 @@ TAX_FIN_REQUIRED = ["revenue_eur", "personnel_eur"]          # con la dichiarazi
 TAX_LABELS = {"revenue_eur": "Ricavi o compensi dichiarati", "personnel_eur": "Spese per lavoro dipendente e collaboratori", "capital_assets_eur": "Acquisti di beni strumentali e ammortamenti",
               "consulting_eur": "Spese per servizi e consulenze", "overhead_eur": "Altre spese (affitti, utenze, generali)", "training_eur": "Formazione",
               "net_result_eur": "Reddito (o perdita) dichiarato", "total_costs_eur": "Totale spese deducibili", "employees_avg": "Numero medio di dipendenti"}
-QUICK_SET = ["company_type", "region", "province", "ateco_code", "employees", "company_status", "founded_year", "founders_age", "women_majority", "founders_unemployed", "durc_regular", "is_innovative_startup"]
+QUICK_SET = ["company_type", "region", "province", "ateco_code", "employees", "company_status", "founded_year", "founders_age", "women_majority", "founders_unemployed", "exports_10pct", "durc_regular", "is_innovative_startup"]
 FOUNDERS_AGES = {"U35": "Meno di 35 anni", "U40": "Da 35 a 39 anni", "OVER40": "40 anni o più"}      # una sola domanda: «meno di 35» implica «meno di 40», non si chiede due volte
 
 # Parole diverse per chi non ha il bilancio: nelle frasi che l'app scrive, «bilancio» diventa «dichiarazione dei redditi» (società di persone e ditte individuali).
@@ -124,7 +125,7 @@ def infer_company_type(legal_form: Optional[str]) -> Optional[str]:
 def required_for(company_type: Optional[str]) -> Dict[str, Any]:
     """Quali dati servono davvero, secondo il tipo di impresa: meno dati dove il documento di partenza è più povero."""
     persons = company_type in ("PERSONE", "DITTA")
-    return {"skip_profile": {"is_innovative_startup", "legal_form"} if persons else set(), "fin_required": TAX_FIN_REQUIRED if persons else FIN_REQUIRED,
+    return {"skip_profile": {"is_innovative_startup", "legal_form", "exports_10pct"} if persons else set(), "fin_required": TAX_FIN_REQUIRED if persons else FIN_REQUIRED,
             "document": "DICHIARAZIONE_REDDITI" if persons else "BILANCIO", "document_label": "dichiarazione dei redditi" if persons else "bilancio", "period_label": "periodo d'imposta" if persons else "esercizio"}
 FIN_FIELDS: Dict[str, Tuple[str, str]] = {
     "revenue_eur": ("Ricavi delle vendite e delle prestazioni", "money"),

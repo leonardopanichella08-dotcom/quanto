@@ -72,7 +72,7 @@ const FIT = {
   NON_ADATTO: ['Non adatto', 'bg-red-500/10 text-red-700 border-red-500/30'],
 }
 const CHECK_ICON = { OK: [CheckCircle2, 'text-emerald-700'], FAIL: [XCircle, 'text-red-700'], UNKNOWN: [CircleHelp, 'text-amber-700'] }
-const MISSING_LABEL = { region: 'la regione della sede', ateco_code: 'il codice ATECO', is_innovative_startup: 'se sei una start-up innovativa', founded_year: 'l’anno di costituzione', founders_age: 'l’età del socio più giovane', women_majority: 'se l’impresa è a prevalenza femminile' }
+const MISSING_LABEL = { region: 'la regione della sede', ateco_code: 'il codice ATECO', is_innovative_startup: 'se sei una start-up innovativa', founded_year: 'l’anno di costituzione', founders_age: 'l’età del socio più giovane', women_majority: 'se l’impresa è a prevalenza femminile', founders_unemployed: 'se chi guida l’impresa è senza lavoro', exports_10pct: 'se almeno il 10% del fatturato viene dall’estero' }
 
 // I bandi da studiare, divisi per affinità e ognuno nel suo ordine (il numero è la posizione su tutto il catalogo).
 const CAT_GROUPS = [['ALTA', 'Molto affini', (x) => x.affinity === 'ALTA'], ['MEDIA', 'Affini', (x) => x.affinity === 'MEDIA'], ['BASSA', 'Poco affini', (x) => x.affinity === 'BASSA' && !x.unread], ['UNREAD', 'Scheda da leggere', (x) => !!x.unread]]

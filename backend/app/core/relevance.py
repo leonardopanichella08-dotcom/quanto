@@ -51,7 +51,7 @@ _UNDER_35 = re.compile(r"resto al sud 2|autoimpiego centro[\s-]*nord")
 
 def regions_in(text: str) -> Set[str]:
     """Regioni nominate nel testo, direttamente, con una loro provincia o capoluogo, o con la zona («Centro-Nord»)."""
-    t = _fold(text).replace("friuli venezia giulia", " fvg ")           # «Venezia» dentro il nome della regione non è la provincia veneta
+    t = re.sub(r"friuli[ -]venezia giulia", " fvg ", _fold(text))           # «Venezia» dentro il nome della regione non è la provincia veneta
     found = {region for region, rx in _PLACE_RX if rx.search(t)}
     for rx, area in _AREAS:
         if rx.search(t):
@@ -68,7 +68,7 @@ SECTOR_LEXICON: List[Dict[str, Any]] = [
      "ateco": ["01", "02", "03", "10", "11", "12", "55"]},
     {"label": "semiconduttori ed elettronica", "rx": r"semiconduttor|microelettronic|\bchips?\b", "ateco": ["26", "27", "28", "62"]},
     {"label": "turismo e ricettività", "rx": r"turism|ricettiv|albergh|agenzie di viaggio|tour operator|termal|stabilimenti balneari", "ateco": ["55", "56", "79", "90", "91", "92", "93", "96"]},
-    {"label": "cultura, cinema e spettacolo", "rx": r"cinema|audiovisiv|ministero della cultura|ad alta voce|lettura|spettacolo dal vivo|teatr|musei|editoria|culturali e creative|filiera del libro|\blibrerie\b",
+    {"label": "cultura, cinema e spettacolo", "rx": r"cinema|audiovisiv|ministero della cultura|ad alta voce|lettura|spettacolo dal vivo|teatr|musei|editoria|culturali e creative|cultura cresce|filiera del libro|\blibrerie\b",
      "ateco": ["58", "59", "60", "73", "74", "90", "91", "92", "93", "4761", "4762"]},
     {"label": "sanità e assistenza", "rx": r"sanitari[ao]|socio-?sanitar|ospedal|assistenza sociale|farmacie", "ateco": ["21", "32", "86", "87", "88", "4773", "4774"]},
     {"label": "ricerca industriale e produzione", "rx": r"ricerca industriale|sviluppo sperimentale|\bhorizon\b|\btrl\b|ricerca e sviluppo|ricerca,? sviluppo e innovazione|progetti di ricerca|contratti? di sviluppo|programmi? di sviluppo industriale",
@@ -115,6 +115,10 @@ def meta_fails(meta: Dict[str, Any], profile: Dict[str, Any]) -> List[Dict[str, 
     from app.core import catalog_meta
     out: List[Dict[str, str]] = []
     region, size_code, ateco = profile.get("region"), (profile.get("size") or {}).get("code"), profile.get("ateco_code")
+    if meta.get("official_state") == "CHIUSO":
+        out.append({"id": "closed", "label": "Apertura", "detail": "La pagina ufficiale lo indica come chiuso."})
+    if meta.get("inv_v") and meta.get("not_a_grant"):
+        out.append({"id": "applicant", "label": "Chi può presentare domanda", "detail": "La pagina ufficiale non lo presenta come un incentivo per un'impresa come la tua."})
     regions = meta.get("regions") or []
     if regions and region and region.lower() not in [x.lower() for x in regions]:
         out.append({"id": "territory", "label": "Territorio", "detail": f"La scheda ufficiale lo riserva a {', '.join(regions[:3])}; la tua sede è in {region}."})
@@ -207,7 +211,7 @@ _AGE_LIMIT = re.compile(r"(?:costituit[ea]|iscritt[ea] al registro delle imprese
 _AGE_LIMIT_2 = re.compile(r"entro\s+(?:i\s+)?(\d{1,3})\s+(mesi|anni)\s+dalla\s+(?:data\s+di\s+)?costituzione", re.I)
 _NEW_COMPANY_NAME = re.compile(r"(?<![a-z])(nuove imprese|nuova impresa|neo-?impres\w*|imprese neocostituite|neocostituit\w*|autoimpiego|autoimprenditorialit\w*)(?![a-z])")
 # chi non ha ancora costituito l'impresa: serve una frase che lo ammetta. «ATS da costituire» parla di un raggruppamento, non di una nuova impresa.
-_OPENING = re.compile(r"(?:impres\w+|societa|persone fisiche)[^.;]{0,60}?(?:da costituire|costituend\w+|non ancora costituit\w+)|(?:costituend\w+) (?:impres\w+|societa)"
+_OPENING = re.compile(r"(?:impres\w+|societa|persone fisiche)[^.;]{0,60}?(?:da costituire|costituend\w+|non ancora costituit\w+)|persone fisiche che costituiscono|(?:costituend\w+) (?:impres\w+|societa)"
                       r"|(?:intend\w+|vogli\w+|vuole|impegn\w+ a)\s+(?:a\s+)?(?:costituire|avviare|aprire)\s+(?:un[ao']?\s*)?(?:nuov\w+\s+)?(?:impres\w+|societa|start-?up|attivita (?:imprenditorial|di lavoro autonomo|d'impresa)\w*)"
                       r"|avvi(?:o|are)\s+(?:di\s+)?(?:un'\s*)?(?:nuov\w+\s+)?iniziativ\w+ (?:economic|imprenditorial)\w*|aspirant\w+ imprenditor\w+|futur\w+ imprenditor\w+|autoimpiego|autoimprenditorialit\w*")
 _OPENING_NOT = re.compile(r"raggruppament|\bati\b|\bats\b|\brti\b|consorz|partenariat|rete di imprese|\bnon (?:sono|possono|e) |esclus")
@@ -230,6 +234,31 @@ _TEAM_RULE = re.compile(r"compagine|compost[ae]|riservat|esclusivamente|soltanto
 _TEAM_ALSO = re.compile(r"\b(comprese|incluse|inclusi|compresi)\b", re.I)
 
 
+_ALSO_OLD = re.compile(r"costituite da (?:oltre|pi[uù] di) \d+ (?:anni|mesi)", re.I)         # «Imprese costituite da oltre 5 anni» accanto a «da non oltre 5 anni»: valgono tutte
+
+
+def _self_employment_checks(profile: Dict[str, Any], today) -> List[Dict[str, Any]]:
+    """Resto al Sud 2.0 e Autoimpiego Centro-Nord (pagine e FAQ di Invitalia, 8/12/2026): 18-35 anni, senza lavoro, niente agricoltura e pesca, attività avviata
+    nel mese della domanda o in quello prima e non ancora operativa."""
+    age, jobless, founded = profile.get("founders_age"), profile.get("founders_unemployed"), profile.get("founded_year")
+    out = [{"id": "team", "label": "Soci", "decisive": True, "result": "UNKNOWN" if age is None else "OK" if age == "U35" else "FAIL", **({"missing": "founders_age"} if age is None else {}),
+            "detail": "La misura è per chi ha tra 18 e 35 anni non compiuti ed è senza lavoro o con redditi molto bassi."}]
+    if not jobless:
+        out.append({"id": "work", "label": "Lavoro", "decisive": True, "result": "UNKNOWN", **({"missing": "founders_unemployed"} if jobless is None else {}),
+                    "detail": "Chi guida l'impresa dev'essere senza lavoro, oppure con un reddito da lavoro molto basso."})
+    if _digits(profile.get("ateco_code"))[:2] in ("01", "02", "03"):
+        out.append({"id": "sector", "label": "Settore", "decisive": True, "result": "FAIL", "detail": "Sono esclusi agricoltura, pesca e acquacoltura."})
+    rule = "La domanda si fa nel mese in cui apri la partita IVA o l'impresa, o in quello dopo, prima di iniziare a lavorare."
+    if profile.get("company_status") != "DA_COSTITUIRE":
+        first = today.year - 1 if today.month == 1 else today.year
+        late = bool(founded) and int(founded) < first
+        out.append({"id": "company_age", "label": "Età dell'impresa", "decisive": True, "result": "FAIL" if late else "UNKNOWN", **({} if founded else {"missing": "founded_year"}),
+                    "detail": rule + (f" La tua è del {founded}." if late else "")})
+    else:
+        out.append({"id": "company_age", "label": "Quando fare domanda", "decisive": False, "result": "UNKNOWN", "detail": rule})
+    return out
+
+
 def founding_checks(texts: List[str], profile: Dict[str, Any], today=None) -> List[Dict[str, Any]]:
     """Requisiti sull'impresa stessa, letti nel testo: da quanto è costituita e chi sono i soci. Ogni controllo dice la frase da cui viene.
 
@@ -239,8 +268,10 @@ def founding_checks(texts: List[str], profile: Dict[str, Any], today=None) -> Li
     today = today or _date.today()
     out: List[Dict[str, Any]] = []
     status = profile.get("company_status") or "COSTITUITA"
+    if texts and _UNDER_35.search(_fold(texts[0])):
+        return _self_employment_checks(profile, today)
     joined = " ".join(t for t in texts if t)
-    m = _AGE_LIMIT.search(joined) or _AGE_LIMIT_2.search(joined)
+    m = None if _ALSO_OLD.search(joined) else _AGE_LIMIT.search(joined) or _AGE_LIMIT_2.search(joined)
     founded = profile.get("founded_year")
     if m and status != "DA_COSTITUIRE":
         n, unit = int(m.group(1)), m.group(2).lower()
@@ -264,10 +295,6 @@ def founding_checks(texts: List[str], profile: Dict[str, Any], today=None) -> Li
         old = f" La tua è del {founded}." if founded else ""
         out.append({"id": "company_age", "label": "Età dell'impresa", "decisive": True, "result": "UNKNOWN", **({} if founded else {"missing": "founded_year"}),
                     "detail": f"Il bando è per nuove imprese ma il testo letto non dice entro quanti anni dalla costituzione.{old} Va letto nel bando prima di contarlo."})
-    if texts and _UNDER_35.search(_fold(texts[0])):
-        age = profile.get("founders_age")
-        return out + [{"id": "team", "label": "Soci", "decisive": True, "result": "UNKNOWN" if age is None else "OK" if age == "U35" else "FAIL", **({"missing": "founders_age"} if age is None else {}),
-                       "detail": "La misura è per chi ha tra 18 e 35 anni non compiuti ed è senza lavoro o con redditi molto bassi."}]
     for sent in re.split(r"(?<=[.;])\s+", joined):
         if not _TEAM.search(sent) or _TEAM_BONUS.search(sent) or not _TEAM_RULE.search(sent) or _TEAM_ALSO.search(sent):
             continue                                        # «comprese le imprese femminili» o un punteggio in più non sono un requisito
