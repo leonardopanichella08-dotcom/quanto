@@ -9,6 +9,9 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-10 · CI di nuovo verde, inserimento più pulito
+- CI rossa dal 10/11: l'impronta di XBRL e CSV dell'azienda di prova cambiava con i fine riga di Linux. `.gitattributes`: i documenti di prova sono `-text`. La CI scrive gli errori come note sul commit (`pytest-github-actions-annotate-failures`).
+- `Steps.jsx`: un campo scritto passa subito alla domanda dopo (prima chi scriveva veloce perdeva il dato); «Non lo so» non sembra già scelto; contatore nascosto nelle due domande iniziali. Chi ha clienti entra nel passo 1, non in Bandi; barra dei passi a 3 per chi deve aprire; bandi chiusi segnati nel Budget; codici `TPL-` nascosti; Allocazione chiede prima i dati che servono ai calcoli.
 ### 2026-12-08 · requisiti dei bandi confrontati con l'impresa
 - Investimenti Sostenibili 4.0 risulta chiuso (Invitalia, 7/10). `limits` nei bandi curati + `matching.limit_checks`; nuovo dato di profilo `exports_10pct`. Pagine Invitalia lette con `invitalia_facts` (stato, destinatari, regioni): le vecchie si rileggono da sole e intanto non si propongono.
 - Test: `test_requisiti_impresa.py`; corretti i test che dipendevano dalla data di oggi. PDF di dossier e riassunto rigenerati.

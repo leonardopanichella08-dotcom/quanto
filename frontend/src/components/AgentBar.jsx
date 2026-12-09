@@ -6,13 +6,16 @@ import { useNav } from '../lib/nav'
 export const AGENTS = [['agevolazioni', 'Agevolazioni'], ['allocation', 'Allocazione'], ['canvas', 'Budget'], ['pattern', 'Confronto']]
 
 /** In cima a ogni pagina-agente: in quale passo si è e, in tre righe, cosa ha fatto l'agente, cosa ha trovato e cosa gli serve. Un solo pulsante per andare avanti. */
+const FRESH = [['nuova', 'Finanziamenti'], ['canvas', 'Budget'], ['candidatura', 'Candidatura']]
+
 export default function AgentBar({ current, did, found, need, next, busy }) {
   const nav = useNav()
+  const steps = nav.fresh ? FRESH : AGENTS
   const rows = [['Ho fatto', did, ''], ['Ho trovato', found, ''], ['Mi serve da te', need, 'text-amber-700']].filter((r) => r[1])
   return (
     <section aria-label="L’agente di questa pagina" className="space-y-3">
       <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs">
-        {AGENTS.map(([id, label], i) => (
+        {steps.map(([id, label], i) => (
           <li key={id} className="flex items-center gap-1">
             {i > 0 && <span className="text-mute" aria-hidden="true">›</span>}
             <button type="button" onClick={() => nav.go(id)} aria-current={id === current ? 'step' : undefined}

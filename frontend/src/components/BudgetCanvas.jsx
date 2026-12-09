@@ -223,7 +223,7 @@ export default function BudgetCanvas({
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1">
               <h3 className="text-xl font-semibold tracking-tight break-words">{selectedInput.description || selectedInput.item_id}</h3>
-              <p className="text-xs text-mute mt-1">{CATEGORY_LABEL[selectedInput.category]} · <span className="font-mono">{selectedInput.item_id}</span></p>
+              <p className="text-xs text-mute mt-1">{CATEGORY_LABEL[selectedInput.category]}{!selectedInput.item_id.startsWith('TPL-') && <> · <span className="font-mono">{selectedInput.item_id}</span></>}</p>
             </div>
             {r && <span className={`px-2.5 py-1 text-xs font-medium rounded-full border shrink-0 ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>}
           </div>
@@ -268,7 +268,7 @@ export default function BudgetCanvas({
             <span className="label shrink-0">Bando</span>
             <select value={bando?.bando_id || ''} onChange={(e) => onSelectBando(e.target.value)} disabled={busy} className="field !w-auto max-w-[260px] md:max-w-sm">
               <option value="" disabled>Scegli un bando…</option>
-              {bandi.map((b) => <option key={b.bando_id} value={b.bando_id} disabled={!b.rules_count || b.budget === false}>{b.name}{b.budget === false ? ' — agevolazione, niente budget' : b.rules_count ? '' : ' — senza regole numeriche'}</option>)}
+              {bandi.map((b) => <option key={b.bando_id} value={b.bando_id} disabled={!b.rules_count || b.budget === false}>{b.name}{/^chius/i.test(b.status || '') ? ' — chiuso' : ''}{b.budget === false ? ' — agevolazione, niente budget' : b.rules_count ? '' : ' — senza regole numeriche'}</option>)}
             </select>
           </div>
           {bando && (
@@ -436,7 +436,7 @@ export default function BudgetCanvas({
                       className="w-full text-left px-4 py-3 bg-tint hover:bg-tint-2 rounded-2xl flex items-center gap-3 transition">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-ink truncate">{it.description}</p>
-                        <p className="text-[11px] text-mute font-mono truncate">{it.item_id}{r && r.criteria_failed.length ? ` · non superati: ${r.criteria_failed.map((c) => `#${c}`).join(' ')}` : ''}</p>
+                        <p className="text-[11px] text-mute font-mono truncate">{it.item_id.startsWith('TPL-') ? '' : it.item_id}{r && r.criteria_failed.length ? ` · non superati: ${r.criteria_failed.map((c) => `#${c}`).join(' ')}` : ''}</p>
                       </div>
                       {r && <span className={`px-2 py-0.5 text-[11px] font-medium rounded-full border shrink-0 ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>}
                       <div className="text-right shrink-0 w-24">

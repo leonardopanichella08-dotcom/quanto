@@ -13,10 +13,10 @@ export function NewClient({ onCreated, onBack }) {
   const [fresh, setFresh] = useState(undefined)
   const [name, setName] = useState('')
   return (
-    <Steps title="Nuovo cliente" onBack={onBack} finishLabel="Continua" onFinish={async () => onCreated(await api.createClient(name.trim()), fresh)}
+    <Steps title="Nuovo cliente" counter={false} onBack={onBack} finishLabel="Continua" onFinish={async () => onCreated(await api.createClient(name.trim()), fresh)}
       steps={[
         { id: 'who', q: 'Chi hai davanti?', value: fresh, save: setFresh, options: [[false, 'Un’impresa che esiste già', 'Ha una partita IVA e almeno un anno di conti.'], [true, 'Una nuova impresa', 'Deve ancora aprire, o ha appena aperto.']] },
-        { id: 'name', q: 'Come si chiama?', why: fresh ? 'Il nome del cliente o dell’idea.' : 'Il nome dell’azienda.', ok: name.trim().length >= 2, body: <input className="field !text-base !py-3" aria-label="Nome del cliente" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /> },
+        { id: 'name', q: 'Come si chiama?', why: fresh ? 'Il nome del cliente o dell’idea.' : 'Il nome dell’azienda.', ok: name.trim().length >= 2, body: <input className="field !text-base !py-3" aria-label="Nome del cliente" placeholder={fresh ? 'es. Pizzeria di Marco' : 'es. Officina Rossi SRL'} maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /> },
       ]} />
   )
 }

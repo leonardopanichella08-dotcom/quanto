@@ -380,10 +380,18 @@ function AppInner({ bridge }) {
   const activeClient = (clients || []).find((c) => c.id === clientId) || null
   const gate = clients !== null && clients.length === 0
   const fresh = !!activeClient?.new_business && activeClient.last_year == null
+  const navValue = useMemo(() => ({ ...nav, fresh }), [nav, fresh])           // chi deve ancora aprire vede i suoi tre passi anche nella barra in cima
   const head = (fresh && FRESH_HEADS[tab]) || HEADS[tab]
   useEffect(() => { if (fresh && ['agevolazioni', 'allocation', 'pattern'].includes(tabRef.current)) nav.go('nuova') }, [fresh, clientId])          // eslint-disable-line react-hooks/exhaustive-deps
   // uno studio senza clienti parte subito dalle domande, non dall'archivio dei bandi
   useEffect(() => { if (gate && tabRef.current === 'bandi') startClient() }, [gate])          // eslint-disable-line react-hooks/exhaustive-deps
+  // chi ha già clienti entra nel lavoro del cliente attivo (passo 1), non nell'archivio dei bandi: una volta sola, all'ingresso
+  const landed = useRef(!!params.get('tab'))
+  useEffect(() => {
+    if (landed.current || !activeClient) return
+    landed.current = true
+    if (tabRef.current === 'bandi') nav.go(fresh ? 'nuova' : 'agevolazioni')
+  }, [activeClient])          // eslint-disable-line react-hooks/exhaustive-deps
   const labData = replay || validation
   const isOwner = !!user?.is_owner
 
@@ -393,7 +401,7 @@ function AppInner({ bridge }) {
   if (!user && tab !== 'auditor') return <Landing onLogin={setUser} onAuditor={() => setTab('auditor')} onVision={() => nav.go('visione')} onSupply={() => nav.go('supply')} onAgent={(id) => nav.go(`agente-${id}`)} />
 
   return (
-    <NavContext.Provider value={nav}>
+    <NavContext.Provider value={navValue}>
     <TokensModal />
     <div className="min-h-screen text-ink md:flex">
       {!assistant.open && <Sidebar user={user} isOwner={isOwner} tab={tab === 'lab' ? 'canvas' : tab} clients={clients} clientId={clientId} onClient={(id) => { chooseClient(id); setMenuOpen(false) }}
@@ -418,7 +426,7 @@ function AppInner({ bridge }) {
         <Keep id="nuova" tab={tab} visited={visited}>{clientId ? <NewBusiness key={clientId} client={activeClient} onBudget={budgetNew} onApply={openApplication} onSearched={() => refreshClients(clientId)} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
         {tab === 'candidatura' && (clientId ? <Application key={clientId} bandi={bandi} bandoId={applyId || bando?.bando_id || null} onBando={setApplyId} onBudget={budgetForApplication} /> : gate ? <NeedClient onGo={startClient} /> : null)}
         <Keep id="agevolazioni" tab={tab} visited={visited}>{clientId ? <Agevolazioni key={clientId} clientId={clientId} onBudgetFrom={budgetFrom} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
-        <Keep id="bandi" tab={tab} visited={visited}><BandiLibrary bandi={bandi} selectedId={bando?.bando_id} onSelect={selectBando} onReload={loadBandi} /></Keep>
+        {(clients !== null || error) && <Keep id="bandi" tab={tab} visited={visited}><BandiLibrary bandi={bandi} selectedId={bando?.bando_id} onSelect={selectBando} onReload={loadBandi} /></Keep>}
         <Keep id="canvas" tab={tab} visited={visited}>
           <BudgetCanvas key={clientId || 'x'} bandi={bandi} bando={bando} request={request} fields={fields} validation={validation} loading={loading} error={error} busy={busy} importInfo={importInfo} criteriaTitles={criteriaTitles}
             onSelectBando={(id) => selectBando(id).catch(() => {})} onProjectId={changeProject} onItemsChange={changeItems} onImport={importFile}

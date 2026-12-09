@@ -2,3 +2,6 @@
 *.xlsx binary
 *.png binary
 *.jpg binary
+# documenti di prova: byte per byte come generati (le impronte nel manifest valgono su ogni sistema)
+documenti_di_prova/** -text
+frontend/public/azienda_di_prova/** -text

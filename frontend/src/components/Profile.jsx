@@ -241,8 +241,8 @@ function ClientWorkspace({ active, version, bump, onNewBusiness, onWizard, onGoA
   // un solo passo alla volta: finché mancano i dati di base si torna alle domande, una per schermata
   const fresh = active.new_business && !active.last_year
   const basics = ov && (!ov.company_type || !active.region || ov.last_year == null)
-  const next = !ov ? null : fresh ? { text: 'Trova i finanziamenti con poche domande. I documenti si caricano dopo l’apertura.', btn: 'Vai ai finanziamenti' }
-    : basics ? { text: 'Rispondi alle domande che mancano, una alla volta.', btn: 'Continua' } : nextStep(ov, docs)
+  const next = !ov ? null : fresh ? { text: 'Trova i finanziamenti con poche domande. I documenti si caricano dopo l’apertura.', btn: 'Vai ai finanziamenti', short: 'i finanziamenti' }
+    : basics ? { text: 'Rispondi alle domande che mancano, una alla volta.', btn: 'Continua', short: 'le domande che mancano' } : nextStep(ov, docs)
   const go2 = (t) => (fresh ? onNewBusiness() : basics ? onWizard() : t ? go(t) : onGoAllocation?.())
   const missingN = ov ? ov.missing.length : 0
   return (
@@ -257,7 +257,7 @@ function ClientWorkspace({ active, version, bump, onNewBusiness, onWizard, onGoA
       {!fresh && <Fold id="sez-quick" icon={HandCoins} title="Le risposte" summary="Tocca una riga per cambiarla" open={isOpen('quick')} onToggle={() => toggle('quick')}><QuickProfile version={version} onAnswer={onWizard} /></Fold>}
       {fresh && !more && <button className="btn" onClick={() => setMore(true)}>L’impresa ha aperto? Mostra documenti e dati</button>}
       <div className={fresh && !more ? 'hidden' : 'space-y-4'}>
-      <Fold id="sez-setup" icon={ListChecks} title="Documenti passo passo" summary={ov ? `${pct}% completo${next && !next.done ? ` · prossimo: ${next.btn.toLowerCase()}` : ''}` : 'Carico…'} badge={pct === 100 && toReview === 0 ? 'completa' : 'da fare'} tone={pct === 100 && toReview === 0 ? 'ok' : 'warn'}
+      <Fold id="sez-setup" icon={ListChecks} title="Documenti passo passo" summary={ov ? `${pct}% completo${next && !next.done ? ` · prossimo: ${next.short || next.btn.toLowerCase()}` : ''}` : 'Carico…'} badge={pct === 100 && toReview === 0 ? 'completa' : 'da fare'} tone={pct === 100 && toReview === 0 ? 'ok' : 'warn'}
         open={isOpen('setup')} onToggle={() => toggle('setup')}>
         <ProfileSetup version={version} onChanged={bump} onGoAllocation={onGoAllocation} stepRequest={stepReq}
           onGoDocuments={(doc) => go({ to: 'documenti', doc })} onGoAzienda={(t) => go({ to: 'azienda', ...t })} />

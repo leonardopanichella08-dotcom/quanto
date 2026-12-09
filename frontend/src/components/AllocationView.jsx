@@ -1148,8 +1148,10 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
       <button type="button" className="text-[11px] underline text-mute hover:text-ink" onClick={dismissNews}>Ho visto</button>
     </span>
   ) : null
+  // prima ciò che serve ai calcoli (bilancio, regione, ATECO…): ragione sociale e partita IVA non cambiano quali bandi spettano
+  const blocking = (ov?.missing || []).filter((m) => !['legal_name', 'vat_number', 'legal_form'].includes(m.key)).sort((a, b) => (a.scope === 'financial' ? 0 : 1) - (b.scope === 'financial' ? 0 : 1))
   const needLines = [
-    ov?.missing?.length > 0 && `Al profilo manca: ${ov.missing.slice(0, 3).map((m) => (m.year ? `${m.label} (${m.year})` : m.label)).join(', ')}${ov.missing.length > 3 ? '…' : ''}.`,
+    blocking.length > 0 && `Per i calcoli manca: ${blocking.slice(0, 3).map((m) => (m.year ? `${m.label} (${m.year})` : m.label)).join(', ')}${blocking.length > 3 ? '…' : ''}.`,
     nVerify > 0 && `${nVerify === 1 ? '1 bando è da verificare' : `${nVerify} bandi sono da verificare`}: manca un dato per decidere, e finché manca non si somma.`,
   ].filter(Boolean)
   const agent = (

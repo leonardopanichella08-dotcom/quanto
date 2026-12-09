@@ -74,7 +74,7 @@ def test_ranking_excludes_what_cannot_apply_and_orders_by_spend_coverage():
     assert top["score"] == 0.75 and top["affinity"] == "ALTA" and any("personale" in r for r in top["reasons"])
     cons = next(i for i in out["items"] if i["bando_id"] == "CAT-CONSULENZE")
     assert cons["score"] == 0.175 and any("tua regione" in r for r in cons["reasons"])           # consulenze = 100 su 1000 x 0,75 = 0,075, +0,1 per la regione
-    assert next(i for i in out["items"] if i["bando_id"] == "CAT-SENZA-COSTI")["to_check"] == ["spese ammesse non dichiarate"]
+    assert next(i for i in out["items"] if i["bando_id"] == "CAT-SENZA-COSTI")["to_check"] == ["quali spese paga: la scheda non lo dice, va letto nel bando"]
     assert out["excluded"] == 3                                                                      # il bando scaduto non arriva nemmeno alla selezione
 
 

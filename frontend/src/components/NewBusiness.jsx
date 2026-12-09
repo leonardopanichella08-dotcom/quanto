@@ -26,7 +26,7 @@ function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
           <p className="text-[11px] text-mute">{[x.issuer, x.kind, x.deadline && `scade il ${x.deadline.split('-').reverse().join('/')}`].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
-      {x.grant_eur > 0 && <p className="text-sm text-ink"><strong className="tabular-nums">{fmtEur(x.grant_eur)}</strong> di contributo stimato · {fmtEur(x.own_eur)} a carico del cliente</p>}
+      {x.grant_eur > 0 && <p className="text-sm text-ink"><strong className="tabular-nums">{fmtEur(x.grant_eur)}</strong> stimati{x.kind ? ` (${x.kind.toLowerCase()})` : ''} · circa {fmtEur(x.own_eur)} a carico del cliente</p>}
       {!x.grant_eur && x.benefit_text && <p className="text-xs text-ink">Agevolazione indicata dall’ente: {x.benefit_text}</p>}
       {x.why.length > 0 && <p className="text-xs text-ink-2 leading-relaxed">{x.why.slice(0, 2).join(' · ')}</p>}
       {x.to_check.length > 0 && <p className="text-xs text-amber-700 leading-relaxed">Da controllare: {x.to_check.join(' · ')}</p>}
@@ -79,7 +79,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       <>
         {opts.spend.map((s) => (
           <label key={s.key} className="flex items-center gap-3 text-sm text-ink"><span className="flex-1">{s.label}</span>
-            <input className="field !w-32 text-right tabular-nums" type="number" min="0" placeholder="0 €" value={a.spend[s.key] ?? ''} onChange={(e) => set('spend', { ...a.spend, [s.key]: e.target.value })} /></label>
+            <input className="field !w-32 text-right tabular-nums" type="number" min="0" placeholder="0 €" aria-label={`${s.label}, in euro`} value={a.spend[s.key] ?? ''} onChange={(e) => set('spend', { ...a.spend, [s.key]: e.target.value })} /></label>
         ))}
         <p className="flex justify-between border-t border-line pt-3 text-base font-semibold text-ink"><span>Totale</span><span className="tabular-nums">{fmtEur(total)}</span></p>
       </>) },
@@ -111,7 +111,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       <div className="card p-6 flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold text-ink">{client?.name}</h3>
-          <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT')} misure controllate per una spesa di {fmtEur(result.total_eur)}.</p>
+          <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT')} misure controllate per una spesa di {fmtEur(result.total_eur).replace(',00', '')}.</p>
         </div>
         <button className="btn" onClick={() => { setResult(null) }}><Pencil className="w-3.5 h-3.5" />Cambia le risposte</button>
         {result.items.length > 0 && <><button className="btn-primary" onClick={pdf} disabled={!!busy}>{busy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Pagina per il cliente</button>

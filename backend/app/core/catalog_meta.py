@@ -555,7 +555,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         cats = cost_categories(meta)
         if cats is None:
             score, covered = 0.0, None
-            flags.append("spese ammesse non dichiarate")
+            flags.append("quali spese paga: la scheda non lo dice, va letto nel bando")
         else:
             covered = sum(by_cat.get(c, 0.0) for c in cats)
             score = 0.75 * ((covered / total) if total else 0.0)         # le spese ammesse pesano 0,75; regione, settore e tipo d'impresa aggiungono il resto
