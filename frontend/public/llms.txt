@@ -1,6 +1,6 @@
 # QUANTO
 
-> Un motore di dati, regole e calcolo che trasforma gli incentivi pubblici in opportunità per le imprese. QUANTO Professional, per studi di commercialisti e consulenti, trova le agevolazioni adatte a ogni impresa cliente, ne legge le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici. Quattro agenti in ordine: Agevolazioni, Allocazione, Budget, Confronto. Nessuna cifra è decisa da un modello linguistico.
+> Un motore di dati, regole e calcolo che trasforma gli incentivi pubblici in opportunità per le imprese. QUANTO Professional, per studi di commercialisti e consulenti, trova le agevolazioni adatte a ogni impresa cliente, ne legge le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici. Cinque agenti in ordine: Agevolazioni, Allocazione, Budget, Confronto, Candidatura (bozza dei testi solo con dati veri). Nessuna cifra è decisa da un modello linguistico.
 
 QUANTO Supply, per i fornitori B2B, è in validazione e non è ancora attivo: https://quanto-self.vercel.app/?tab=supply
 

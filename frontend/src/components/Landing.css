@@ -360,7 +360,7 @@
 .qt-land .team-img { display: block; width: min(860px, 100%); margin: 0 auto 36px; }
 .qt-land .team h2, .qt-land .team .para { margin-left: auto; margin-right: auto; }
 .qt-land .team .para { max-width: 56ch; }
-.qt-land .agent-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 90px; }
+.qt-land .agent-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 40px; margin-top: 90px; }
 .qt-land .agent { text-align: left; }
 .qt-land .agent-pic { height: 170px; display: flex; align-items: flex-end; justify-content: flex-start; margin-bottom: 22px; }
 .qt-land .agent-pic img { height: 150px; width: auto; max-width: 200px; object-fit: contain; animation: qt-bob 3.4s ease-in-out infinite; transform-origin: bottom center; }
@@ -382,7 +382,9 @@
 .qt-land .price li::before { top: 18px; }
 
 @media (max-width: 1080px) {
-  .qt-land .agent-row { grid-template-columns: repeat(2, 1fr); gap: 48px 32px; }
+  /* cinque agenti: tre sopra e due centrati sotto */
+  .qt-land .agent-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 48px 32px; }
+  .qt-land .agent-row > .agent { flex: 0 0 calc((100% - 64px) / 3); }
   .qt-land .agents-video { grid-template-columns: 1fr; gap: 28px; }
   .qt-land .real-split { gap: 32px; }
 }
@@ -406,9 +408,9 @@
   .qt-land .pl-v { font-size: 14.5px; }
   .qt-land .team-img { margin-bottom: 24px; }
   /* agenti: si scorrono di lato, uno per schermata */
-  .qt-land .agent-row { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 48px -16px 0; padding: 0 16px 12px; scrollbar-width: none; }
+  .qt-land .agent-row { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 48px -16px 0; padding: 0 16px 12px; scrollbar-width: none; }
   .qt-land .agent-row::-webkit-scrollbar { display: none; }
-  .qt-land .agent { flex: 0 0 82%; scroll-snap-align: start; }
+  .qt-land .agent, .qt-land .agent-row > .agent { flex: 0 0 82%; scroll-snap-align: start; }
   .qt-land .agent-pic { height: 140px; }
   .qt-land .agent-pic img { height: 128px; }
   .qt-land .agents-video { margin-top: 64px; }
@@ -674,7 +676,7 @@ html:has(.qt-land) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .qt-land .vs-text { font-size: 15.5px; min-height: 5em; }
   .qt-land .vs-tabs { grid-template-columns: repeat(2, 1fr); gap: 4px 10px; margin-top: 24px; }
   .qt-land .vs-tabs button { font-size: 15px; padding: 10px 6px 12px; }
-  .qt-land .agent { flex-basis: 78%; }
+  .qt-land .agent, .qt-land .agent-row > .agent { flex-basis: 78%; }
   .qt-land .split, .qt-land .real-split, .qt-land .faq-split { gap: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { .qt-land .vs-word, .qt-land .vs-text { animation: none; } .qt-land .vs-tabs button.on i { animation: none; transform: scaleX(1); } }
@@ -872,7 +874,7 @@ html:has(.qt-land) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .qt-land .pc-end { font-size: 15px; }
 
 /* agenti */
-.qt-land .agent-row { max-width: 900px; margin: 56px auto 0; gap: 28px; }
+.qt-land .agent-row { max-width: 1100px; margin: 56px auto 0; gap: 28px; }
 .qt-land .agent-pic { height: 124px; margin-bottom: 16px; }
 .qt-land .agent-pic img { height: 108px; }
 .qt-land .agent h3 { font-size: 18px; }

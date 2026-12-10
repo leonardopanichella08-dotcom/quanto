@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Info } from './ui'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Sparkles, Upload, Users } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Upload, Users } from 'lucide-react'
 import { api, fileToBase64 } from '../lib/api'
 import { CATEGORY_LABEL, fmtEur, su } from '../lib/format'
 
@@ -72,7 +72,7 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
     <div className="card">
       <button onClick={() => setOpen(!open)} className="w-full flex items-center gap-2 px-4 py-3 text-left text-sm font-medium">
         {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-        <Sparkles className="w-4 h-4 text-brand-ink" />Bozza di budget dall’azienda
+        Bozza di budget dall’azienda
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-3">
@@ -91,7 +91,7 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
               <input type="date" className="field !w-40" value={start} onChange={(e) => setStart(e.target.value)} title="Se la indichi, il controllo 46 verifica su ogni voce che la spesa sia dentro la finestra del bando" /></label>
             <label className="inline-flex items-center gap-2 text-xs text-ink-2 pb-2"><input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} />Riduci le voci sopra i tetti del bando</label>
             <button className="btn-primary" disabled={busy || !(Number(scale) > 0)} onClick={generate}>{busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{res ? 'Rigenera la bozza' : 'Crea la bozza'}</button>
-            <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('quanto-assistant', { detail: { task: 'budget', bandoId: bando.bando_id, scale: Number(scale) > 0 ? Number(scale) : undefined } }))}><Sparkles className="w-3.5 h-3.5" />Fallo fare all’assistente</button>
+            <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('quanto-assistant', { detail: { task: 'budget', bandoId: bando.bando_id, scale: Number(scale) > 0 ? Number(scale) : undefined } }))}>Fallo fare all’assistente</button>
           </div>
           {error && (
             error.startsWith('Mancano i dati')

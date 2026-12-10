@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Briefcase, Building2, CheckCircle2, Download, FolderOpen, HandCoins, KeyRound, ListChecks, Loader2, LogOut, ShieldCheck, Sparkles, Trash2, User, Wand2 } from 'lucide-react'
+import { ArrowRight, Briefcase, Building2, CheckCircle2, Download, FolderOpen, HandCoins, KeyRound, ListChecks, Loader2, LogOut, ShieldCheck, Trash2, User, Gauge } from 'lucide-react'
 import { api, download, session } from '../lib/api'
 import { fmtTs } from '../lib/format'
 import { Fold, SectionTitle } from './ui'
@@ -48,7 +48,7 @@ function Activity() {
 }
 
 
-const SECTIONS = [['lavori', 'Lavori', Briefcase], ['studio', 'Studio e dati', User], ['sicurezza', 'Sicurezza', ShieldCheck], ['piano', 'Piano e dati', Sparkles]]
+const SECTIONS = [['lavori', 'Lavori', Briefcase], ['studio', 'Studio e dati', User], ['sicurezza', 'Sicurezza', ShieldCheck], ['piano', 'Piano e dati', Gauge]]
 
 function Notice({ tone = 'ok', children }) {
   return <p className={`text-xs ${tone === 'ok' ? 'text-emerald-700' : 'text-red-700'}`} role={tone === 'ok' ? 'status' : 'alert'}>{children}</p>
@@ -249,7 +249,7 @@ function ClientWorkspace({ active, version, bump, onNewBusiness, onWizard, onGoA
     <div className="space-y-4">
       {next && (
         <div className={`rounded-2xl border p-4 flex flex-wrap items-center gap-3 ${next.done ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-brand/50 bg-brand/5'}`} role="status">
-          <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${next.done ? 'bg-emerald-500/20 text-emerald-700' : 'bg-brand/25 text-brand-ink'}`}>{next.done ? <CheckCircle2 className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}</span>
+          <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${next.done ? 'bg-emerald-500/20 text-emerald-700' : 'bg-brand/25 text-brand-ink'}`}>{next.done ? <CheckCircle2 className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}</span>
           <div className="min-w-0 flex-1"><p className="label">{next.done ? 'Tutto a posto' : 'Prossimo passo'}</p><p className="text-sm text-ink leading-snug">{next.text}</p></div>
           <button className="btn-primary" onClick={() => go2(next.t)}>{next.btn}<ArrowRight className="w-3.5 h-3.5" /></button>
         </div>

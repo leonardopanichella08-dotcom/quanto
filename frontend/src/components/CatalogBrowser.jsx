@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, ExternalLink, Layers, Loader2, Search, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Layers, Loader2, Search } from 'lucide-react'
 import { api } from '../lib/api'
 import { Hint } from './Help'
 import ApplicationDocs from './ApplicationDocs'
@@ -104,7 +104,7 @@ export default function CatalogBrowser({ onPick, picking }) {
             {!it.curated && !(it.rules || it.sources) && (
               <button onClick={() => onPick({ name: it.name, bando_id: it.bando_id, source_url: it.source_url })} disabled={picking === it.bando_id}
                 className="btn-primary !py-1 !px-2.5 ml-auto shrink-0 flex items-center gap-1.5">
-                {picking === it.bando_id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}Analizza questo bando
+                {picking === it.bando_id ? <Loader2 className="w-3 h-3 animate-spin" /> : null}Analizza questo bando
               </button>
             )}
           </div>

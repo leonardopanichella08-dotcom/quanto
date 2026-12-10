@@ -73,7 +73,7 @@ per caricare documenti. Utenti di prova locali: solo su localhost, mai in produz
   riselezioni inutili (ogni azione porta al punto giusto). Homepage e «La visione»: solo i colori del marchio (bianco, nero, grigi neutri,
   giallo **#F1E21B**; **niente blu**), apertura a tutto schermo con gli agenti sulla luna (`luna-agenti.webp`, 1672 px, larga quanto lo schermo, mai ritagliata ai lati, titolo nel cielo; 7/12), sotto i riquadri con immagini (scene degli agenti e schermate vere), pochi testi grigi, animazioni GSAP che mostrano il lavoro, barra in vetro liquido che sparisce scendendo,
   niente logo «Q» giallo da nessuna parte, né in app né come favicon (solo la scritta: `public/brand/favicon.svg` si inverte col tema scuro), poche parole.
-  Mascotte dei 4 agenti in `public/landing/mascotte-*.webp` (sfondo tolto): Fiuto = Agevolazioni, Riparto = Allocazione, Spunta = Budget, Duo = Confronto.
+  Mascotte dei 5 agenti in `public/landing/mascotte-*.webp` (sfondo tolto): Fiuto = Agevolazioni, Riparto = Allocazione, Spunta = Budget, Duo = Confronto, Orbita = Candidatura. Sfondo della luna con i cinque: `luna-agenti*.webp` e `assistente-sfondo.webp`. Niente icone a stelline «AI» nell'interfaccia.
   Le schermate «vere» del gestionale stanno in `public/landing/app-*.webp`: si rifanno dall'app reale, mai inventate. Il video dei 4 agenti parte da solo, in loop, senza controlli. FAQ: 8 in pagina; tutte (oltre 200) in
   `frontend/src/data/faq.js`, servite come `public/faq.md` (rigenerato a ogni build, non collegato dall'interfaccia, per motori di ricerca e AI) e interrogabili
   da «Chiedi a QUANTO» (`lib/faqSearch.js`: confronto di parole, nessun modello).

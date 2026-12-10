@@ -2,8 +2,8 @@ import React from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useNav } from '../lib/nav'
 
-/** L'ordine in cui si lavora: prima le agevolazioni, poi tutti i bandi e il piano, poi il budget di ogni bando, infine il confronto con chi ha già vinto. */
-export const AGENTS = [['agevolazioni', 'Agevolazioni'], ['allocation', 'Allocazione'], ['canvas', 'Budget'], ['pattern', 'Confronto']]
+/** L'ordine in cui si lavora: prima le agevolazioni, poi tutti i bandi e il piano, poi il budget di ogni bando, il confronto con chi ha già vinto e infine la candidatura. */
+export const AGENTS = [['agevolazioni', 'Agevolazioni'], ['allocation', 'Allocazione'], ['canvas', 'Budget'], ['pattern', 'Confronto'], ['candidatura', 'Candidatura']]
 
 /** In cima a ogni pagina-agente: in quale passo si è e, in tre righe, cosa ha fatto l'agente, cosa ha trovato e cosa gli serve. Un solo pulsante per andare avanti. */
 const FRESH = [['nuova', 'Finanziamenti'], ['canvas', 'Budget'], ['candidatura', 'Candidatura']]

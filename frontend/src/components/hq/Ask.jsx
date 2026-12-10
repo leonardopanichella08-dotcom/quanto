@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ChevronDown, ChevronRight, Loader2, Sparkles } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { ResultView } from './charts'
 
@@ -48,7 +48,7 @@ export default function Ask({ compact = false }) {
   }
   return (
     <div className="card p-5 space-y-4">
-      <div className="flex items-center gap-2"><Sparkles className="w-4 h-4" /><h3 className="font-semibold text-[15px] tracking-tight">Chiedi ai dati di QUANTO</h3></div>
+      <div className="flex items-center gap-2"><h3 className="font-semibold text-[15px] tracking-tight">Chiedi ai dati di QUANTO</h3></div>
       {turns.length === 0 && !compact && (
         <div className="flex flex-wrap gap-1.5">{EXAMPLES.map((e) => <button key={e} onClick={() => ask(e)} className="text-xs px-3 py-1.5 rounded-full bg-black/[0.05] text-ink-2 hover:bg-black/[0.09]">{e}</button>)}</div>
       )}

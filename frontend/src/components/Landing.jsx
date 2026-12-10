@@ -114,7 +114,7 @@ const STEPS = [
 
 // ------------------------------------------------------------------------------------------------ riquadri con immagini sotto il titolo: schermate vere, mascotte, numeri
 const TILES = [
-  { k: 'team', scene: true, img: '/landing/scena-ufficio.webp', t: 'Quattro agenti.', s: 'Una squadra per ogni pratica.' },
+  { k: 'team', scene: true, img: '/landing/scena-ufficio.webp', t: 'Cinque agenti.', s: 'Una squadra per ogni pratica.' },
   { k: 'shot', img: '/landing/app-riquadro-piano.webp', t: 'Quanto vale, e chi paga cosa.' },
   { k: 'num', n: 60, t: 'controlli per voce' },
   { k: 'mas', scene: true, img: '/landing/scena-fiuto.webp', t: 'Trova.' },
@@ -290,7 +290,7 @@ function AskQuanto() {
   )
 }
 
-// I quattro agenti, ognuno con la sua mascotte: l'antenna fiuta le agevolazioni, il cubo divide le spese, la spunta controlla, il doppio confronta.
+// I cinque agenti, ognuno con la sua mascotte: l'antenna fiuta le agevolazioni, il cubo divide le spese, la spunta controlla, il doppio confronta, il pianeta con l'anello gira attorno al progetto e lo scrive.
 const AGENTS = [
   { id: 'fiuto', short: 'Trova le misure che spettano all’impresa.', img: '/landing/mascotte-fiuto.webp', name: 'Fiuto', role: 'Agevolazioni', job: 'Ha l’antenna sempre accesa: legge assunzioni e spese dell’impresa e trova le misure che le spettano davvero, crediti d’imposta e incentivi compresi.',
     say: ['Ho letto', 'le 2 assunzioni previste'], found: 'Bonus Giovani: fino a 15.600 €' },
@@ -300,6 +300,8 @@ const AGENTS = [
     say: ['Ho controllato', '60 criteri per voce'], found: '2 voci da ridurre' },
   { id: 'duo', short: 'Confronta bandi e scenari sullo stesso progetto.', img: '/landing/mascotte-duo.webp', name: 'Duo', role: 'Confronto', job: 'Ha due facce perché guarda due strade insieme: confronta bandi e scenari sullo stesso progetto, con lo stesso metodo.',
     say: ['Ho confrontato', '2 bandi sullo stesso budget'], found: 'il primo copre di più' },
+  { id: 'orbita', short: 'Scrive la bozza della candidatura, solo con dati veri.', img: '/landing/mascotte-orbita.webp', name: 'Orbita', role: 'Candidatura', job: 'Gira attorno al progetto finché non lo sa raccontare: legge cosa premia il bando e scrive una prima bozza dei testi con le parole del cliente e le cifre del budget.',
+    say: ['Ho letto', 'il formulario del bando'], found: '9 domande, 2 dati da inserire' },
 ]
 
 // Il portale vero, dal cliente al confronto: una schermata reale per ogni passo (azienda di prova Meridiana), che si alternano da sole quando la sezione è in vista.
@@ -459,7 +461,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
       {menu && <div className="nav-scrim" onClick={() => setMenu(false)} aria-hidden="true" />}
 
       <header className="hero moon" id="top">
-        <img className="moon-img" src="/landing/luna-agenti.webp" srcSet="/landing/luna-agenti-1080.webp 1080w, /landing/luna-agenti.webp 1672w" sizes="100vw" width="1672" height="941" alt="I quattro agenti di QUANTO sulla luna" fetchPriority="high" />
+        <img className="moon-img" src="/landing/luna-agenti.webp" srcSet="/landing/luna-agenti-1080.webp 1080w, /landing/luna-agenti.webp 1672w" sizes="100vw" width="1672" height="941" alt="I cinque agenti di QUANTO sulla luna" fetchPriority="high" />
         <div className="wrap hero-inner">
           <h1>{lines(['Trasformiamo gli incentivi pubblici', 'in opportunità per le imprese.'])}</h1>
           <p className="hero-sub after">Un motore di dati, regole e calcolo. Oggi per gli studi di commercialisti.</p>
@@ -492,7 +494,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
 
       <section className="sect agents" id="agenti"><div className="wrap">
         <div className="team">
-          <h2 className="mask-in">{lines(['Quattro agenti.', 'Una squadra per ogni pratica.'])}</h2>
+          <h2 className="mask-in">{lines(['Cinque agenti.', 'Una squadra per ogni pratica.'])}</h2>
         </div>
         <ol className="agent-row">
           {AGENTS.map((g, k) => (

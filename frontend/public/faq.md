@@ -38,9 +38,9 @@ Da due posti soltanto: i documenti del cliente (bilanci, dichiarazioni, buste pa
 
 QUANTO lo dice e lo chiede, oppure lo dichiara come lacuna. Non inserisce mai un valore «di default» inventato: un controllo senza dato resta «non valutato», non «superato».
 
-### Che cosa sono i quattro agenti?
+### Che cosa sono i cinque agenti?
 
-Sono i quattro passi del lavoro su un cliente, in ordine: Agevolazioni, Allocazione, Budget e Confronto. Ognuno ha un compito preciso e dice sempre che cosa ha fatto, che cosa ha trovato e che cosa gli serve dallo studio.
+Sono i cinque passi del lavoro su un cliente, in ordine: Agevolazioni (Fiuto), Allocazione (Riparto), Budget (Spunta), Confronto (Duo) e Candidatura (Orbita). Ognuno ha un compito preciso. Orbita scrive una prima bozza dei testi della domanda usando solo il racconto del cliente e le cifre del budget: dove manca un dato lo segna, non lo inventa.
 
 ### È già in uso o è un prototipo?
 

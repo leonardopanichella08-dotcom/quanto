@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Briefcase, Building2, ChevronDown, LogOut, Menu, Plus, Sparkles, X } from 'lucide-react'
+import { Briefcase, Building2, ChevronDown, LogOut, Menu, MessageCircle, Plus, X } from 'lucide-react'
 import { Wordmark } from './ui'
 import { api } from '../lib/api'
 import { CreditsRing } from './CreditsBadge'
@@ -69,7 +69,7 @@ export default function Sidebar({ onAssistant, user, isOwner, tab, onGo, clients
       {clients?.length > 0 && <button className="btn w-full justify-center -mt-2" onClick={onNewClient}>+ Nuovo cliente</button>}
       {onAssistant && (
         <button className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-ink text-white text-[14px] font-medium hover:bg-ink/90" onClick={() => { onAssistant(); onClose?.() }}>
-          <Sparkles className="w-4 h-4 shrink-0" />Assistente<span className="ml-auto text-[10px] font-normal text-white/60">fa lui per te</span>
+          <MessageCircle className="w-4 h-4 shrink-0" />Assistente<span className="ml-auto text-[10px] font-normal text-white/60">fa lui per te</span>
         </button>
       )}
       <nav className="flex-1 space-y-5" aria-label="Pagine">

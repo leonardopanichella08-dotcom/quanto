@@ -2,6 +2,8 @@
 
 *9 novembre 2026. Scritto dopo aver riletto il codice di ogni passaggio. Le parti marcate **[OGGI]** descrivono ciò che il portale fa adesso (verificato sul codice, con i numeri veri). Le parti marcate **[NUOVO]** sono la proposta: non è ancora costruita.*
 
+> **10 dicembre 2026.** Si aggiunge il quinto agente, **Orbita** (Candidatura): vedi la sezione 4 bis.
+>
 > **7 dicembre 2026.** Gli agenti sono quattro (Fiuto, Riparto, Spunta, Duo) e sono interfacce di un solo motore, non prodotti separati. Servono la linea **Professional**. La linea **Supply** (fornitori) userà lo stesso motore, è da validare e non ha agenti propri. Vedi dossier v5.0, Modulo 18.
 
 ---
@@ -433,6 +435,24 @@ Nicchia, bando e esito. E, quando salva, la scelta chiara **«Per tutti» o «So
 | Qualità del template (superato i 60 criteri sì/no) | Il consiglio non si fida di budget che non passavano |
 | Calibrazione (distanza dal consiglio ↔ esito) | Si può dire con i numeri se seguirlo conviene |
 | Probabilità di partenza per bando e nicchia | Si usa nell'Allocazione, con la sua origine scritta |
+
+---
+
+## 4 bis. Agente Candidatura: Orbita (il quinto passo, dopo il Budget)
+
+**Chi è.** Un pianeta nero con un anello giallo e due piccole lune: gira attorno al progetto finché non lo sa raccontare. È l'agente che scrive.
+
+**A cosa serve.** Risponde alla domanda: «Per questo bando, a che cosa devo rispondere, che cosa premia la commissione, e come racconto il progetto senza inventare nulla?». È facoltativo: lo studio può scrivere la domanda per conto suo.
+
+**Come lavora oggi [OGGI].**
+1. **Legge i moduli del bando** (`application_forms.py`): nella pagina ufficiale e nei documenti già letti cerca modulo di domanda, formulario, allegati e dichiarazioni. Ogni voce porta il testo esatto e il nome del documento; un file che non si legge resta scaricabile con un avviso.
+2. **Trova cosa premia il bando** (`application_writer.criteria`): per ogni domanda indica il criterio di valutazione e i punti, quando il bando li scrive.
+3. **Ascolta il progetto**: otto domande semplici, una alla volta (cosa fa, che problema risolve, clienti, cosa lo rende diverso, persone, tappe, risultati, prove già raccolte).
+4. **Scrive la bozza** (`application_writer.write`): regole fisse, nessun modello linguistico. Usa solo il racconto del cliente e le cifre del budget; dove manca un dato scrive «[dato da inserire: …]».
+5. **Controlla i numeri** (`unknown_numbers`): se lo studio ripassa il testo in un'AI esterna (la richiesta da copiare è senza nome, partita IVA e recapiti) e lo reimporta, QUANTO segnala ogni numero che non risulta nei dati.
+6. **Esporta in Word**, pronto da rivedere con il cliente.
+
+**Regole.** Nessun numero che non venga dal budget o dal cliente. La firma resta allo studio. Nel percorso di chi deve ancora aprire è il terzo passo (Finanziamenti → Budget → Candidatura).
 
 ---
 

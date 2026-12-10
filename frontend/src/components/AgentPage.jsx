@@ -59,8 +59,21 @@ export const AGENT_PAGES = {
     example: { title: 'Un esempio, con numeri di scuola', rows: [['Ammesso (peso 3)', 'personale 60 · beni 30 · consulenze 10'], ['Bozza (peso 1)', '50 · 30 · 20'], ['Non ammesso (peso 0,25)', '20 · 70 · 10'], ['Consiglio', '55,3% · 32,4% · 12,4%']], end: 'Un budget 50 · 35 · 15 dista il 5,3%: vicino.' },
     rules: ['La fiducia è alta solo con almeno 8 budget reali dello stesso bando e nicchia.', 'Con meno di 3 budget reali la fiducia è sempre bassa, e lo dice.', 'Gli esempi di avvio pesano la metà e spariscono quando arrivano i dati veri.'],
   },
+  orbita: {
+    name: 'Orbita', role: 'Candidatura', n: 5, img: '/landing/mascotte-orbita.webp', scene: { src: '/landing/luna-agenti.webp', w: 1672, h: 941, alt: 'Orbita sulla luna con gli altri quattro agenti' },
+    line: 'Scrive la candidatura: cosa premia il bando, le domande del modulo e una prima bozza dei testi, solo con dati veri.',
+    steps: [
+      ['Legge i moduli del bando', 'Cerca nella pagina ufficiale il modulo di domanda, il formulario, gli allegati e le dichiarazioni. Ogni voce riporta il testo esatto e il documento da cui viene.'],
+      ['Trova cosa premia il bando', 'Per ogni domanda dice quale criterio di valutazione conta e quanti punti vale, quando il bando lo scrive.'],
+      ['Ascolta il progetto', 'Otto domande semplici: cosa fa, che problema risolve, chi sono i clienti, cosa lo rende diverso, chi ci lavora, le tappe, i risultati, le prove già raccolte.'],
+      ['Scrive la bozza', 'Usa solo il racconto del cliente e le cifre del budget. Dove manca un dato scrive «[dato da inserire]»: non lo inventa.'],
+      ['Controlla i numeri', 'Se il testo viene riscritto con un altro strumento, segnala ogni numero che non risulta nei dati prima dell’invio.'],
+    ],
+    example: { title: 'Cosa trovi nella pagina', rows: [['Domande', 'lette nel formulario ufficiale'], ['Per ogni domanda', 'cosa premia il bando, con i punti'], ['Bozza', 'dal racconto del progetto e dal budget'], ['Dati mancanti', 'segnati come «[dato da inserire: …]»']], end: 'Si scarica in Word, pronta da rivedere con il cliente.' },
+    rules: ['Nessun numero che non venga dal budget o dal cliente.', 'Nella richiesta da copiare in un’AI esterna non ci sono nome, partita IVA né recapiti.', 'La bozza è un punto di partenza: la firma resta allo studio.'],
+  },
 }
-const ORDER = ['fiuto', 'riparto', 'spunta', 'duo']
+const ORDER = ['fiuto', 'riparto', 'spunta', 'duo', 'orbita']
 
 function Reveal({ children, className = '', as: Tag = 'div' }) {
   const ref = useRef(null)
@@ -119,7 +132,7 @@ export default function AgentPage({ id, onHome, onAgent, onStart }) {
       <section className="ag-sect ag-last"><div className="ag-wrap ag-next">
         <button className="ag-nextcard" onClick={() => onAgent(next)}>
           <img src={nx.img} alt="" />
-          <span><small>Poi il lavoro passa a</small><b>{nx.name} · {nx.role}</b></span>
+          <span><small>{next === ORDER[0] ? "La pratica è pronta. Con il prossimo cliente si riparte da" : "Poi il lavoro passa a"}</small><b>{nx.name} · {nx.role}</b></span>
           <ArrowRight size={18} />
         </button>
         <button className="ag-cta big" onClick={onStart}>Richiedi accesso<ArrowRight size={15} /></button>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { idleReason } from '../lib/idleReason'
-import { CheckCircle2, CircleHelp, Loader2, Sparkles } from 'lucide-react'
+import { CheckCircle2, CircleHelp, Loader2 } from 'lucide-react'
 import { fmtEur, fmtNum, CATEGORY_LABEL } from '../lib/format'
 import { Info } from './ui'
 
@@ -130,7 +130,7 @@ export default function PotentialStep({ results, picked, onPick, dm, plan, planH
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={wanted.length === 0} onClick={() => onPick(wantedIds, true)}>
-          <Sparkles className="w-3.5 h-3.5" />{isAll ? (scenario === 'PROJECT' ? 'Tutti i bandi del progetto inclusi' : 'Tutti i bandi inclusi') : `${scenario === 'PROJECT' ? 'Includi i bandi del progetto' : 'Includi tutti'} (${sure.length})`}
+          {isAll ? (scenario === 'PROJECT' ? 'Tutti i bandi del progetto inclusi' : 'Tutti i bandi inclusi') : `${scenario === 'PROJECT' ? 'Includi i bandi del progetto' : 'Includi tutti'} (${sure.length})`}
         </button>
         {picked.length > 0 && <button className="btn" onClick={() => onPick([], false)}>Nessuno</button>}
       </div>

@@ -9,6 +9,10 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-10 · Il quinto agente: Orbita (Candidatura)
+- Nuova luna con cinque agenti (`luna-agenti*.webp`, `assistente-sfondo.webp`), mascotte `mascotte-orbita.webp` ritagliata, squadra a cinque.
+- Orbita in homepage (cinque colonne, tre+due sotto i 1080 px), pagina «Come lavora», assistente (attività `candidatura`), barra dei passi. Documenti: manuale §27, `docs/agenti` §4 bis, dossier 13 e 18.1 e 31.27, riassunto, FAQ, llms.txt.
+- Tolte tutte le icone a stelline «AI» (`Sparkles`, `Wand2`) dall'interfaccia.
 ### 2026-12-10 · CI di nuovo verde, inserimento più pulito
 - CI rossa dal 10/11: l'impronta di XBRL e CSV dell'azienda di prova cambiava con i fine riga di Linux. `.gitattributes`: i documenti di prova sono `-text`. La CI scrive gli errori come note sul commit (`pytest-github-actions-annotate-failures`).
 - `Steps.jsx`: un campo scritto passa subito alla domanda dopo (prima chi scriveva veloce perdeva il dato); «Non lo so» non sembra già scelto; contatore nascosto nelle due domande iniziali. Chi ha clienti entra nel passo 1, non in Bandi; barra dei passi a 3 per chi deve aprire; bandi chiusi segnati nel Budget; codici `TPL-` nascosti; Allocazione chiede prima i dati che servono ai calcoli.

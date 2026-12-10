@@ -8,7 +8,7 @@ Aggiornato: 15 novembre 2026 · ultimo commit di riferimento `69f1770` · 676 te
 - **Catalogo** su tutto il catalogo aperto: lettura breve di ogni scheda, schede non lette lette subito a lotti (`POST /bandi/catalog/read-more`), affini contati e ordinati.
 - **Giudizio dei bandi**: territorio con prova positiva (enti locali), settore, soggetti, età dell'impresa e compagine (`relevance.founding_checks`).
 - **Bando o agevolazione**: `funding_modes` con budget sì/no, riconciliato con la forma della scheda ufficiale e il nome.
-- **Quattro agenti** (Agevolazioni → Allocazione → Budget → Confronto) con barra «Ho fatto · Ho trovato · Mi serve da te».
+- **Cinque agenti** (Agevolazioni → Allocazione → Budget → Confronto → Candidatura, 10/12: Orbita scrive la bozza dei testi) con barra «Ho fatto · Ho trovato · Mi serve da te».
 - **Allocazione**: «Fuori da questa somma, e perché»; bandi «non serve» con perché e quando servirebbero; stessa base di spese tra «da solo» e piano.
 - **Bozza di budget**: chiede solo i documenti necessari al bando e li fa caricare sul posto.
 - **Strategia e documenti** (07/12): dossier v5.0, riassunto, manuale, FAQ, homepage, «La visione» e listino allineati al pitch v12 (un motore, due canali; Supply da validare).

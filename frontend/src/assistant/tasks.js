@@ -324,6 +324,17 @@ export const TASKS = {
     },
   },
 
+  candidatura: {
+    title: 'Preparare la candidatura',
+    blurb: 'Apro la Candidatura: cosa premia il bando, le domande del modulo e una bozza dei testi con i dati veri.',
+    steps: [{ id: 'vai', title: 'Apro la Candidatura' }],
+    async run(a) {
+      const b = a.bridge()
+      a.begin('vai'); b.go('candidatura'); await a.pause(800); a.done('vai', 'Pagina aperta.')
+      a.finish('Scegli il bando, rispondi alle otto domande sul progetto e premi «Prepara la bozza». Dove manca un dato trovi «[dato da inserire]»: nessun numero è inventato.')
+    },
+  },
+
   profilo: {
     title: 'Completare i dati dell’azienda',
     blurb: 'Ti chiedo i dati che mancano nel profilo (visura e bilancio), spiegandoti dove trovarli, e li salvo io.',
@@ -336,4 +347,4 @@ export const TASKS = {
     },
   },
 }
-export const TASK_ORDER = ['agevolazioni', 'allocazione', 'budget', 'confronto', 'deminimis', 'profilo']
+export const TASK_ORDER = ['agevolazioni', 'allocazione', 'budget', 'confronto', 'candidatura', 'deminimis', 'profilo']

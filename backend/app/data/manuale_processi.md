@@ -600,3 +600,13 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 **Pagine di Invitalia.** Ogni pagina dichiara stato, categoria e destinatari. Entrano in ricerca solo gli incentivi non chiusi e rivolti alle imprese, con le loro regioni. Resto al Sud 2.0 e Autoimpiego Centro-Nord: 18-35 anni, senza lavoro, niente agricoltura e pesca, domanda nel mese di apertura o in quello dopo, prima di iniziare a lavorare.
 
 **Campagna marketing.** Dal Profilo lo studio può inviare la richiesta di una campagna. Arriva al titolare nel Quartier Generale: per ora è solo una richiesta.
+
+## 27. Il quinto agente: Orbita, la candidatura (10 dicembre 2026)
+
+**Chi è.** Il pianeta nero con l'anello giallo. Lavora nella pagina Candidatura, dopo il Budget. Per chi deve ancora aprire è il terzo passo: Finanziamenti, Budget, Candidatura.
+
+**Cosa fa.** Legge i moduli ufficiali del bando, dice per ogni domanda cosa premia la commissione e quanti punti vale, fa otto domande semplici sul progetto e scrive una prima bozza. Usa solo il racconto del cliente e le cifre del budget. Dove manca un dato scrive «[dato da inserire]». Si scarica in Word.
+
+**Cosa non fa.** Non inventa numeri e non usa modelli linguistici. Se lo studio ripassa il testo con un'AI esterna, la richiesta da copiare non contiene nome, partita IVA o recapiti, e al rientro QUANTO segnala ogni numero che non era nei dati.
+
+**Dove si vede.** Homepage (cinque agenti e la luna con tutti e cinque), pagina «Come lavora» di Orbita, assistente («Prepara la candidatura») e barra dei passi in cima alle pagine.

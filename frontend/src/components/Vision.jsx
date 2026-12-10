@@ -70,7 +70,7 @@ export default function Vision({ onGoHome, onStart, onSupply }) {
       <section className="v-sect" id="visione"><div className="v-wrap">
         <Reveal as="h2">Ogni studio avrà il suo motore di AI <mark>privato</mark>.</Reveal>
         <Reveal as="p" className="v-lede">E lo stesso motore collegherà imprese, professionisti, fornitori e incentivi pubblici.</Reveal>
-        <Reveal><img className="v-moon" src="/landing/assistente-sfondo.webp" width="1693" height="929" alt="I quattro agenti di QUANTO sulla luna" loading="lazy" /></Reveal>
+        <Reveal><img className="v-moon" src="/landing/assistente-sfondo.webp" width="1672" height="941" alt="I cinque agenti di QUANTO sulla luna" loading="lazy" /></Reveal>
         <ol className="v-phases">{PHASES.map((t, k) => <Reveal as="li" key={t} className={k === 0 ? 'now' : ''}><span>{k + 1}</span>{t}</Reveal>)}</ol>
         <Reveal as="p" className="v-small">Ogni fase parte quando i risultati della precedente la giustificano.</Reveal>
       </div></section>

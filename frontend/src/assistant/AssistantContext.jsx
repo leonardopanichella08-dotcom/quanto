@@ -12,15 +12,16 @@ class Cancelled extends Error {}
 const Ctx = createContext(null)
 export const useAssistant = () => useContext(Ctx) || { start: () => {}, openMenu: () => {}, open: false, busy: false }
 
-// I quattro agenti di QUANTO, con le loro mascotte: ognuno prende il lavoro che sa fare.
+// I cinque agenti di QUANTO, con le loro mascotte: ognuno prende il lavoro che sa fare.
 export const AGENTS = {
   fiuto: { name: 'Fiuto', role: 'Agevolazioni', img: '/landing/mascotte-fiuto.webp', task: 'agevolazioni', line: 'Trovo le agevolazioni che spettano all’azienda' },
   riparto: { name: 'Riparto', role: 'Allocazione', img: '/landing/mascotte-riparto.webp', task: 'allocazione', line: 'Calcolo il potenziale e divido le spese' },
   spunta: { name: 'Spunta', role: 'Budget', img: '/landing/mascotte-spunta.webp', task: 'budget', line: 'Scrivo il budget e lo controllo' },
   duo: { name: 'Duo', role: 'Confronto', img: '/landing/mascotte-duo.webp', task: 'confronto', line: 'Confronto bandi e scenari' },
+  orbita: { name: 'Orbita', role: 'Candidatura', img: '/landing/mascotte-orbita.webp', task: 'candidatura', line: 'Scrivo la bozza della candidatura' },
 }
 const TEAM = { name: 'QUANTO', img: '/landing/mascotte-squadra.webp' }
-const TASK_AGENT = { agevolazioni: 'fiuto', profilo: 'fiuto', allocazione: 'riparto', deminimis: 'riparto', budget: 'spunta', confronto: 'duo' }
+const TASK_AGENT = { agevolazioni: 'fiuto', profilo: 'fiuto', allocazione: 'riparto', deminimis: 'riparto', budget: 'spunta', confronto: 'duo', candidatura: 'orbita' }
 export const agentOf = (task) => AGENTS[TASK_AGENT[task]] || TEAM
 
 const SUGGEST = {
@@ -28,6 +29,7 @@ const SUGGEST = {
   allocazione: 'Calcola il potenziale massimo',
   budget: 'Prepara la bozza di budget',
   confronto: 'Confronta i bandi',
+  candidatura: 'Prepara la candidatura',
   deminimis: 'Dichiara gli aiuti già ricevuti',
   profilo: 'Completa i dati dell’azienda',
 }
@@ -35,8 +37,9 @@ const SUGGEST = {
 const INTENTS = {
   agevolazioni: ['agevolazion', 'assunzion', 'incentiv', 'credito d', 'crediti d', 'bonus', 'fiuto'],
   allocazione: ['potenziale', 'allocazion', 'massimo', 'bandi adatti', 'quanto copr', 'quanto valgono', 'piano', 'stima', 'quali bandi', 'calcola', 'riparto'],
-  budget: ['budget', 'bozza', 'persone', 'personale', 'candidatura', 'spese del progetto', 'controlla', 'spunta'],
+  budget: ['budget', 'bozza', 'persone', 'personale', 'spese del progetto', 'controlla', 'spunta'],
   confronto: ['confront', 'scenari', 'paragon', 'meglio tra', 'duo'],
+  candidatura: ['candidatura', 'domanda', 'formulario', 'testi', 'scrivi', 'bozza dei testi', 'orbita'],
   deminimis: ['de minimis', 'minimis', 'aiuti', 'contributi ricevuti', 'plafond', 'tetto'],
   profilo: ['profilo', 'visura', 'bilancio', 'azienda', 'mancano', 'partita iva', 'ateco', 'completa'],
 }
@@ -256,9 +259,9 @@ function Screen({ chat, lastRun, busy, onClose, onPeek, onStop, onSubmit, onSay,
 
       {empty ? (
         <main className="asst-home">
-          <img src={TEAM.img} alt="Fiuto, Riparto, Spunta e Duo" className="asst-team" />
+          <img src={TEAM.img} alt="Fiuto, Riparto, Spunta, Duo e Orbita" className="asst-team" />
           <h1>Cosa facciamo oggi?</h1>
-          <p>Quattro agenti lavorano per te. Scrivi cosa ti serve: muovo io il portale e ti chiedo solo i dati che mancano.</p>
+          <p>Cinque agenti lavorano per te. Scrivi cosa ti serve: muovo io il portale e ti chiedo solo i dati che mancano.</p>
           <div className="asst-home-input">{composer}</div>
           <div className="asst-agents">
             {Object.values(AGENTS).map((ag) => (
