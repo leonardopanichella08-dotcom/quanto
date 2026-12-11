@@ -628,3 +628,20 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 **Meno dati.** Per cercare bastano forma, soci, regione, anno, ATECO e dipendenti. Le domande sui soci vengono subito, perché contano più del bilancio: una misura per giovani o donne, se i soci lo sono, va in cima. Bilancio, DURC ed export si aggiungono dopo dalla scheda e servono solo per gli importi. Anche le spese previste sono facoltative: senza, la ricerca trova le misure ma non mostra cifre.
 
 **Bandi e agevolazioni.** I risultati sono divisi in due: Bandi (si presenta una domanda con un progetto e un budget) e Agevolazioni (sconti, garanzie e sgravi, senza un budget da approvare, comprese quelle per chi assume). Si vedono insieme, ma con «Tutti / Bandi / Agevolazioni» si guarda una parte sola. Anche la pagina per il cliente li separa.
+
+## 29. Tabelle dei contratti caricate da sole e prima fase di prova (11 dicembre 2026)
+
+**Tabella del contratto che manca.** Una voce di personale si calcola con la tabella ufficiale del contratto collettivo (ore, contributi, TFR). Se la tabella manca, QUANTO la carica da sola dalle fonti che conosce, con la fonte scritta accanto, e la pubblica come ufficiale (evento `fonte_b.auto_load`). Lo fa quando legge una busta paga, quando un contratto viene riconosciuto e ogni notte.
+- Commercio e Terziario: ore 1.720 (Reg. UE 2021/1060, art. 55); contributi 28,98% (aliquote INPS del terziario, circolare 117/2022, allegato 1; FIS e INAIL esclusi per prudenza); TFR 6,91% (art. 2120 c.c., meno 0,50% della L. 297/1982).
+- Metalmeccanico (impiegati e operai): tabelle del Ministero del Lavoro, DD n. 94 del 26/10/2026, valide dal 1/6/2026.
+- Per un altro contratto: Quartier Generale → Tabelle ufficiali. L'avviso nel Budget dice quale contratto e livello mancano.
+- Si spegne con `QUANTO_AUTO_FONTE_B=0` (lo fanno i test).
+
+**Cosa ha trovato la prova con 1.000 imprese simulate** (tutte le regioni, 15 settori, ditte, società, chi deve aprire):
+- Horizon Europe era «adatto» per bar, forni e aziende agricole. È un contratto tipo della Commissione, non un bando: ora resta «da verificare» con il motivo «serve una call aperta e un progetto di ricerca», e non entra nelle somme.
+- Resto al Sud 2.0 diceva «la percentuale non è scritta», ma la pagina di Invitalia dice 75% fino a 120.000 € e 70% da 120.000 a 200.000 €. Ora QUANTO legge la fascia e usa la percentuale della spesa del cliente; oltre 200.000 € la parte in più non riceve nulla.
+- Una finestra per una parte di una misura (Smart&Start, partenariati italo-tedeschi dal 15/12) non dice più che tutta la misura «apre il 15/12».
+- Fra «Chi può presentare domanda» non compaiono più le istruzioni del modulo online (box, DSAN, allegati).
+- «N misure controllate» ora è la somma di quelle in pagina e delle escluse; una misura proposta in un'altra regione non conta anche tra le escluse.
+- Un finanziamento con una quota a fondo perduto (Fondo 394/81) si chiama così, non «contributo a fondo perduto»; le date nei controlli sono scritte all'italiana.
+- Nessuna violazione delle regole del prodotto su 1.000 imprese (bandi chiusi, regione sbagliata, ditte che leggono «bilancio», importi senza percentuale, risultati diversi a ogni giro). Ogni ricerca dura in media mezzo secondo.

@@ -137,7 +137,19 @@ def value_bando(bando_id: str, detail: Dict[str, Any], rules: Dict[str, Any], pr
             v.update({"origin": "MODELLO", "evidence": model.get("evidence", []), "model_note": model.get("note")})
             return v
     t = _from_texts(bando_id)
-    rg = benefit_extract.range_for(t["rows"], size)
+    rg = benefit_extract.range_for(t["rows"], size, sum(by_cat.values()) if by_cat else None)
+    if rg and rg.get("over"):                              # oltre l'ultima fascia: la parte in più non riceve nulla, il contributo ha un massimo
+        top = rg["over"]
+        return {"kind": "FONDO_PERDUTO", "origin": "TESTO", "rate_low": rg["low"], "rate_high": rg["high"], "categories": None,
+                "cap_low": round(top * rg["low"], 2), "cap_high": round(top * rg["high"], 2),
+                "assumptions": [f"Il testo ufficiale ammette programmi fino a {top:,.0f} €: le spese oltre non ricevono contributo.".replace(",", ".")],
+                "evidence": [{"text": r["text"], "url": r.get("url")} for r in rg["rows"][:4]]}
+    if rg and any(r.get("band") for r in rg["rows"]):
+        b = rg["rows"][0]["band"]
+        return {"kind": "FONDO_PERDUTO", "origin": "TESTO", "rate_low": rg["low"], "rate_high": rg["high"], "categories": None, "cap_low": None, "cap_high": None,
+                "assumptions": [(f"Percentuale della fascia di spesa da {b['from']:,.0f} a {b['to']:,.0f} €" if b["from"] else f"Percentuale per programmi fino a {b['to']:,.0f} €").replace(",", ".")
+                                + ", come scrive il testo ufficiale."],
+                "evidence": [{"text": r["text"], "url": r.get("url")} for r in rg["rows"][:4]]}
     if rg:
         caps = t["caps"]
         return {"kind": "FONDO_PERDUTO", "origin": "TESTO", "rate_low": rg["low"], "rate_high": rg["high"], "categories": None,

@@ -9,6 +9,9 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-11 · Tabelle CCNL caricate da sole, prima fase di prova (1.000 imprese simulate)
+- TPL-P01 respinta: Fonte B era vuota. `core/ccnl_sources.py` carica Commercio/Terziario (norme + INPS) e Metalmeccanico (DD 94/2026) con la fonte; chiamata da `company_facts.ccnl_code`, buste paga e controllo notturno. Avviso del Budget dice contratto e livello che mancano.
+- Prova pre-beta (`tests/test_prebeta.py`): Horizon MGA non più adatto a tutti (serve una call), fasce di spesa di Resto al Sud (75%/70%, tetto 200.000 €), finestre parziali non aprono la misura, istruzioni del modulo fuori dai requisiti, conti di «misure controllate», 394/81 «finanziamento con quota a fondo perduto», date italiane. Manuale §29.
 ### 2026-12-11 · Bandi chiusi fuori ogni notte, date, verifica finale, bandi e agevolazioni divisi
 - ON era proposto anche se chiuso dal 1/12 (Invitalia e MIMIT): una scheda letta non si rileggeva più. `open_check.py` legge stato, chiusura, date, «chi arriva prima» e «accetta chi deve aprire» dalle pagine ufficiali; migrazione 27 (`checked_at`, `closed_on`, `open_facts`, tabella `closed_bandi`); cron `/cron/catalog-check` alle 4 e alle 5; un bando tolto non rientra per 30 giorni.
 - `final_check.py`: nel momento in cui si propone si rileggono le pagine (adatti + prime 40 del catalogo); chi deve aprire vede solo misure che lo accettano per iscritto; più di 5 anni → niente misure per nuove imprese o start-up. Ogni misura ha `when`, `first_come`, `audience`, `section`.

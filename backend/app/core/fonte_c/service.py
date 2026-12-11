@@ -263,11 +263,10 @@ def payslip_cost_line(document_id: int, owner: Optional[str] = None) -> Dict[str
         line["employee_level"] = m.group(1)
     ccnl = _usable(doc, "ccnl")
     if ccnl:
-        codes = fonte_b.load().ccnl_codes()
-        n = parsers.norm(ccnl["value"]).replace(" ", "_")
-        hits = [c for c in codes if c in n or c.replace("_", " ") in parsers.norm(ccnl["value"])]
-        if len(hits) == 1:
-            line["ccnl_code"] = hits[0]
+        from app.core import company_facts
+        code = company_facts.ccnl_code(ccnl["value"], list(fonte_b.load().ccnl_codes()))      # se manca in Fonte B si carica dalla fonte ufficiale
+        if code:
+            line["ccnl_code"] = code
     pending = [f["field_key"] for f in doc["fields"] if f["status"] == "NEEDS_REVIEW"]
     return {"document_id": document_id, "cost_item": line, "missing": missing, "needs_review": pending,
             "note": "Compila a mano RAL dichiarata, quota FTE e durata: la busta paga non li contiene."}

@@ -27,8 +27,28 @@ _CONTEXT = re.compile(r"intensit|contribut|agevolazion|aiuto|aiuti|fondo perduto
 _NOT_AID = re.compile(r"anticipazion|cauzion|fideiussor|IVA\b|saldo|premialit[àa] dei criteri|punteggio", re.I)
 _FLAT = re.compile(
     r"(?:contribut[oi]|agevolazion[ei]|intensit[àa](?: di aiuto| dell.agevolazione)?|sovvenzion[ei])[^.\n%]{0,90}?"
-    r"(?:pari al|fino al|nella misura (?:massima )?(?:del|pari al)|del|al)\s*(\d{1,3}(?:[.,]\d+)?)\s?%\s*(?:\(?[a-z]*\)?\s*)?(?:delle|dei|della|degli|sulle|sui)?\s*(?:spese|costi|investiment)",
+    r"(?:pari al|fino al|nella misura (?:massima )?(?:del|pari al)|del|al)\s*(\d{1,3}(?:[.,]\d+)?)\s?%\s*(?:\(?[a-z]*\)?\s*)?(?:fondo perduto\s*)?(?:per (?:i |gli |le )?(?:programmi|progetti|piani) di\s*)?(?:delle|dei|della|degli|sulle|sui)?\s*(?:spese|costi|investiment)",
     re.I)
+# fascia di spesa scritta subito dopo la percentuale: «per programmi … importo massimo di 120.000 euro», «compreso tra 120.000 euro e 200.000 euro»
+_EUR = r"(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?\s*(?:euro|€)"
+_BETWEEN = re.compile(r"compres[oa] tra\s*" + _EUR + r"\s*e\s*" + _EUR, re.I)
+_UPTO = re.compile(r"(?:importo massimo di|fino a|non superiore a|entro)\s*" + _EUR, re.I)
+
+
+def _eur(x: str) -> float:
+    return float(x.replace(".", ""))
+
+
+def spend_band(tail: str) -> Optional[Dict[str, float]]:
+    """La fascia di spesa a cui vale una percentuale, se la frase la scrive subito dopo. None se non c'è."""
+    tail = re.split(r"(?<!\d)\.|\.(?!\d)|[;\n]|\bcontribut", tail, maxsplit=1)[0][:200]          # il punto delle migliaia (120.000) non chiude la frase
+    m = _BETWEEN.search(tail)
+    if m:
+        return {"from": _eur(m.group(1)), "to": _eur(m.group(2))}
+    m = _UPTO.search(tail)
+    return {"from": 0.0, "to": _eur(m.group(1))} if m else None
+
+
 _MONEY = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{3}){1,2})(?:,\d{2})?\s*$")
 
 
@@ -67,13 +87,18 @@ def intensity_rows(text: str, url: Optional[str] = None) -> List[Dict[str, Any]]
                 continue
             rows.append({"size": code, "base": pcts[0], "max": max(pcts), "text": seg[:220], "url": url})
             break
-    for m in _FLAT.finditer(re.sub(r"\s+", " ", text or "")):
+    flat = re.sub(r"\s+", " ", text or "")
+    for m in _FLAT.finditer(flat):
         p = _pct(m.group(1))
         if 0.05 <= p <= 1.0:
-            rows.append({"size": "ALL", "base": p, "max": p, "text": m.group(0)[:220], "url": url})
+            band = spend_band(flat[m.end():m.end() + 220])
+            tail = re.split(r"(?<!\d)\.|\.(?!\d)", flat[m.end():m.end() + 120])[0]
+            last = list(re.finditer(r"(?:euro|€)", tail))
+            tail = tail[:last[-1].end()] if band and last else tail[:60]
+            rows.append({"size": "ALL", "base": p, "max": p, "text": (m.group(0) + tail)[:220], "url": url, **({"band": band} if band else {})})
     seen, out = set(), []
     for r in rows:
-        k = (r["size"], r["base"], r["max"])
+        k = (r["size"], r["base"], r["max"], tuple((r.get("band") or {}).values()))
         if k not in seen:
             seen.add(k)
             out.append(r)
@@ -128,9 +153,17 @@ def applicable(rows: List[Dict[str, Any]], size_code: Optional[str]) -> List[Dic
     return [r for r in rows if r["size"] in ok]
 
 
-def range_for(rows: List[Dict[str, Any]], size_code: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Da quale percentuale a quale: la più bassa tra le basi applicabili e la più alta tra i massimi. None se il testo non dice nulla per quella dimensione."""
+def range_for(rows: List[Dict[str, Any]], size_code: Optional[str], spend: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Da quale percentuale a quale: la più bassa tra le basi applicabili e la più alta tra i massimi. None se il testo non dice nulla per quella dimensione.
+    Se il testo lega le percentuali a fasce di spesa (75% fino a 120.000 €, 70% da 120.000 a 200.000 €) vale solo la fascia della spesa;
+    oltre l'ultima fascia ``over`` dice il massimo ammesso, perché la parte in più non riceve nulla."""
     app = applicable(rows, size_code)
     if not app:
         return None
+    banded = [r for r in app if r.get("band")]
+    if banded and spend is not None and len(banded) >= 2:
+        top = max(r["band"]["to"] for r in banded)
+        inside = [r for r in banded if r["band"]["from"] < spend <= r["band"]["to"]] or ([r for r in banded if r["band"]["to"] == top] if spend > top else [])
+        if inside:
+            return {"low": min(r["base"] for r in inside), "high": max(r["max"] for r in inside), "rows": inside, "over": top if spend > top else None}
     return {"low": min(r["base"] for r in app), "high": max(r["max"] for r in app), "rows": app}

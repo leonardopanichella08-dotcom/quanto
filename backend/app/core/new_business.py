@@ -161,17 +161,27 @@ def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> 
     by_cat = by_category(spend) if spend else {v["category"]: NOMINAL for v in SPEND.values()}
     asked = {**answers, "spend": spend}
     res = matching.match_all(_search_profile(scope, asked), by_cat, date.today().year)
-    studied = [_studied(r, total) for r in res["results"] if r["fit"] != "NON_ADATTO"]
-    studied.sort(key=lambda x: x["group"] != "ADATTO")
+    kept = [r for r in res["results"] if r["fit"] != "NON_ADATTO"]
+    # nel suo gruppo, una misura che chiede prima una call europea e un progetto di ricerca viene dopo quelle che si chiedono subito
+    kept.sort(key=lambda r: (r["fit"] != "ADATTO", any(c["id"] == "call" for c in r["checks"])))
+    studied = [_studied(r, total) for r in kept]
     catalog = [_catalog(x) for x in res["catalog"]["items"] if not x.get("unread")]
     catalog.sort(key=lambda x: not x["for_new"])             # ordinamento stabile: prima le misure nate per chi apre, poi l'affinità
     other = []
     if fields["company_status"] == "DA_COSTITUIRE" and answers.get("other_regions"):
         other = _elsewhere(scope, asked, by_cat, total, {x["bando_id"] for x in studied + catalog})
-    excluded = [{"name": x["name"], "reason": x["reason"]} for x in res["catalog"].get("dropped", [])] + [{"name": r["name"], "reason": next(c["detail"] for c in r["checks"] if c["result"] == "FAIL")} for r in res["results"] if r["fit"] == "NON_ADATTO"]
+    shown_elsewhere = {x.get("bando_id") for x in other}
+    names_elsewhere = {x.get("name") for x in other}
+    excluded = [{"name": x["name"], "reason": x["reason"]} for x in res["catalog"].get("dropped", []) if x.get("name") not in names_elsewhere] + [
+        {"name": r["name"], "reason": next(c["detail"] for c in r["checks"] if c["result"] == "FAIL")} for r in res["results"] if r["fit"] == "NON_ADATTO" and r["bando_id"] not in shown_elsewhere]
     stats = res["catalog"]["stats"]
-    result = {"total_eur": total, "items": studied + catalog[:30], "elsewhere": other, "automatic": _automatic(scope, asked), "checked": res["checked"], "excluded": excluded[:20], "searched": stats["read"] + stats["unread"] + stats["studied"],
-              "excluded_count": sum(1 for r in res["results"] if r["fit"] == "NON_ADATTO") + stats["excluded"], "unread": stats["unread_candidates"],
+    automatic = _automatic(scope, asked)
+    excluded_count = len(excluded) if len(excluded) < 20 else sum(1 for r in res["results"] if r["fit"] == "NON_ADATTO" and r["bando_id"] not in shown_elsewhere) + stats["excluded"]
+    items = studied + catalog[:30]
+    # «misure controllate» = quelle in pagina + quelle escluse: il commercialista deve poter rifare il conto (prima contava solo il catalogo letto)
+    result = {"total_eur": total, "items": items, "elsewhere": other, "automatic": automatic, "checked": res["checked"], "excluded": excluded[:20],
+              "searched": len(items) + len(other) + len(automatic) + excluded_count,
+              "excluded_count": excluded_count, "unread": stats["unread_candidates"],
               "counts": {g: sum(1 for x in studied + catalog if x["group"] == g) for g in ("ADATTO", "DA_VERIFICARE", "DA_STUDIARE")},
               "sections": {k: sum(1 for x in studied + catalog if x["section"] == k) for k in SECTION}}
     saved = {"answers": {**answers, "spend": spend}, "result": result, "at": events.now_iso()}

@@ -9,6 +9,7 @@ Tutto si decide sulle regole PUBBLICATE di ciascun bando (le stesse che accendon
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from typing import Any, Dict, List, Optional
 
@@ -44,16 +45,16 @@ def availability(detail: Dict[str, Any], rules: Dict[str, Any], deadline: Option
         return {"result": "FAIL", "detail": f"Il bando risulta chiuso ({detail.get('status')})."}
     end = _as_date(rules.get("eligibility_end"))
     if end and end < today:
-        return {"result": "FAIL", "detail": f"La finestra di ammissibilità è finita il {end.isoformat()}."}
+        return {"result": "FAIL", "detail": f"La finestra di ammissibilità è finita il {end.strftime("%d/%m/%Y")}."}
     close = _as_date(deadline) if deadline and deadline != "non indicata" else None
     if close and close < today:
-        return {"result": "FAIL", "detail": f"La scadenza era il {close.isoformat()}."}
+        return {"result": "FAIL", "detail": f"La scadenza era il {close.strftime("%d/%m/%Y")}."}
     period = detail.get("period") or {}
     pend = _as_date(period.get("to"))
     if pend and pend < today:
-        return {"result": "FAIL", "detail": f"Il periodo del bando è finito il {pend.isoformat()}."}
+        return {"result": "FAIL", "detail": f"Il periodo del bando è finito il {pend.strftime("%d/%m/%Y")}."}
     if close:
-        return {"result": "OK", "detail": f"Aperto, scade il {close.isoformat()}."}
+        return {"result": "OK", "detail": f"Aperto, scade il {close.strftime("%d/%m/%Y")}."}
     if status.startswith(("APERTO", "PERMANENTE")):
         return {"result": "OK", "detail": detail.get("status") or "Aperto."}
     return {"result": "UNKNOWN", "detail": "Non risulta una scadenza o uno stato di apertura: controlla la pagina ufficiale."}
@@ -113,8 +114,13 @@ def _estimate(rules: Dict[str, Any], by_cat: Dict[str, float], rate: float, allo
             "covered_pct_of_total": round(100 * covered_total / total, 1) if total else 0.0, "by_category": rows, "adjustments": list(adj.values())}
 
 
+# istruzioni per compilare il modulo online (manuali del portale): non dicono chi può fare domanda
+_FORM_NOISE = re.compile(r"\bbox\b|\bcampo obbligatori|\bcampi obbligatori|menu a tendina|\bdsan\b|\bcaricare\b|\bcliccare\b|\bpulsante\b|\bschermata\b|\bsezione\b.{0,40}\bcompilare|firmat[ao] digitalmente|redatt[oa] secondo lo schema|documentazione attestante|\ballegat[oi]\b|modulistica", re.I)
+
+
 def _applicant_hints(detail: Dict[str, Any]) -> List[str]:
-    hints = [r["text"][:200] for r in detail.get("requirements", []) if r["kind"] != "DA_REVISIONARE" and "Chi può presentare" in r["topic"]]
+    hints = [r["text"][:200] for r in detail.get("requirements", []) if r["kind"] != "DA_REVISIONARE" and "Chi può presentare" in r["topic"]
+             and not _FORM_NOISE.search(r["text"]) and "manuale utente" not in (r.get("source_ref") or "").lower()]
     return hints[:3]
 
 
@@ -215,6 +221,8 @@ def limit_checks(limits: Dict[str, Any], profile: Dict[str, Any], usable_eur: fl
         else:
             add("export", "Vendite all'estero", "UNKNOWN", "Chiede che almeno il 10% del fatturato venga dall'estero o da clienti che esportano (il 3% se l'impresa è energivora), oppure un progetto tutto sull'intelligenza artificiale."
                 + (" Il profilo dice di no: resta possibile solo con le eccezioni." if exports is False else " Indicalo nel profilo."), "exports_10pct" if exports is None else None)
+    if limits.get("needs_call"):
+        add("call", "Call aperta", "UNKNOWN", limits["needs_call"])
     if limits.get("grant_needs_requirement") and not (region in relevance._SOUTH or profile.get("founders_age") == "U35" or profile.get("women_majority") or profile.get("is_innovative_startup")):
         add("grant_requirement", "Fondo perduto", "UNKNOWN", "La quota a fondo perduto spetta solo con un requisito in più: sede al Sud, maggioranza di giovani o donne, certificazioni ambientali, export oltre il 20% o impresa innovativa.")
     return out
@@ -334,7 +342,9 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
             estimate = _estimate(rules, by_cat, float(fund["coverage_pct"]), cats, val.get("cap_low"))
             hi = _estimate(rules, by_cat, float(val["rate_high"]), cats, val.get("cap_high"))
             estimate.update({"rate_high_pct": hi["rate_pct"], "covered_high_eur": max(hi["covered_eur"], estimate["covered_eur"]), "kind": val["kind"],
-                             "kind_label": valuation.KIND_LABEL[val["kind"]], "summable": val["kind"] in valuation.SUMMABLE, "origin": val["origin"],
+                             # un finanziamento agevolato con una quota a fondo perduto non si presenta come «contributo a fondo perduto»: il grosso va restituito
+                             "kind_label": "Finanziamento agevolato con quota a fondo perduto" if (benefit or {}).get("type") in ("FINANZIAMENTO_AGEVOLATO_MISTO", "CONTRIBUTO_E_FINANZIAMENTO_MISTO") and val["kind"] == "FONDO_PERDUTO"
+                             else valuation.KIND_LABEL[val["kind"]], "summable": val["kind"] in valuation.SUMMABLE, "origin": val["origin"],
                              "assumptions": val.get("assumptions", []), "evidence": val.get("evidence", []), "cap_eur": val.get("cap_low"), "cap_high_eur": val.get("cap_high")})
             fund = {**fund, "allowed_categories": [getattr(c, "value", c) for c in fund["allowed_categories"]],
                     "category_max_share": {getattr(k, "value", k): v for k, v in fund["category_max_share"].items()}}

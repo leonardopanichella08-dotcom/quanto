@@ -146,8 +146,23 @@ def test_altre_regioni_risposte_gia_note_e_bandi_divisi_dalle_agevolazioni():
     far = {x["bando_id"]: x for x in res["elsewhere"]}
     assert "CAT-SUD" in far and "Puglia" in far["CAT-SUD"]["only_in"] and far["CAT-SUD"]["grant_eur"] is None
     assert all(x["section"] in ("BANDO", "AGEVOLAZIONE") and x["when"]["text"] for x in res["items"]) and set(res["sections"]) == {"BANDO", "AGEVOLAZIONE"}
+    assert "Nuove imprese del Mezzogiorno" not in {x["name"] for x in res["excluded"]}          # proposta altrove: non conta anche tra le escluse
+    assert res["searched"] == len(res["items"]) + len(res["elsewhere"]) + len(res["automatic"]) + res["excluded_count"]   # il conto in testa torna
     assert not client.post("/api/v2/new-business/search", json={**ask, "other_regions": False}, headers=H(cid)).json()["result"]["elsewhere"]
     old = mk("Officina già aperta")
     assert client.put("/api/v2/profile", json={"fields": {"company_type": "CAPITALI", "region": "Veneto", "founded_year": 2001, "women_majority": True}}, headers=H(old)).status_code == 200
     pre = client.get("/api/v2/new-business", headers=H(old)).json()["prefill"]
     assert pre["company_status"] == "COSTITUITA" and pre["region"] == "Veneto" and pre["women_majority"] is True                # la scheda del cliente non si riscrive
+
+
+def test_per_un_officina_horizon_viene_dopo_le_misure_che_si_chiedono_subito():
+    cid = mk("Officina meccanica")
+    ask = {"company_type": "CAPITALI", "company_status": "COSTITUITA", "region": "Veneto", "ateco_code": "25.62", "founded_year": 2001,
+           "spend": {"attrezzature": 150000, "consulenze": 20000}}
+    got = client.post("/api/v2/new-business/search", json=ask, headers=H(cid)).json()
+    assert "result" in got, got
+    res = got["result"]
+    names = [x["name"] for x in res["items"]]
+    horizon = next(i for i, n in enumerate(names) if n.startswith("Horizon Europe"))
+    sabatini = next(i for i, n in enumerate(names) if "Sabatini" in n)
+    assert res["items"][horizon]["group"] != "ADATTO" and sabatini < horizon

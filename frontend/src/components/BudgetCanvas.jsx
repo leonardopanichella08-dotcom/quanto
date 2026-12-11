@@ -404,10 +404,15 @@ export default function BudgetCanvas({
           {missingFonteB.length > 0 && (
             <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 text-amber-900 text-xs leading-relaxed flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <p>
-                <strong>{missingFonteB.length} {missingFonteB.length === 1 ? 'voce di personale respinta' : 'voci di personale respinte'}</strong> ({missingFonteB.map((i) => i.item_id).join(', ')}):
-                manca la tabella CCNL in Fonte B. Succede con <em>qualunque</em> bando finché non ne carichi una — Quartier Generale → Tabelle ufficiali.
-              </p>
+              <div className="space-y-1">
+                <p><strong>{missingFonteB.length} {missingFonteB.length === 1 ? 'voce di personale non calcolata' : 'voci di personale non calcolate'}</strong>: manca la tabella del contratto collettivo.</p>
+                {missingFonteB.map((i) => {
+                  const rule = (i.applied_rules || []).find((r) => r.startsWith('CRITERION_01_CCNL_TABLE_NOT_FOUND')) || ''
+                  const [, code, lvl] = rule.split(':')
+                  return <p key={i.item_id}>{i.item_id}: {code ? `contratto ${code}, livello ${(lvl || '').replace('LVL_', '')} non presente nelle tabelle ufficiali.` : 'il contratto collettivo non è indicato. Scegli CCNL e livello nella voce, oppure carica una busta paga.'}</p>
+                })}
+                <p>QUANTO carica da solo le tabelle ufficiali che conosce (Commercio e Terziario, Metalmeccanico). Per un altro contratto: Quartier Generale → Tabelle ufficiali.</p>
+              </div>
             </div>
           )}
 

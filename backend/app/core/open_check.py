@@ -76,6 +76,8 @@ _REOPEN = re.compile(r"riapert|riapre|riaprira|prossim[ao] (?:apertura|finestra|
 _APPLY = re.compile(r"domand|candidatur|istanz|adesion|partecipazion|manifestazion|proposte? progettual")
 _UNTIL = re.compile(r"\bentro\b|\bfino al\b|\bfino alle\b|non oltre|scad(?:e|enza|ono)|\btermine\b|chiusura|\bal\b")
 _AFTER_AWARD = re.compile(r"erogazion|rendicont|\bsaldo\b|integrazion|rinunci|variazion|rimborso|anticipo|concessione|ammess[ei] (?:alle|al|a)|graduatori|accredit|spese sostenute|realizzat|conclus|costituit")
+# una finestra di una parte della misura (i partenariati italo-tedeschi di Smart&Start, una linea, una riserva) non dice quando apre la misura intera
+_SUBSCOPE = re.compile(r"partenariat|svolti in collaborazione|per i progetti (?:di|svolti|realizzati)|linea (?:di intervento|d'intervento)|\briserva\b|sportello dedicato|sezione speciale|nuova finestra per")
 _FROM = re.compile(r"a partire da|\bdal(?:le ore|l'|la)?\b|apertura|aprira|a decorrere")
 _FIRST = re.compile(r"ordine (?:cronologico|di arrivo|di presentazione|temporale)|\ba [\"'«“”]*sportello|(?:sportello|domande|incentivo|bando|misura|contribut\w+|apert\w+)[^.]{0,60} (?:fino )?(?:ad? |all')esaurimento"
                     r"|fino (?:ad? |all')(?:completo |totale )?esaurimento (?:dei|delle|della|di)?\s*(?:fondi|risorse|dotazione|stanziament)|click[ -]?day")
@@ -100,6 +102,8 @@ def read_facts(text: str, url: Optional[str] = None, today: Optional[str] = None
     sents = _sentences(text)
     folded = [relevance._fold(s) for s in sents]
     opens, closes = lifecycle.parse_dates(text)
+    if opens and opens > today:
+        opens = None                                       # una data futura vale solo se una frase dice che le domande partono da lì (sotto), non per una parte della misura
     state = re.search(r"Stato incentivo o strumento\s*\n\s*(\S.*)", text or "")
     said = relevance._fold(state.group(1)) if state else ""
     closed_on = closed_why = None
@@ -107,7 +111,7 @@ def read_facts(text: str, url: Optional[str] = None, today: Optional[str] = None
     if "chius" in said:
         closed_on, closed_why = closes if closes and closes <= today else today, "Lo stato sulla pagina ufficiale è «Chiuso»."
     deadlines: List[str] = []
-    for s, f in zip(sents, folded):
+    for i, (s, f) in enumerate(zip(sents, folded)):
         stop, found = _STOP.search(f), _dates(f)
         if stop and _ABOUT.search(f[max(0, stop.start() - 60):stop.start()]):
             continue
@@ -122,7 +126,8 @@ def read_facts(text: str, url: Optional[str] = None, today: Optional[str] = None
                 closed_on, closed_why = today, f"La pagina ufficiale dice: «{s[:220]}»"
         elif found and (_LABEL_DATE.match(f) or (_APPLY.search(f) and _UNTIL.search(f))) and not _AFTER_AWARD.search(f):
             deadlines.append(max(d for _p, d in found))
-        if found and not opens and _APPLY.search(f) and _FROM.search(f) and not _AFTER_AWARD.search(f) and min(d for _p, d in found) > today and not stop:
+        part = _SUBSCOPE.search(f) or (i and _SUBSCOPE.search(folded[i - 1]))
+        if found and not opens and _APPLY.search(f) and _FROM.search(f) and not _AFTER_AWARD.search(f) and min(d for _p, d in found) > today and not stop and not part:
             opens = min(d for _p, d in found)
     if not closed_on and closes and closes < today:
         closed_on, closed_why = closes, f"La data di chiusura sulla pagina ufficiale è il {it_date(closes)}."

@@ -173,3 +173,12 @@ def test_la_compagine_pesa_piu_delle_spese():
     assert both["CAT-DONNE"]["rank"] == 1 and both["CAT-DONNE"]["score"] > both["CAT-SPESE"]["score"] and both["CAT-DONNE"]["affinity"] == "ALTA"
     assert "CAT-DONNE" not in ids({**OLD, "women_majority": False}, live=False)[0]                                              # e a chi non ha quei soci non si propone
     assert relevance._team_in_name("Assunzione di giovani e donne", OLD) is None                                              # qui le donne sono le persone da assumere
+
+
+def test_la_finestra_di_una_parte_della_misura_non_dice_quando_apre_la_misura():
+    page = ("Sostegno alle startup innovative (Smart & Start Italia)\nPartenariati italo-tedeschi\nCon la Circolare 86781 del 25 novembre 2026 sono definiti i termini di presentazione "
+            "delle domande di agevolazione nell'ambito della misura Smart & Start Italia, per i progetti di start-up innovative svolti in partenariato con imprese tedesche.\n"
+            "Le domande possono essere presentate esclusivamente attraverso la procedura informatica resa disponibile sul sito del Soggetto gestore Invitalia, a partire dal giorno 15 dicembre 2026.")
+    assert facts(page)["opens"] is None
+    whole = "Bando per le imprese del territorio\nLe domande possono essere presentate a partire dal giorno 15 dicembre 2026 sul portale della Regione."
+    assert facts(whole)["opens"] == "2026-12-15"

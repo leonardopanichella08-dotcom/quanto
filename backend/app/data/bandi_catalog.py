@@ -145,6 +145,8 @@ HORIZON: Dict[str, Any] = {
         {"title": "AGA — Annotated Grant Agreement V2.0 (01.04.2025)", "url": "https://ec.europa.eu/info/funding-tenders/opportunities/docs/2021-2027/common/guidance/aga_en.pdf",
          "accessed": ACCESSED, "confidence": "PRIMARIA"},
     ],
+    "limits": {"needs_call": "Horizon Europe si chiede solo rispondendo a una call aperta, con un progetto di ricerca o innovazione (spesso con partner di altri paesi). "
+                            "Il contratto tipo dà le regole dei costi, non è un bando: prima trova la call giusta sul portale Funding & Tenders della Commissione."},
     "rules": {"overhead_flat_rate_pct": 0.25, "overhead_flat_base": "DIRECT_EXCL_SUBCONTRACTING", "equipment_depreciation_only": True,
               "require_independent_supplier": True, "subcontracting_allowed": True},
     "rule_notes": {

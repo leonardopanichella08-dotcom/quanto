@@ -71,7 +71,14 @@ def ccnl_code(text: Optional[str], codes: Optional[List[str]] = None) -> Optiona
     codes = _codes() if codes is None else codes
     n = parsers.norm(text)
     hits = [c for c in codes if c in n.replace(" ", "_") or c.replace("_", " ") in n]
-    return hits[0] if len(hits) == 1 else None
+    if len(hits) == 1:
+        return hits[0]
+    from app.core import ccnl_sources                       # il contratto c'è nei documenti ma non in Fonte B: si carica dalla fonte ufficiale
+    known = ccnl_sources.recognize(text)
+    if known and (known in codes or ccnl_sources.ensure(known)):
+        codes.append(known) if known not in codes else None
+        return known
+    return None
 
 
 def _payslips(owner: str) -> Dict[str, Dict[str, Any]]:
