@@ -9,6 +9,10 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-11 · L'allocazione consegna sempre un piano
+- «Il risolutore non ha prodotto una soluzione»: l'ultimo stadio (scelta tra piani di pari valore) finiva il tempo senza un punto e si buttava via l'ottimo già dimostrato. Ora ogni stadio che non risponde lascia il piano precedente; se manca anche il primo c'è `_greedy` (voce per voce, in interi). Tempo totale 25 s (12 per stadio, 4 per lo spareggio).
+- `_repair`: il massimale per categoria toglieva un centesimo alla volta (bloccato con importi grandi); ora in un colpo. Toglie anche le briciole di fondi non cumulabili lasciate dalle tolleranze.
+- `test_allocation_always.py` (32 test): casi casuali, ogni stadio che fallisce (vuoto o errore), vincoli controllati al centesimo. Pagina: «Calcolo interrotto» con «Riprova»; il valore massimo che non arriva non cancella il piano.
 ### 2026-12-10 · Il quinto agente: Orbita (Candidatura)
 - Nuova luna con cinque agenti (`luna-agenti*.webp`, `assistente-sfondo.webp`), mascotte `mascotte-orbita.webp` ritagliata, squadra a cinque.
 - Orbita in homepage (cinque colonne, tre+due sotto i 1080 px), pagina «Come lavora», assistente (attività `candidatura`), barra dei passi. Documenti: manuale §27, `docs/agenti` §4 bis, dossier 13 e 18.1 e 31.27, riassunto, FAQ, llms.txt.

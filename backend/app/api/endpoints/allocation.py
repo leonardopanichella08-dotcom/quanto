@@ -85,10 +85,10 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
     paid = _charge_allocation(http, request)
     try:
         result = AllocationOptimizerEngine.optimize_annual_allocation(request)
-    except RuntimeError as exc:
-        logger.exception("Risolutore fallito")
+    except Exception as exc:  # noqa: BLE001 - il motore consegna sempre un piano: qui arriva solo un guasto del server
+        logger.exception("Allocazione interrotta")
         tokens.undo_metered(user_of(http), paid)                                     # nessun piano: i token tornano
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Il risolutore non ha prodotto una soluzione") from exc
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Il calcolo si è interrotto. Riprova tra qualche istante: non hai perso nulla.") from exc
     ctx = {"fiscal_year": result.fiscal_year, "total_cost_eur": result.total_gross_expense_eur, "covered_by_funds_eur": result.covered_by_public_funds_eur,
            "net_cost_to_entity_eur": result.net_cost_to_entity_eur, "coverage_percentage": result.overall_coverage_percentage,
            "funds_involved": result.funds_involved, "items_covered": result.items_covered, "items_total": len(result.allocation_plan)}

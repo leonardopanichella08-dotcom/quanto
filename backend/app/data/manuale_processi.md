@@ -301,6 +301,8 @@ Quando una voce supera un tetto del bando (consulenze, spese generali), QUANTO d
 - le finestre di attività del bando.
 Il solver lavora in euro per trovare la struttura migliore; gli importi finali sono interi in centesimi, arrotondati per difetto e **ri-verificati in aritmetica esatta** contro tutti i vincoli.
 
+**Un piano esce sempre.** Non coprire nulla rispetta già ogni vincolo, quindi un piano valido esiste sempre. Il calcolo procede per passaggi: se un passaggio non risponde in tempo resta il piano del passaggio prima, e se non risponde neanche il primo QUANTO costruisce il piano voce per voce. Tutto il calcolo dura al massimo 25 secondi. Quando non è dimostrato che il piano sia il migliore possibile, la pagina lo dice; i limiti dei bandi sono rispettati in ogni caso.
+
 Tre obiettivi: pagare il meno possibile di tasca propria (quello di default), coprire più spese possibile, usare meno fondi possibile.
 
 **Il de minimis, in parole semplici.** È il tetto europeo agli aiuti «piccoli» (Reg. UE 2023/2831): un'impresa unica può ricevere al massimo 300.000 euro in tre anni mobili. Conta solo per i bandi che lo dichiarano; gli altri non lo toccano.

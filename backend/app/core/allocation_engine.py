@@ -17,10 +17,15 @@ a posteriori, senza artefatti di arrotondamento.
 Il solver lavora in euro (float) solo per trovare la struttura ottima; gli importi finali sono interi
 in centesimi, arrotondati per difetto e RI-VERIFICATI in aritmetica esatta contro tutti i vincoli
 (con riparazione deterministica dei residui di arrotondamento).
+
+Un piano esce sempre. «Nessuna copertura» rispetta tutti i vincoli, quindi una soluzione esiste per forza: se uno stadio del solver fallisce o finisce il tempo
+si tiene l'ultimo piano valido; se fallisce il primo si usa il piano costruito voce per voce (``_greedy``). Lo stato dice se l'ottimo è dimostrato.
 """
 from __future__ import annotations
 
+import logging
 import math
+import time
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 from fractions import Fraction
@@ -36,7 +41,11 @@ from app.models.allocation import (
 )
 from app.models.schemas import CostCategory
 
-TIME_LIMIT_S = 20.0
+logger = logging.getLogger(__name__)
+
+TIME_LIMIT_S = 12.0        # per ogni stadio
+TIE_TIME_S = 4.0           # per l'ultimo, che sceglie soltanto tra piani di pari valore
+TOTAL_TIME_S = 25.0        # per tutti gli stadi insieme: la richiesta online si interrompe a 60 secondi
 TIE_WEIGHT = 1e-3  # a parità di risparmio preferisce meno coppie voce-fondo
 
 
@@ -71,8 +80,13 @@ class _Pair:
     intensity: float
 
 
+class _NoSolution(Exception):
+    """Il solver non ha consegnato un punto utilizzabile: si resta sul piano precedente. Non esce mai dal motore."""
+
+
 class _MILP:
     def __init__(self) -> None:
+        self.deadline = time.monotonic() + TOTAL_TIME_S
         self.lb: List[float] = []
         self.ub: List[float] = []
         self.integer: List[int] = []
@@ -87,7 +101,10 @@ class _MILP:
     def con(self, coeffs: Dict[int, float], lo: float = -np.inf, hi: float = np.inf) -> None:
         self.rows.append((coeffs, lo, hi))
 
-    def solve(self, objective: Dict[int, float], extra: Optional[List[Tuple[Dict[int, float], float, float]]] = None) -> Tuple[np.ndarray, bool]:
+    def solve(self, objective: Dict[int, float], extra: Optional[List[Tuple[Dict[int, float], float, float]]] = None, limit: Optional[float] = None) -> Tuple[np.ndarray, bool]:
+        left = self.deadline - time.monotonic()
+        if left < 0.2:
+            raise _NoSolution("tempo esaurito")
         rows = self.rows + (extra or [])
         n = len(self.lb)
         c = np.zeros(n)
@@ -101,10 +118,13 @@ class _MILP:
         if rows:
             a = coo_matrix((data, (r_idx, c_idx)), shape=(len(rows), n)).tocsr()
             constraints = [LinearConstraint(a, [r[1] for r in rows], [r[2] for r in rows])]
-        res = milp(c, constraints=constraints, integrality=np.array(self.integer),
-                   bounds=Bounds(self.lb, self.ub), options={"time_limit": TIME_LIMIT_S, "mip_rel_gap": 0.0})
-        if res.x is None:
-            raise RuntimeError(f"Risolutore senza soluzione ammissibile: {res.message}")
+        try:
+            res = milp(c, constraints=constraints, integrality=np.array(self.integer),
+                       bounds=Bounds(self.lb, self.ub), options={"time_limit": min(TIME_LIMIT_S if limit is None else limit, left), "mip_rel_gap": 0.0})
+        except Exception as exc:  # noqa: BLE001 - un errore interno del solver vale come «nessuna risposta»
+            raise _NoSolution(str(exc)) from exc
+        if res.x is None or not np.all(np.isfinite(res.x)):
+            raise _NoSolution(str(res.message))
         return res.x, res.status == 0
 
 
@@ -150,6 +170,10 @@ class AllocationOptimizerEngine:
         if pairs:
             covered, solved_optimal, stages = cls._solve(req, subs, funds, pairs)
             covered = cls._repair(covered, subs, funds, pairs, req.de_minimis_residual_eur)
+            if not solved_optimal:                                            # ottimo non dimostrato: si consegna il piano migliore tra quello del solver e quello voce per voce
+                simple = cls._greedy(subs, funds, pairs, req.de_minimis_residual_eur)
+                if not covered or (req.optimization_target == OptimizationTarget.MINIMIZE_NET_COST and sum(simple.values()) > sum(covered.values())):
+                    covered = simple
         return cls._build_response(req, subs, funds, pairs, covered, excluded, stages, solved_optimal)
 
     # ------------------------------------------------------------------ MILP
@@ -184,14 +208,7 @@ class AllocationOptimizerEngine:
                     m.con({**{x[k]: 1.0 for k in idxs}, z[i]: 1.0 - cap}, hi=1.0)         # z=1: somma dei contributi <= cap; z=0: <= 100%
         # non cumulabilità a livello di voce
         idx_of = {(p.s, p.j): i for i, p in enumerate(pairs)}
-        position = {f.fund_id: j for j, f in enumerate(funds)}
-        exclusive_pairs = set()
-        for j, f in enumerate(funds):
-            for other in f.excludes:
-                k = position.get(other)
-                if k is not None and k != j:
-                    exclusive_pairs.add((min(j, k), max(j, k)))  # l'esclusione vale in entrambe le direzioni
-        for j, k in sorted(exclusive_pairs):
+        for j, k in sorted(cls._clashes(funds)):
             for s in by_sub:
                 a, b = idx_of.get((s, j)), idx_of.get((s, k))
                 if a is not None and b is not None:
@@ -207,35 +224,44 @@ class AllocationOptimizerEngine:
         stages = 0
         optimal = True
 
-        def run(obj, extra=None):
+        def run(obj, extra=None, previous=None, decisive=True):
+            """Uno stadio. Se non dà risposta resta ``previous``, che rispetta già tutti i vincoli. ``decisive=False``: sceglie solo tra piani di pari valore."""
             nonlocal stages, optimal
             stages += 1
-            sol, ok = m.solve(obj, extra)
-            optimal = optimal and ok
-            return sol
+            try:
+                found, ok = m.solve(obj, extra, None if decisive else TIE_TIME_S)
+            except _NoSolution as exc:
+                logger.warning("Allocazione, stadio %d senza risposta (%d coppie, %s): %s", stages, len(pairs), req.optimization_target.value, exc)
+                found, ok = previous, False
+            optimal = optimal and (ok or not decisive)
+            return found
 
         target = req.optimization_target
         sol = run({**neg_covered, **tie})                                     # stadio 1: massimo risparmio
+        if sol is None:
+            return {}, False, stages                                          # ci pensa il piano voce per voce
         best_cov = sum(covered_expr[k] * sol[k] for k in covered_expr)
         keep_extra: List[Tuple[Dict[int, float], float, float]] = []          # vincoli dello stadio finale (dipendono dall'obiettivo scelto)
         if target == OptimizationTarget.MAXIMIZE_COVERED_ITEMS:
             w = {s: m.var(0.0, 1.0, integer=True) for s in by_sub}
             for s, idxs in by_sub.items():
                 m.con({**{x[i]: -1.0 for i in idxs}, w[s]: 0.01}, hi=0.0)     # w=1 => >= 1% coperto
-            sol = run({w[s]: -1.0 for s in by_sub})
-            n_items = round(sum(sol[w[s]] for s in by_sub))
-            keep_extra = [({w[s]: 1.0 for s in by_sub}, n_items - 0.5, np.inf)]
-            sol = run({**neg_covered, **tie}, keep_extra)
+            most = run({w[s]: -1.0 for s in by_sub})
+            if most is not None:
+                n_items = round(sum(most[w[s]] for s in by_sub))
+                keep_extra = [({w[s]: 1.0 for s in by_sub}, n_items - 0.5, np.inf)]
+                sol = run({**neg_covered, **tie}, keep_extra, most)
         elif target == OptimizationTarget.MINIMIZE_FUNDS_INVOLVED:
             y = {j: m.var(0.0, 1.0, integer=True) for j in by_fund}
             for i, p in enumerate(pairs):
                 m.con({z[i]: 1.0, y[p.j]: -1.0}, hi=0.0)
             floor_cov = req.min_saving_ratio * best_cov - 1e-6 * max(1.0, best_cov)
             keep = ({**covered_expr}, floor_cov, np.inf)
-            sol = run({y[j]: 1.0 for j in by_fund}, [keep])
-            n_funds = round(sum(sol[y[j]] for j in by_fund))
-            keep_extra = [keep, ({y[j]: 1.0 for j in by_fund}, -np.inf, n_funds + 0.5)]
-            sol = run({**neg_covered, **tie}, keep_extra)
+            fewest = run({y[j]: 1.0 for j in by_fund}, [keep])
+            if fewest is not None:
+                n_funds = round(sum(fewest[y[j]] for j in by_fund))
+                keep_extra = [keep, ({y[j]: 1.0 for j in by_fund}, -np.inf, n_funds + 0.5)]
+                sol = run({**neg_covered, **tie}, keep_extra, fewest)
 
         # Stadio finale (scelta canonica): con lo stesso risparmio e le stesse regole, tra le soluzioni equivalenti si prende sempre la stessa, quella che usa
         # i fondi nell'ordine di preferenza. Così gli stessi dati danno sempre lo stesso piano, non solo lo stesso totale.
@@ -243,7 +269,7 @@ class AllocationOptimizerEngine:
         total = sum(amt) or 1.0
         pref = {x[i]: (pairs[i].j + 1) * amt[i] / total * 1e-3 for i in range(len(pairs))}
         floor = ({**covered_expr}, final_cov - 1e-9 * max(1.0, final_cov), np.inf)
-        sol = run({**{z[i]: 0.1 for i in range(len(pairs))}, **pref}, [*keep_extra, floor])
+        sol = run({**{z[i]: 0.1 for i in range(len(pairs))}, **pref}, [*keep_extra, floor], sol, decisive=False)
 
         result: Dict[int, int] = {}
         for i, p in enumerate(pairs):
@@ -255,9 +281,52 @@ class AllocationOptimizerEngine:
                 result[i] = c
         return result, optimal, stages
 
-    # ------------------------------------------------------------------ exact repair
+    # ------------------------------------------------------------------ piano di riserva, senza solver
+    @classmethod
+    def _greedy(cls, subs, funds, pairs, dm_residual: Optional[float]) -> Dict[int, int]:
+        """Un piano valido costruito voce per voce, in interi: prova alcuni ordini e tiene quello che copre di più. Non può fallire."""
+        orders = (lambda i: (-pairs[i].cap_cents, pairs[i].j, i), lambda i: (-pairs[i].intensity, pairs[i].j, -pairs[i].cap_cents, i),
+                  lambda i: (pairs[i].j, -pairs[i].cap_cents, i), lambda i: (-subs[pairs[i].s].cents, -pairs[i].intensity, i))
+        clash = cls._clashes(funds)
+        best: Dict[int, int] = {}
+        for order in orders:
+            left_fund = [_cents(f.max_total_eur) if f.max_total_eur is not None else None for f in funds]
+            left_dm = _cents(dm_residual or 0.0)
+            on_item: Dict[int, List[int]] = {}
+            got: Dict[int, int] = {}
+            for i in sorted(range(len(pairs)), key=order):
+                p, f, used = pairs[i], funds[pairs[i].j], on_item.setdefault(pairs[i].s, [])
+                if any((min(p.j, pairs[k].j), max(p.j, pairs[k].j)) in clash for k in used):
+                    continue
+                caps = [funds[pairs[k].j].max_cumulated_pct for k in (*used, i)]
+                limit = min(int(Fraction(str(c if c is not None else 1)) * subs[p.s].cents) for c in caps)
+                room = min(p.cap_cents, limit - sum(got[k] for k in used))
+                if left_fund[p.j] is not None:
+                    room = min(room, left_fund[p.j])
+                if f.de_minimis:
+                    room = min(room, left_dm)
+                if room <= 0:
+                    continue
+                got[i] = room
+                used.append(i)
+                if left_fund[p.j] is not None:
+                    left_fund[p.j] -= room
+                if f.de_minimis:
+                    left_dm -= room
+            got = cls._repair(got, subs, funds, pairs, dm_residual)
+            if sum(got.values()) > sum(best.values()):
+                best = got
+        return best
+
     @staticmethod
-    def _repair(covered: Dict[int, int], subs, funds, pairs, dm_residual: Optional[float]) -> Dict[int, int]:
+    def _clashes(funds) -> set:
+        """Coppie di fondi non cumulabili sulla stessa voce: l'esclusione vale in entrambe le direzioni."""
+        position = {f.fund_id: j for j, f in enumerate(funds)}
+        return {(min(j, position[o]), max(j, position[o])) for j, f in enumerate(funds) for o in f.excludes if o in position and position[o] != j}
+
+    # ------------------------------------------------------------------ exact repair
+    @classmethod
+    def _repair(cls, covered: Dict[int, int], subs, funds, pairs, dm_residual: Optional[float]) -> Dict[int, int]:
         """Riporta i residui di arrotondamento entro i vincoli, in interi (solo decrementi)."""
 
         def trim(indices: List[int], excess: int) -> None:
@@ -275,6 +344,14 @@ class AllocationOptimizerEngine:
             by_sub.setdefault(p.s, []).append(i)
             by_fund.setdefault(p.j, []).append(i)
 
+        clash = cls._clashes(funds)
+        for idxs in by_sub.values():                         # due fondi non cumulabili sulla stessa voce (briciole dovute alle tolleranze del solver): resta il più grande
+            kept: List[int] = []
+            for i in sorted((i for i in idxs if covered.get(i, 0) > 0), key=lambda k: (-covered[k], k)):
+                if any((min(pairs[i].j, pairs[k].j), max(pairs[i].j, pairs[k].j)) in clash for k in kept):
+                    covered[i] = 0
+                else:
+                    kept.append(i)
         for s, idxs in by_sub.items():
             trim(idxs, sum(covered.get(i, 0) for i in idxs) - subs[s].cents)
         for j, idxs in by_fund.items():
@@ -305,8 +382,8 @@ class AllocationOptimizerEngine:
                     cat_idx = [i for i in idxs if subs[pairs[i].s].category == cat]
                     cat_sum = sum(covered.get(i, 0) for i in cat_idx)
                     total = sum(covered.get(i, 0) for i in idxs)
-                    if cat_sum > frac * total:
-                        trim(cat_idx, 1)
+                    if cat_sum > frac * total:               # massimo consentito dato il resto del fondo: cat <= frac * (resto + cat), in un colpo solo
+                        trim(cat_idx, cat_sum - math.floor(frac * (total - cat_sum) / (1 - frac)))
                         changed = True
         return {i: c for i, c in covered.items() if c > 0}
 
@@ -371,6 +448,8 @@ class AllocationOptimizerEngine:
             f"({pct(cov_cents, gross_cents)}%), spesa netta a carico dell'ente {_eur(gross_cents - cov_cents)} €. "
             f"Fondi coinvolti: {len(involved)}; voci con copertura: {items_covered} su {len(plan)}."
         )
+        if not optimal:
+            summary += " Il piano rispetta tutti i limiti, ma non è dimostrato che sia il migliore possibile."
         return AllocationResponse(
             status="OPTIMIZED" if optimal else "BEST_FOUND_TIME_LIMIT", fiscal_year=req.fiscal_year,
             total_cost_eur=_eur(gross_cents), covered_by_funds_eur=_eur(cov_cents),
