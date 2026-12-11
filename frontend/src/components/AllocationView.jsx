@@ -898,7 +898,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const nProgetto = projectFit('ADATTO').length
   const sections = [
     { id: 'azienda', title: 'L’azienda', done: !!hasData && !!match, off: !hasData, line: !ov ? 'Carico il profilo…' : (hasData && !match ? `Profilo al ${ov.completeness_pct}% · calcolo la previsione e giudico i bandi…` : `Profilo al ${ov.completeness_pct}% · spese ${year}: ${match ? fmtEur(match.forecast.total_forecast_eur) : '…'}`) },
-    { id: 'bandi', title: 'Bandi adatti', done: nAdatti > 0, off: !match, line: match ? `${nAdatti} per le spese dell’anno · ${match.matching.summary.DA_VERIFICARE} da verificare${st ? ` · ${(st.high || 0) + (st.medium || 0)} affini da studiare` : ''}` : 'uno per uno' },
+    { id: 'bandi', title: 'Bandi adatti', done: nAdatti > 0, off: !match, line: match ? `${nAdatti + nProgetto} adatti: ${nAdatti} per le spese dell’anno${nProgetto ? `, ${nProgetto} a progetto` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare${st ? ` · ${(st.high || 0) + (st.medium || 0)} affini da studiare` : ''}` : 'uno per uno' },
     { id: 'insieme', title: 'Tutti insieme', done: grandTotal > 0 && !inProject, off: !match, line: grandTotal > 0 ? `${fmtEur(grandTotal)} in totale · ${picked.length} ${picked.length === 1 ? 'bando' : 'bandi'}${sel?.counted ? ` + ${sel.counted} agevolaz.` : ''}` : 'somma, piano e budget' },
     { id: 'progetti', title: 'Progetti', done: !!project, off: !match, line: project ? `«${project.title}»${plan && inProject ? ` · ${fmtEur(plan.covered_by_public_funds_eur)} coperti` : ''}` : (nProgetto ? `${nProgetto} bandi a progetto adatti` : 'bisogni, progetti e budget') },
   ]
@@ -1009,9 +1009,9 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
     <div className="space-y-4">
       {intro('Bandi adatti, uno per uno', 'Ogni bando studiato, preso da solo: quanto darebbe all’azienda se fosse l’unico. Un bando compare tra gli adatti solo se il territorio, il settore (ATECO) e il tipo di soggetto lo permettono; se no finisce in «Non adatti», con il motivo scritto. Quelli che finanziano un progetto stanno nella sezione Progetti.')}
       <Step id="al-bandi" title="Il quadro" done={nAdatti > 0} open={openSteps.bandi !== false} onToggle={() => setOpenSteps((o) => ({ ...o, bandi: o.bandi === false }))}
-        summary={`${match.matching.summary.ADATTO} adatti · ${match.matching.summary.DA_VERIFICARE} da verificare · ${match.matching.summary.NON_ADATTO} non adatti`}
+        summary={`${match.matching.summary.ADATTO} adatti${nProgetto ? ` (${nAdatti} per le spese dell’anno, ${nProgetto} a progetto)` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare · ${match.matching.summary.NON_ADATTO} non adatti`}
         info="Per ogni bando studiato: se puoi partecipare, quanto potrebbe coprire sulle tue spese e come rientrare nei tetti. Per scegliere quali bandi sommare vai su «Tutti insieme»."
-        chartNote="La barra divide i bandi studiati in adatti (verde), da verificare (arancio) e non adatti (rosso). Sotto, gli adatti che da soli coprirebbero di più. Un bando da verificare non ha barra: finché manca un dato non conta in nessuna somma."
+        chartNote="La barra divide i bandi studiati in adatti (verde: sia quelli per le spese dell’anno sia quelli a progetto), da verificare (arancio) e non adatti (rosso). Sotto, gli adatti che da soli coprirebbero di più. Un bando da verificare non ha barra: finché manca un dato non conta in nessuna somma."
         chart={<BandiChart match={match} />}>
         <TutorialVideo id="T07" />
         <TutorialVideo id="T05" />

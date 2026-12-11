@@ -9,6 +9,8 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-11 · Bandi adatti: un solo numero
+- «Bandi adatti» diceva 3 (solo spese dell'anno), «Il quadro» 9 (tutti): ora entrambi dicono «9 adatti: 3 per le spese dell'anno, 6 a progetto».
 ### 2026-12-11 · L'allocazione consegna sempre un piano
 - «Il risolutore non ha prodotto una soluzione»: l'ultimo stadio (scelta tra piani di pari valore) finiva il tempo senza un punto e si buttava via l'ottimo già dimostrato. Ora ogni stadio che non risponde lascia il piano precedente; se manca anche il primo c'è `_greedy` (voce per voce, in interi). Tempo totale 25 s (12 per stadio, 4 per lo spareggio).
 - `_repair`: il massimale per categoria toglieva un centesimo alla volta (bloccato con importi grandi); ora in un colpo. Toglie anche le briciole di fondi non cumulabili lasciate dalle tolleranze.
