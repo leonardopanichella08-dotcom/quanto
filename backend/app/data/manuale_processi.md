@@ -612,3 +612,19 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 **Cosa non fa.** Non inventa numeri e non usa modelli linguistici. Se lo studio ripassa il testo con un'AI esterna, la richiesta da copiare non contiene nome, partita IVA o recapiti, e al rientro QUANTO segnala ogni numero che non era nei dati.
 
 **Dove si vede.** Homepage (cinque agenti e la luna con tutti e cinque), pagina «Come lavora» di Orbita, assistente («Prepara la candidatura») e barra dei passi in cima alle pagine.
+
+## 28. Bandi chiusi, date, verifica finale, bandi e agevolazioni divisi (11 dicembre 2026)
+
+**Ogni notte.** Alle 4 e alle 5 (ora di Londra) QUANTO riapre le pagine ufficiali dei bandi che ha in catalogo, prima quelli studiati o chiesti dai clienti e quelli di Invitalia, poi quelli controllati da più tempo. Se la pagina scrive che il bando è chiuso («Stato: Chiuso», «non sarà più possibile presentare la domanda», una scadenza passata), il bando esce dal catalogo. Se la stessa misura è chiusa su Invitalia, si chiude anche la sua copia su altri portali. Un bando tolto non rientra per un mese, anche se l'elenco del sito lo ripropone; dopo un mese si riguarda, perché una misura può riaprire. Se una pagina non risponde, il bando non si chiude: si riprova la notte dopo. Esempio: ON - Nuove imprese a tasso zero, chiuso dal 1° dicembre 2026.
+
+**Quando si propone.** Prima di mostrare i risultati, QUANTO riapre in quel momento le pagine dei bandi adatti e delle prime 40 schede del catalogo. Quelli chiusi escono e vanno tra gli esclusi, con il motivo. Anche la pagina per il cliente si ricontrolla prima di essere scaricata. Se una pagina oggi non risponde, la scheda lo dice: «controlla che sia ancora aperto prima di fare domanda».
+
+**Date e «chi arriva prima».** Ogni misura dice quando scade e quanti giorni mancano. Se non c'è una data lo scrive: «chiude quando finiscono i fondi» o «l'ente non scrive una data di scadenza». Quando le domande si esaminano in ordine di arrivo, la scheda lo mostra in nero, «Vince chi arriva prima», con la frase della pagina ufficiale.
+
+**Per chi è.** Ogni misura dice se è per chi deve ancora aprire, per imprese nate da poco, per start-up innovative o per imprese già aperte. Chi deve ancora aprire vede solo le misure che lo accettano per iscritto sulla pagina ufficiale. Un'impresa aperta da più di cinque anni non vede le misure per nuove imprese o per start-up.
+
+**Altre regioni.** Chi deve ancora aprire risponde a «Sei disposto ad aprire anche in altre regioni?». Se sì, vede a parte le misure di altre regioni, ognuna con le regioni dove bisogna aprire, senza importi.
+
+**Meno dati.** Per cercare bastano forma, soci, regione, anno, ATECO e dipendenti. Le domande sui soci vengono subito, perché contano più del bilancio: una misura per giovani o donne, se i soci lo sono, va in cima. Bilancio, DURC ed export si aggiungono dopo dalla scheda e servono solo per gli importi. Anche le spese previste sono facoltative: senza, la ricerca trova le misure ma non mostra cifre.
+
+**Bandi e agevolazioni.** I risultati sono divisi in due: Bandi (si presenta una domanda con un progetto e un budget) e Agevolazioni (sconti, garanzie e sgravi, senza un budget da approvare, comprese quelle per chi assume). Si vedono insieme, ma con «Tutti / Bandi / Agevolazioni» si guarda una parte sola. Anche la pagina per il cliente li separa.

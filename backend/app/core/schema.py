@@ -737,6 +737,24 @@ CREATE INDEX idx_campaign_requests_status ON campaign_requests (status, created_
 ALTER TABLE campaign_requests ENABLE ROW LEVEL SECURITY;
 """
 
+_OPEN_CHECK = """
+-- La pagina ufficiale si rilegge ogni notte: un bando chiuso esce dal catalogo. Chi ci ha già lavorato lo ritrova, segnato come chiuso.
+ALTER TABLE bandi ADD COLUMN checked_at TEXT;
+ALTER TABLE bandi ADD COLUMN closed_on TEXT;
+ALTER TABLE bandi ADD COLUMN closed_why TEXT;
+ALTER TABLE bandi ADD COLUMN open_facts TEXT;
+CREATE TABLE closed_bandi (
+    bando_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    issuer TEXT,
+    source_url TEXT,
+    closed_on TEXT,
+    closed_why TEXT,
+    removed_at TEXT NOT NULL
+);
+ALTER TABLE closed_bandi ENABLE ROW LEVEL SECURITY;
+"""
+
 MIGRATIONS: List[Tuple[int, str, str]] = [
     (1, "init", _INIT),
     (2, "fonte_b", _FONTE_B),
@@ -764,4 +782,5 @@ MIGRATIONS: List[Tuple[int, str, str]] = [
     (24, "access_requests", _ACCESS_REQUESTS),
     (25, "marketing", _MARKETING),
     (26, "new_business", _NEW_BUSINESS),
+    (27, "open_check", _OPEN_CHECK),
 ]

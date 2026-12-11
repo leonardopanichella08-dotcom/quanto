@@ -318,6 +318,11 @@ export default function BandiLibrary({ bandi, selectedId, onSelect, onReload }) 
                 <span className="text-xs text-mute min-w-0 break-words">{b.issuer}</span>
                 {b.last_activity_ts && <span className="text-[11px] text-mute inline-flex items-center gap-1 ml-auto"><Clock className="w-3 h-3" />visto {fmtTs(b.last_activity_ts)}</span>}
               </div>
+              {(b.when || b.first_come || b.budget === false) && <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
+                <span className={`px-2 py-0.5 rounded-full ${b.budget === false ? 'bg-sky-500/15 text-sky-800' : 'bg-tint text-ink-2'}`}>{b.budget === false ? 'Agevolazione' : 'Bando'}</span>
+                {b.when && <span className={`px-2 py-0.5 rounded-full ${b.when.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{b.when.text}</span>}
+                {b.first_come && <span className="px-2 py-0.5 rounded-full bg-ink text-white" title={b.first_come}>Vince chi arriva prima</span>}
+              </div>}
               <div className="grid grid-cols-3 gap-2 text-[11px] text-ink-2 font-mono">
                 <span>{b.rules_count} regole</span><span>{b.requirements_count} requisiti</span><span>{b.coverage.REGOLA_DEL_BANDO}/60 controlli</span>
               </div>

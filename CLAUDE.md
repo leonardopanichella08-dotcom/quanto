@@ -21,7 +21,7 @@ backend/app/core/            logica: matching (giudizio dei bandi), relevance (t
                              budget sì/no), catalog_meta (schede del catalogo), pipeline (studio di un bando), measures (agevolazioni sul lavoro),
                              allocation_engine (MILP), budget_basis + company_profile (spese dell'impresa), valuation, registry/merkle, fonte_c (documenti)
 backend/app/data/            catalogo curato, manuale_processi.md, PDF dei documenti
-backend/tests/               pytest (755 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
+backend/tests/               pytest (772 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
 frontend/src/App.jsx         navigazione e collegamenti tra pagine
 frontend/src/components/     una pagina per file: AllocationView, Agevolazioni, BudgetCanvas, Confronto, BandiLibrary, Landing (homepage)…
 frontend/src/lib/            api.js (tutte le chiamate), format.js, nav.js, idleReason.js

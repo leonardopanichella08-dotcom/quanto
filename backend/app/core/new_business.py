@@ -8,7 +8,7 @@ import io
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from app.core import clients, company_profile as cp, events, matching
+from app.core import clients, company_profile as cp, events, matching, measures, open_check, relevance
 
 STATE = "new-business"
 # voce che il cliente capisce → categoria del motore
@@ -57,11 +57,18 @@ def _search_profile(scope: str, answers: Dict[str, Any]) -> Dict[str, Any]:
     profile = cp.profile_values(scope)
     if answers.get("innovative") is not None and profile.get("company_type") not in ("PERSONE", "DITTA"):
         profile["is_innovative_startup"] = bool(answers["innovative"])
-    profile["spend_is_plan"], profile["plan_works_eur"] = True, (answers.get("spend") or {}).get("lavori")
+    profile["spend_is_plan"], profile["spend_unknown"], profile["plan_works_eur"] = bool(answers.get("spend")), not answers.get("spend"), (answers.get("spend") or {}).get("lavori")
     hires = answers.get("hires")
     if profile.get("company_status") == "DA_COSTITUIRE" and hires is not None:
         profile["size"] = cp.size_class(int(hires), None)
     return profile
+
+
+SECTION = {"BANDO": "Bandi", "AGEVOLAZIONE": "Agevolazioni"}
+
+
+def _timing(x: Dict[str, Any]) -> Dict[str, Any]:
+    return {"when": x["when"], "first_come": x["first_come"], "checked_at": x["checked_at"], "reached": x["reached"], "section": x["section"], "audience": x.get("audience")}
 
 
 def _studied(r: Dict[str, Any], total: float) -> Dict[str, Any]:
@@ -69,12 +76,12 @@ def _studied(r: Dict[str, Any], total: float) -> Dict[str, Any]:
     if est.get("kind") == "RISPARMIO_FISCALE":              # chi ha appena aperto di solito non ha ancora utili: il risparmio non si promette
         r = {**r, "fit": "DA_VERIFICARE", "notes": ["È uno sconto sulle tasse, non soldi sul conto: serve solo se l'impresa avrà utili e compra beni tecnologici ammessi dalla legge."]}
     grant = est.get("covered_eur") if est.get("summable") else None            # un prestito o una garanzia non sono soldi che restano
-    if r["fit"] != "ADATTO":
+    if r["fit"] != "ADATTO" or not total:
         grant = None                                                            # una misura da verificare non ha ancora un importo da promettere
     unknown = [c["detail"] for c in r["checks"] if c["result"] == "UNKNOWN" and c["decisive"]]
     return {"bando_id": r["bando_id"], "name": r["name"], "issuer": r["issuer"], "group": "ADATTO" if r["fit"] == "ADATTO" else "DA_VERIFICARE", "studied": True,
             "kind": est.get("kind_label") or (r.get("mode") or {}).get("label"), "grant_eur": grant, "rate_pct": est.get("rate_pct") if grant else None,
-            "own_eur": round(max(0.0, total - grant), 2) if grant else None, "deadline": None, "benefit_text": None,
+            "own_eur": round(max(0.0, total - grant), 2) if grant else None, "deadline": r["when"]["closes"], "benefit_text": None, "url": r.get("url"), **_timing(r),
             "why": [c["detail"] for c in r["checks"] if c["result"] == "OK"][:4], "to_check": unknown[:3] or (r["notes"][:1] if r["fit"] != "ADATTO" else []),
             "budget": (r.get("mode") or {}).get("budget") is not False}
 
@@ -83,31 +90,90 @@ def _catalog(x: Dict[str, Any]) -> Dict[str, Any]:
     form = x.get("form") or []
     return {"bando_id": x["bando_id"], "name": x["name"], "issuer": x["issuer"], "group": "DA_STUDIARE", "studied": False,
             "kind": (", ".join(form) if isinstance(form, list) else str(form)) or None, "grant_eur": None, "rate_pct": None, "own_eur": None,
-            "deadline": None if x["deadline"] == "non indicata" else x["deadline"], "benefit_text": x.get("benefit_text"), "why": x["reasons"][:4],
+            "deadline": x["when"]["closes"], **_timing(x), "benefit_text": x.get("benefit_text"), "why": x["reasons"][:4],
             "to_check": [str(t) for t in x["to_check"][:3]], "budget": x.get("budget") is not False, "url": x["source_url"], "for_new": bool(x.get("new_company"))}
+
+
+NOMINAL = 100_000.0              # senza spese indicate si cerca comunque: ogni voce ha un importo di comodo, che non si mostra e non produce cifre
+
+
+def _elsewhere(scope: str, answers: Dict[str, Any], by_cat: Dict[str, float], total: float, have: set) -> List[Dict[str, Any]]:
+    """Chi è disposto ad aprire altrove vede anche le misure riservate ad altre regioni, ognuna con le regioni in cui bisogna aprire."""
+    profile = _search_profile(scope, answers)
+    home = profile.pop("region", None)
+    profile.pop("province", None)
+    res = matching.match_all(profile, by_cat, date.today().year)
+    out = []
+    for r in res["results"]:
+        if r["fit"] == "NON_ADATTO" or r["bando_id"] in have:
+            continue
+        where = r.get("regions") or sorted(relevance.regions_in(f"{r['name']} {r['issuer'] or ''}"))
+        if where and home not in where:
+            r["checks"] = [c for c in r["checks"] if c["id"] != "territory"]
+            out.append({**_studied(r, 0), "only_in": relevance.area_names(where)})
+    for x in res["catalog"]["items"]:
+        where = x.get("regions") or sorted(relevance.regions_in(f"{x['name']} {x['issuer'] or ''}"))
+        if x.get("unread") or x["bando_id"] in have or not where or home in where:
+            continue
+        x["to_check"] = [t for t in x["to_check"] if t != "regione"]
+        out.append({**_catalog(x), "only_in": relevance.area_names(where)})
+    return out[:20]
+
+
+def _automatic(scope: str, answers: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Le agevolazioni che non sono bandi: spettano a chi assume, senza gara. Solo se il cliente prevede assunzioni."""
+    if not answers.get("hires") and not (answers.get("spend") or {}).get("persone"):
+        return []
+    out = []
+    for fam in measures.for_company(_search_profile(scope, answers))["families"]:
+        if fam["id"] not in ("ESONERI_INPS", "APPRENDISTATO", "FISCALI"):
+            continue
+        for m in fam["items"]:
+            if m["status"] in ("APPLICABILE", "DA_VERIFICARE", "DOPO_LA_COSTITUZIONE") and not m["existing_contract"] and m["verified"] == "SECONDARIA":
+                after = m["status"] == "DOPO_LA_COSTITUZIONE"
+                if after and measures.zone_excludes(m["id"], answers.get("region")):
+                    continue
+                out.append({"id": m["id"], "name": m["name"], "tagline": m["tagline"], "value": (m["value"] or {}).get("text"), "timer": m["timer"], "when": "Si chiede dopo l’apertura, alla prima assunzione." if after else None,
+                            "to_check": [c["label"] for c in m["to_check"]][:2]})
+    return out
+
+
+def prefill(scope: str) -> Dict[str, Any]:
+    """Le risposte che il profilo già conosce: chi ha fatto la scheda del cliente non le riscrive."""
+    vals = cp.profile_values(scope)
+    out = {k: vals.get(k) for k in PROFILE_KEYS if vals.get(k) is not None}
+    if vals.get("founded_year") and not vals.get("company_status"):
+        out["company_status"] = "COSTITUITA"
+    if vals.get("employees") is not None:
+        out["hires"] = 0
+    return out
 
 
 def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> Dict[str, Any]:
     spend = clean_spend(answers.get("spend") or {})
-    if not spend:
-        raise cp.ProfileError("Indica almeno una spesa: senza importi non si può dire quanto copre un finanziamento")
     if not answers.get("region"):
         raise cp.ProfileError("Indica la regione: quasi ogni finanziamento dipende da dove si apre")
     fields = {k: answers.get(k) for k in PROFILE_KEYS}       # «non so» svuota il dato: la risposta di prima non deve restare nascosta
     if fields["company_status"] == "DA_COSTITUIRE":
         fields["founded_year"] = None
     cp.update_profile(scope, fields, actor=actor)
-    by_cat, total = by_category(spend), round(sum(spend.values()), 2)
-    res = matching.match_all(_search_profile(scope, {**answers, "spend": spend}), by_cat, date.today().year)
+    total = round(sum(spend.values()), 2)
+    by_cat = by_category(spend) if spend else {v["category"]: NOMINAL for v in SPEND.values()}
+    asked = {**answers, "spend": spend}
+    res = matching.match_all(_search_profile(scope, asked), by_cat, date.today().year)
     studied = [_studied(r, total) for r in res["results"] if r["fit"] != "NON_ADATTO"]
     studied.sort(key=lambda x: x["group"] != "ADATTO")
     catalog = [_catalog(x) for x in res["catalog"]["items"] if not x.get("unread")]
     catalog.sort(key=lambda x: not x["for_new"])             # ordinamento stabile: prima le misure nate per chi apre, poi l'affinità
-    excluded = [{"name": r["name"], "reason": next(c["detail"] for c in r["checks"] if c["result"] == "FAIL")} for r in res["results"] if r["fit"] == "NON_ADATTO"]
+    other = []
+    if fields["company_status"] == "DA_COSTITUIRE" and answers.get("other_regions"):
+        other = _elsewhere(scope, asked, by_cat, total, {x["bando_id"] for x in studied + catalog})
+    excluded = [{"name": x["name"], "reason": x["reason"]} for x in res["catalog"].get("dropped", [])] + [{"name": r["name"], "reason": next(c["detail"] for c in r["checks"] if c["result"] == "FAIL")} for r in res["results"] if r["fit"] == "NON_ADATTO"]
     stats = res["catalog"]["stats"]
-    result = {"total_eur": total, "items": studied + catalog[:30], "excluded": excluded[:12], "searched": stats["read"] + stats["unread"] + stats["studied"],
-              "excluded_count": len(excluded) + stats["excluded"], "unread": stats["unread_candidates"],
-              "counts": {g: sum(1 for x in studied + catalog if x["group"] == g) for g in ("ADATTO", "DA_VERIFICARE", "DA_STUDIARE")}}
+    result = {"total_eur": total, "items": studied + catalog[:30], "elsewhere": other, "automatic": _automatic(scope, asked), "checked": res["checked"], "excluded": excluded[:20], "searched": stats["read"] + stats["unread"] + stats["studied"],
+              "excluded_count": sum(1 for r in res["results"] if r["fit"] == "NON_ADATTO") + stats["excluded"], "unread": stats["unread_candidates"],
+              "counts": {g: sum(1 for x in studied + catalog if x["group"] == g) for g in ("ADATTO", "DA_VERIFICARE", "DA_STUDIARE")},
+              "sections": {k: sum(1 for x in studied + catalog if x["section"] == k) for k in SECTION}}
     saved = {"answers": {**answers, "spend": spend}, "result": result, "at": events.now_iso()}
     clients.put_state(scope, STATE, saved)
     events.record("new_business.search", f"Nuova impresa: {result['counts']['ADATTO']} adatti, {result['counts']['DA_STUDIARE']} da studiare", actor=actor or scope)
@@ -128,6 +194,20 @@ def cost_items(scope: str) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------------------------ la pagina da dare al cliente
+def _still_open(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Prima di dare la pagina al cliente si ricontrolla: la ricerca può essere di settimane fa, e nel frattempo un bando può aver chiuso. Le date si riscrivono a oggi."""
+    facts = open_check.verify_now([x["bando_id"] for x in items])
+    out = []
+    for x in items:
+        f = facts.get(x["bando_id"])
+        if f is None or f.get("closed_on") or (x.get("deadline") or "9999") < date.today().isoformat() and not f.get("closes"):
+            continue
+        first = f.get("first_come") or x.get("first_come")
+        when = open_check.when({**f, "first_come": first}, dated=x.get("deadline"), recurring=(x.get("when") or {}).get("text") if "finestre" in ((x.get("when") or {}).get("text") or "") else None)
+        out.append({**x, "when": when, "first_come": first})
+    return out
+
+
 def client_pdf(scope: str, client_name: str, studio: Dict[str, Any], bando_ids: Optional[List[str]] = None) -> bytes:
     """Una pagina sola, con il nome e il logo dello studio. Le misure da verificare si dichiarano tali e non si sommano."""
     from xml.sax.saxutils import escape
@@ -145,10 +225,11 @@ def client_pdf(scope: str, client_name: str, studio: Dict[str, Any], bando_ids: 
     saved = (clients.get_state(scope, STATE) or {}).get("value")
     if not saved:
         raise cp.ProfileError("Fai prima la ricerca: la pagina per il cliente nasce da lì")
-    items = saved["result"]["items"]
+    items = saved["result"]["items"] + saved["result"].get("elsewhere", [])
     if bando_ids:
         items = [x for x in items if x["bando_id"] in set(bando_ids)]
-    items = items[:4]
+    items = _still_open(items)[:4]
+    items.sort(key=lambda x: x.get("section") == "AGEVOLAZIONE")
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     c.setTitle("I finanziamenti per la tua impresa")
@@ -178,11 +259,16 @@ def client_pdf(scope: str, client_name: str, studio: Dict[str, Any], bando_ids: 
         y -= ih * k + 4 * mm
     put(studio.get("studio_name") or studio.get("name") or "Lo studio", 12, True, 7, max_lines=1)
     put("I finanziamenti per la tua impresa", 21, True, 2, max_lines=1)
-    put(f"{client_name} · {date.today().strftime('%d/%m/%Y')} · spesa prevista {eur(saved['result']['total_eur'])}", 10, gap=7, max_lines=1)
+    put(f"{client_name} · {date.today().strftime('%d/%m/%Y')} " + (f" · spesa prevista {eur(saved['result']['total_eur'])}" if saved["result"]["total_eur"] else ""), 10, gap=6, max_lines=1)
     if not items:
         put("Con le risposte date oggi non risulta un finanziamento da proporre. Lo studio può ripetere la ricerca quando esce una nuova misura.", 11)
     label = {"ADATTO": "Adatto", "DA_VERIFICARE": "Da verificare", "DA_STUDIARE": "Da approfondire"}
+    shown = None
     for x in items:
+        section = x.get("section", "BANDO")
+        if section != shown:
+            put({"BANDO": "Bandi: si presenta una domanda", "AGEVOLAZIONE": "Agevolazioni: non c'è un budget da approvare"}[section], 10, True, 2, color="#444444", max_lines=1)
+            shown = section
         put(x["name"], 12, True, 1, max_lines=2)
         if x["grant_eur"]:
             money = f"{x['kind'] or 'Contributo'}: circa {eur(x['grant_eur'])}. A carico tuo circa {eur(x['own_eur'])}."
@@ -191,8 +277,10 @@ def client_pdf(scope: str, client_name: str, studio: Dict[str, Any], bando_ids: 
         else:
             money = "L'importo si calcola dopo lo studio del bando."
         put(f"{label[x['group']]}. {money}", 10, gap=1, max_lines=2)
+        when = (x.get("when") or {}).get("text") or "L'ente non scrive una data di scadenza"
+        put(when + "." + (" Vince chi arriva prima: conta l'ordine delle domande." if x.get("first_come") else "") + (f" Solo aprendo in: {', '.join(x['only_in'])}." if x.get("only_in") else ""), 10, True, 1, max_lines=2)
         note = (x["why"] if x["group"] == "ADATTO" else x["to_check"])[:1]
-        put(note[0] if note else (x["issuer"] or " "), 9, gap=4.5, color="#444444", max_lines=2)
+        put(note[0] if note else (x["issuer"] or " "), 9, gap=3.5, color="#444444", max_lines=2)
     y = min(y, 58 * mm)
     put("Cosa facciamo adesso", 12, True, 1)
     put("Scegliamo insieme il finanziamento, controlliamo i requisiti sul testo ufficiale e prepariamo budget e domanda. Prima di firmare contratti o fare acquisti chiedi "

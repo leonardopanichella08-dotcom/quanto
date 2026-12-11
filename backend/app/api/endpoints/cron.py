@@ -42,6 +42,14 @@ def catalog_describe(request: Request, limit: int = Query(default=400, ge=1, le=
     return {**out, "harvest": {k: v for k, v in harvest.items() if k != "sources"}, "deleted": catalog_job.cleanup_stale(actor="cron")["deleted"]}
 
 
+@router.api_route("/catalog-check", methods=["GET", "POST"], summary="Ogni notte: rilegge le pagine ufficiali dei bandi aperti e toglie dal catalogo quelli chiusi")
+@router.api_route("/catalog-check-2", methods=["GET", "POST"], summary="Secondo giro della notte: continua da dove il primo si è fermato", include_in_schema=False)
+def catalog_check(request: Request) -> dict:
+    if not _allowed(request):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Accesso non consentito")
+    return catalog_job.night_check(budget_s=42.0, actor="cron")
+
+
 @router.api_route("/catalog-lifecycle", methods=["GET", "POST"], summary="Legge le date di apertura/chiusura di un lotto di voci del catalogo ed elimina quelle chiuse")
 def catalog_lifecycle(request: Request, limit: int = Query(default=120, ge=1, le=300)) -> dict:
     if not _allowed(request):

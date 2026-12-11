@@ -17,6 +17,7 @@ import { loadChoice, saveChoice, withChoice, withoutChoice } from '../lib/measur
 import { Hint } from './Help'
 import ForecastStep from './ForecastStep'
 import AgentBar from './AgentBar'
+import { Timing } from './NewBusiness'
 import PotentialStep from './PotentialStep'
 import ProjectIdeas from './ProjectIdeas'
 import { BandiChart, ForecastChart, PlanChart, PotentialChart, ProfileChart } from './StepCharts'
@@ -87,11 +88,12 @@ function CatalogCard({ it, onStudied }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink break-words">{it.rank ? <span className="text-mute tabular-nums mr-1">{it.rank}.</span> : null}{it.name}</p>
-          <p className="text-[11px] text-mute">{it.issuer || 'Ente non indicato'}{it.deadline && it.deadline !== 'non indicata' ? ` · scade il ${it.deadline.split('-').reverse().join('/')}` : ''}{it.state === 'IN_ARRIVO' && it.opens ? ` · apre il ${it.opens.split('-').reverse().join('/')}` : ''}</p>
+          <p className="text-[11px] text-mute">{it.issuer || 'Ente non indicato'}{!it.when && it.deadline && it.deadline !== 'non indicata' ? ` · scade il ${it.deadline.split('-').reverse().join('/')}` : ''}{!it.when && it.state === 'IN_ARRIVO' && it.opens ? ` · apre il ${it.opens.split('-').reverse().join('/')}` : ''}</p>
         </div>
         <span className={`px-2 py-0.5 text-[11px] font-medium rounded border ${tone}`}>{label}</span>
         {it.budget === false && <span className="px-2 py-0.5 text-[11px] font-medium rounded border border-sky-500/30 bg-sky-500/10 text-sky-700">Agevolazione · niente budget</span>}
       </div>
+      <Timing x={{ ...it, url: it.source_url }} />
       {it.summary && <p className="text-xs text-ink-2 leading-relaxed">{it.summary}</p>}
       <div className="flex flex-wrap gap-1.5 text-[11px]">
         {(it.form || []).map((f) => <span key={f} className="px-1.5 py-0.5 rounded border border-line-strong text-ink-2">{f}</span>)}
@@ -412,6 +414,7 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
         </div>
         <p className="text-sm font-semibold text-ink break-words leading-snug">{r.name}</p>
         <p className="text-[11px] text-mute">{r.issuer || 'Ente non indicato'}</p>
+        {r.fit !== 'NON_ADATTO' && <Timing x={r} />}
       </div>
 
       {blocked ? (
@@ -495,6 +498,9 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const [growth, setGrowth] = useState({})                 // percentuali che l'utente ha scritto a mano in questa schermata (le altre arrivano dal modello o dai bilanci)
   const [match, setMatch] = useState(null)                 // {forecast, matching}
   const [matching, setMatching] = useState(false)
+  const [kind, setKind] = useState('ALL')                          // bandi e agevolazioni: si vedono insieme, ma si possono dividere
+  const kindOf = (x) => x.section || (x.mode?.budget === false || x.budget === false ? 'AGEVOLAZIONE' : 'BANDO')
+  const inKind = (x) => kind === 'ALL' || kindOf(x) === kind
   const [openFolds, setOpenFolds] = useState({ ADATTO: true })      // gruppi di bandi aperti nella sezione «Bandi adatti»
   const setTab = (k) => setOpenFolds((o) => ({ ...o, [k]: true }))
   const [section, setSection] = useState(null)                    // azienda · bandi · insieme · progetti (null = la prima sensata)
@@ -852,7 +858,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const nPlanFunds = plan ? plan.fund_usage.filter((u) => u.used_eur > 0).length : 0
 
   const byFit = (fit, needsProject) => results.filter((r) => r.fit === fit && (needsProject === undefined || !!r.mode?.needs_project === needsProject))
-  const annualFit = (fit) => byFit(fit, false)
+  const annualFit = (fit) => byFit(fit, false).filter(inKind)
   const projectFit = (fit) => byFit(fit, true)
   const toggleAnnual = (id) => { allMode.current = false; setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])) }
   const card = (r, scenario) => (
@@ -1035,6 +1041,13 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         {match.matching.missing_profile.length > 0 && <p className="text-xs text-amber-700">Per valutare meglio indica nel profilo: {match.matching.missing_profile.map((m) => MISSING_LABEL[m] || m).join(', ')}.</p>}
       </Step>
 
+      <div className="flex flex-wrap items-center gap-2 px-1" role="tablist" aria-label="Bandi e agevolazioni">
+        {[['ALL', 'Tutti'], ['BANDO', 'Bandi'], ['AGEVOLAZIONE', 'Agevolazioni']].map(([k, t]) => {
+          const n = results.filter((r) => r.fit !== 'NON_ADATTO' && (k === 'ALL' || kindOf(r) === k)).length + cat.items.filter((x) => k === 'ALL' || kindOf(x) === k).length
+          return <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`px-3.5 py-2 rounded-full text-xs font-medium transition ${kind === k ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>{t} · {n}</button>
+        })}
+        <span className="text-[11px] text-ink-2">Bandi: si presenta una domanda con un budget. Agevolazioni: sconti, garanzie e sgravi, senza un budget da approvare.</span>
+      </div>
       <Fold id="al-fold-adatti" title="Adatti alle spese dell’anno" badge={String(nAdatti)} tone={nAdatti ? 'ok' : 'neutral'} open={!!openFolds.ADATTO} onToggle={() => setOpenFolds((o) => ({ ...o, ADATTO: !o.ADATTO }))}
         summary="Puoi partecipare e hanno un importo calcolato sulle tue spese">
         <Note>Scorri di lato per vederli tutti. «Includi nel piano» decide quali bandi sommare nella sezione «Tutti insieme».</Note>
@@ -1049,12 +1062,12 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
       <Fold id="al-fold-verificare" title="Da verificare" badge={String(match.matching.summary.DA_VERIFICARE)} tone={match.matching.summary.DA_VERIFICARE ? 'warn' : 'neutral'} open={!!openFolds.DA_VERIFICARE} onToggle={() => setOpenFolds((o) => ({ ...o, DA_VERIFICARE: !o.DA_VERIFICARE }))}
         summary="Nulla li esclude, ma manca un dato: non entrano mai nei calcoli">
         <Note>Qui ci sono solo bandi compatibili con la tua azienda per territorio, settore e soggetti, ma di cui un dato non è chiaro (apertura, percentuale, un requisito). Ogni scheda dice che cosa manca. Non vengono sommati né inclusi nel piano finché non sono chiariti.</Note>
-        {match.matching.summary.DA_VERIFICARE === 0 ? <p className="text-xs text-mute">Nessun bando da verificare.</p> : <HScroll>{byFit('DA_VERIFICARE').map((r) => card(r, 'ANNUAL'))}</HScroll>}
+        {match.matching.summary.DA_VERIFICARE === 0 ? <p className="text-xs text-mute">Nessun bando da verificare.</p> : <HScroll>{byFit('DA_VERIFICARE').filter(inKind).map((r) => card(r, 'ANNUAL'))}</HScroll>}
       </Fold>
       <Fold id="al-fold-non-adatti" title="Non adatti" badge={String(match.matching.summary.NON_ADATTO)} open={!!openFolds.NON_ADATTO} onToggle={() => setOpenFolds((o) => ({ ...o, NON_ADATTO: !o.NON_ADATTO }))}
         summary="Esclusi, ognuno con il motivo">
         <Note>Un bando è escluso se è di un’altra regione o provincia, se è rivolto a un altro settore rispetto al tuo codice ATECO, se è riservato a enti pubblici o famiglie, o se un requisito è smentito dai tuoi dati. Il motivo è scritto in ogni scheda.</Note>
-        {match.matching.summary.NON_ADATTO === 0 ? <p className="text-xs text-mute">Nessun bando escluso.</p> : <HScroll>{byFit('NON_ADATTO').map((r) => card(r, 'ANNUAL'))}</HScroll>}
+        {match.matching.summary.NON_ADATTO === 0 ? <p className="text-xs text-mute">Nessun bando escluso.</p> : <HScroll>{byFit('NON_ADATTO').filter(inKind).map((r) => card(r, 'ANNUAL'))}</HScroll>}
       </Fold>
       <Fold id="al-fold-catalogo" title="Affini da studiare · tutto il catalogo" badge={String((cat.high || 0) + (cat.medium || 0))} tone={(cat.high || 0) + (cat.medium || 0) ? 'ok' : 'neutral'} open={!!openFolds.CATALOG} onToggle={() => setOpenFolds((o) => ({ ...o, CATALOG: !o.CATALOG }))}
         summary={`${cat.high || 0} molto affini · ${cat.medium || 0} affini · ${cat.low || 0} poco affini, su ${fmtNum(st?.open_total || 0, 0)} bandi aperti del catalogo`}>
@@ -1066,7 +1079,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         </div>
         {cat.items.length === 0 && <p className="text-xs text-mute">Nessun bando del catalogo da studiare per questa azienda.</p>}
         {CAT_GROUPS.map(([key, title, test]) => {
-          const list = cat.items.filter(test)
+          const list = cat.items.filter(test).filter(inKind)
           if (!list.length) return null
           const shown = catShown[key] || 12
           return (

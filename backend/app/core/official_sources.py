@@ -301,7 +301,7 @@ def register_items(src: Dict[str, Any], items: List[Dict[str, str]]) -> int:
         return 0
     with connect() as conn:
         existing_names = {_norm_name(r["name"]) for r in conn.execute("SELECT name FROM bandi").fetchall()}
-        existing_urls = {research.normalize_url(r["source_url"]) for r in conn.execute("SELECT source_url FROM bandi WHERE source_url IS NOT NULL").fetchall()}
+        existing_urls = {research.normalize_url(r["source_url"]) for r in conn.execute("SELECT source_url FROM bandi WHERE source_url IS NOT NULL").fetchall()} | catalog_job.recently_closed()
     seed = '{"harvested": true, "source_id": "%s"%s}' % (src["id"], (', "regions": ["%s"]' % src["region"]) if src.get("region") else "")
     rows = []
     for it in items:

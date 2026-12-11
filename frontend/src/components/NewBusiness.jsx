@@ -7,14 +7,36 @@ import Steps from './Steps'
 
 const AGES = [['U35', 'Meno di 35 anni'], ['U40', 'Da 35 a 39 anni'], ['OVER40', '40 anni o più'], [null, 'Non lo so']]
 const YESNO = [[true, 'Sì'], [false, 'No'], [null, 'Non lo so']]
-const EMPTY = { company_type: null, company_status: null, founded_year: null, region: null, ateco_code: '', founders_age: null, women_majority: null, founders_unemployed: null, innovative: null, hires: null, spend: {} }
+const EMPTY = { company_type: null, company_status: null, founded_year: null, region: null, other_regions: null, ateco_code: '', founders_age: null, women_majority: null, founders_unemployed: null, innovative: null, hires: null, spend: {} }
 const FIELDS = Object.keys(EMPTY)
 
+// Bandi (si presenta una domanda, con un budget) e agevolazioni (spettano senza un budget da approvare): si vedono insieme, ma divisi.
+const SECTIONS = [
+  ['BANDO', 'Bandi', 'Si presenta una domanda con un progetto e un budget.'],
+  ['AGEVOLAZIONE', 'Agevolazioni', 'Sconti, garanzie e sgravi: non c’è un budget da approvare.'],
+]
 const GROUPS = [
   ['ADATTO', 'Adatti', 'I controlli fatti sui testi ufficiali sono passati.'],
   ['DA_VERIFICARE', 'Da verificare', 'Manca una risposta o una frase del bando. Nessun importo finché non è chiaro.'],
   ['DA_STUDIARE', 'Da studiare', 'La scheda ufficiale è compatibile. Il bando va letto prima di proporlo.'],
 ]
+
+/** Per chi è, quando scade, se vince chi arriva prima e se la pagina ufficiale è stata riletta oggi. */
+export function Timing({ x }) {
+  const w = x.when
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
+        {x.audience && <span className="px-2 py-0.5 rounded-full bg-tint text-ink-2">{x.audience}</span>}
+        {w && <span className={`px-2 py-0.5 rounded-full ${w.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{w.text}</span>}
+        {x.first_come && <span className="px-2 py-0.5 rounded-full bg-ink text-white">Vince chi arriva prima</span>}
+        {x.only_in && <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-800">Solo aprendo in: {x.only_in.slice(0, 3).join(', ')}{x.only_in.length > 3 ? ` e altre ${x.only_in.length - 3}` : ''}</span>}
+      </div>
+      {x.first_come && <p className="text-[11px] text-ink-2 leading-snug">Le domande si esaminano in ordine di arrivo finché ci sono fondi: conviene presentarla appena è pronta. Dalla pagina ufficiale: «{x.first_come}»</p>}
+      {x.reached === false && x.url && <p className="text-[11px] text-amber-700">Oggi la pagina ufficiale non ha risposto: aprila e controlla che sia ancora aperto prima di fare domanda.</p>}
+    </div>
+  )
+}
 
 function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
   return (
@@ -23,9 +45,10 @@ function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
         <input type="checkbox" className="mt-1" checked={picked} onChange={onPick} aria-label={`Metti «${x.name}» nella pagina per il cliente`} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink break-words">{x.name}</p>
-          <p className="text-[11px] text-mute">{[x.issuer, x.kind, x.deadline && `scade il ${x.deadline.split('-').reverse().join('/')}`].filter(Boolean).join(' · ')}</p>
+          <p className="text-[11px] text-mute">{[x.issuer, x.kind].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
+      <Timing x={x} />
       {x.grant_eur > 0 && <p className="text-sm text-ink"><strong className="tabular-nums">{fmtEur(x.grant_eur)}</strong> stimati{x.kind ? ` (${x.kind.toLowerCase()})` : ''} · circa {fmtEur(x.own_eur)} a carico del cliente</p>}
       {!x.grant_eur && x.benefit_text && <p className="text-xs text-ink">Agevolazione indicata dall’ente: {x.benefit_text}</p>}
       {x.why.length > 0 && <p className="text-xs text-ink-2 leading-relaxed">{x.why.slice(0, 2).join(' · ')}</p>}
@@ -49,10 +72,13 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
   const [error, setError] = useState(null)
   const [picked, setPicked] = useState([])
   const [open, setOpen] = useState(false)
+  const [show, setShow] = useState('ALL')
   useEffect(() => {
     api.newBusiness().then((o) => {
       setOpts(o)
-      if (o.saved) { setA({ ...EMPTY, ...Object.fromEntries(Object.entries(o.saved.answers).filter(([k, v]) => FIELDS.includes(k) && v != null)) }); setResult(o.saved.result) }
+      const known = o.saved?.answers || o.prefill || {}
+      setA({ ...EMPTY, ...Object.fromEntries(Object.entries(known).filter(([k, v]) => FIELDS.includes(k) && v != null)) })
+      if (o.saved) setResult(o.saved.result)
     }).catch((e) => setError(e.message))
   }, [])
   const set = (k, v) => setA((s) => ({ ...s, [k]: v }))
@@ -64,7 +90,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
   const one = (k, q, why, options) => ({ id: k, q, why, options, value: seen[k] || a[k] != null ? a[k] : undefined, save: pickOne(k) })
   const input = (k, label, props) => <input className="field !text-base !py-3" aria-label={label} {...props} value={a[k] ?? ''} onChange={(e) => set(k, e.target.value)} />
   const steps = [
-    one('company_status', 'A che punto è?', 'Alcuni fondi vogliono la domanda prima dell’apertura, altri solo dopo.', [['DA_COSTITUIRE', 'Deve ancora aprire'], ['COSTITUITA', 'Ha appena aperto', 'Senza il primo anno di conti']]),
+    one('company_status', 'A che punto è?', 'Alcuni fondi vogliono la domanda prima dell’apertura, altri solo dopo.', [['DA_COSTITUIRE', 'Deve ancora aprire'], ['COSTITUITA', 'È già aperta', 'Anche se non ha ancora un bilancio']]),
     ...(a.company_status === 'COSTITUITA' ? [{ id: 'founded_year', q: 'In che anno ha aperto?', ok: Number(a.founded_year) > 1900, body: input('founded_year', 'Anno di apertura', { type: 'number', min: 1900, max: new Date().getFullYear() }) }] : []),
     one('company_type', a.company_status === 'COSTITUITA' ? 'Che forma ha?' : 'Che forma avrà?', null, [['DITTA', 'Ditta o professionista', 'Negozio, artigiano, autonomo'], ['PERSONE', 'Società di persone', 'SNC, SAS'], ['CAPITALI', 'Società di capitali', 'SRL, SRLS, SPA'], [null, 'Non lo so ancora']]),
     one('founders_age', solo ? 'Quanti anni ha il titolare?' : 'Che età ha la maggioranza dei soci?', 'I giovani hanno fondi dedicati.', AGES),
@@ -72,10 +98,11 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
     one('founders_unemployed', solo ? 'Oggi il titolare è senza lavoro?' : 'Uno dei soci è senza lavoro?', 'Alcuni fondi sono per chi non ha un impiego.', YESNO),
     { id: 'region', q: 'In quale regione apre?', why: 'Molti fondi valgono solo in alcune regioni.', ok: !!a.region,
       body: <select className="field !text-base !py-3" aria-label="Regione" value={a.region || ''} onChange={(e) => set('region', e.target.value || null)}><option value="">Scegli la regione</option>{opts.regions.map((r) => <option key={r}>{r}</option>)}</select> },
+    ...(a.company_status === 'DA_COSTITUIRE' ? [one('other_regions', 'Sei disposto ad aprire anche in altre regioni?', 'Se sì, ti mostro a parte anche i fondi delle altre regioni, con dove bisogna aprire.', [[true, 'Sì'], [false, 'No, solo qui']])] : []),
     { id: 'ateco_code', q: 'Qual è il codice ATECO?', why: 'Toglie i fondi di altri settori. Se non lo sai, vai avanti.', body: input('ateco_code', 'Codice ATECO', { placeholder: 'es. 56.10' }) },
     ...(solo || a.company_type === 'PERSONE' ? [] : [one('innovative', 'È un progetto tecnologico?', 'Potrebbe diventare una start-up innovativa.', YESNO)]),
     { id: 'hires', q: 'Quante persone assumerà il primo anno?', why: 'Se nessuna, scrivi 0.', body: input('hires', 'Persone da assumere', { type: 'number', min: 0, max: 1000, placeholder: '0' }) },
-    { id: 'spend', q: 'Quanto serve per partire?', why: 'Bastano cifre indicative. Lascia vuoto quello che non serve.', ok: total > 0, body: (
+    { id: 'spend', q: a.company_status === 'COSTITUITA' ? 'Quanto vuole spendere, e per cosa?' : 'Quanto serve per partire?', why: 'Bastano cifre indicative. Se non lo sai, vai avanti: cerco lo stesso, senza importi.', body: (
       <>
         {opts.spend.map((s) => (
           <label key={s.key} className="flex items-center gap-3 text-sm text-ink"><span className="flex-1">{s.label}</span>
@@ -111,7 +138,8 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       <div className="card p-6 flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold text-ink">{client?.name}</h3>
-          <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT')} misure controllate per una spesa di {fmtEur(result.total_eur).replace(',00', '')}.</p>
+          <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT')} misure controllate{result.total_eur ? ` per una spesa di ${fmtEur(result.total_eur).replace(',00', '')}` : ', senza importi'}.</p>
+          {result.checked && <p className="text-xs text-ink-2 mt-1">Ultimo controllo: ho riaperto ora {result.checked.of === 1 && result.checked.pages === 1 ? 'la pagina ufficiale della misura proposta' : `le pagine ufficiali di ${result.checked.pages} misure su ${result.checked.of}`}{result.checked.closed ? `; ${result.checked.closed === 1 ? 'una era chiusa ed è stata tolta' : `${result.checked.closed} erano chiuse e sono state tolte`}` : ''}.</p>}
         </div>
         <button className="btn" onClick={() => { setResult(null) }}><Pencil className="w-3.5 h-3.5" />Cambia le risposte</button>
         {result.items.length > 0 && <><button className="btn-primary" onClick={pdf} disabled={!!busy}>{busy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Pagina per il cliente</button>
@@ -119,16 +147,57 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       </div>
       {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
       {result.items.length === 0 && <p className="card p-6 text-sm text-ink-2">Oggi nessuna misura è adatta con queste risposte. Prova a controllare regione, ATECO e spese, oppure ripeti la ricerca più avanti.</p>}
-      {GROUPS.map(([id, title, sub]) => {
-        const list = result.items.filter((x) => x.group === id)
-        if (!list.length) return null
+      {result.items.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bandi e agevolazioni">
+          {[['ALL', 'Tutti', result.items.length + (result.automatic?.length || 0)], ...SECTIONS.map(([k, t]) => [k, t, (result.sections?.[k] || 0) + (k === 'AGEVOLAZIONE' ? result.automatic?.length || 0 : 0)])].map(([k, t, n]) => (
+            <button key={k} role="tab" aria-selected={show === k} onClick={() => setShow(k)} className={`px-3.5 py-2 rounded-full text-xs font-medium transition ${show === k ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>{t} · {n}</button>
+          ))}
+        </div>
+      )}
+      {SECTIONS.filter(([k]) => show === 'ALL' || show === k).map(([k, title, sub]) => {
+        const mine = result.items.filter((x) => (x.section || 'BANDO') === k)
+        const auto = k === 'AGEVOLAZIONE' ? result.automatic || [] : []
+        if (!mine.length && !auto.length) return null
         return (
-          <section key={id} className="space-y-3">
-            <div><h4 className="text-[15px] font-semibold text-ink">{title} <span className="text-mute font-normal">{result.counts[id]}</span></h4><p className="text-xs text-ink-2">{sub}{result.counts[id] > list.length ? ` Qui i primi ${list.length}.` : ''}</p></div>
-            <ul className="space-y-2">{list.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} />)}</ul>
+          <section key={k} className="card p-5 space-y-5" aria-label={title}>
+            <div><h3 className="text-lg font-semibold tracking-tight text-ink">{title} <span className="text-mute font-normal">{mine.length + auto.length}</span></h3><p className="text-xs text-ink-2">{sub}</p></div>
+            {GROUPS.map(([id, gtitle, gsub]) => {
+              const list = mine.filter((x) => x.group === id)
+              if (!list.length) return null
+              return (
+                <div key={id} className="space-y-2">
+                  <div><h4 className="text-[15px] font-semibold text-ink">{gtitle} <span className="text-mute font-normal">{list.length}</span></h4><p className="text-xs text-ink-2">{gsub}</p></div>
+                  <ul className="space-y-2">{list.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} />)}</ul>
+                </div>
+              )
+            })}
+            {auto.length > 0 && (
+              <div className="space-y-2">
+                <div><h4 className="text-[15px] font-semibold text-ink">Per chi assume <span className="text-mute font-normal">{auto.length}</span></h4><p className="text-xs text-ink-2">Si chiedono all’INPS o in dichiarazione, senza bando.</p></div>
+                <ul className="space-y-2">{auto.map((m) => (
+                  <li key={m.id} className="rounded-2xl bg-field border border-line p-4 space-y-1">
+                    <p className="text-sm font-semibold text-ink">{m.name}</p>
+                    <p className="text-xs text-ink-2">{m.tagline}</p>
+                    <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
+                      {m.value && <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800">{m.value} per assunzione, al massimo</span>}
+                      {m.timer && <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800">{m.timer}</span>}
+                      {m.when && <span className="px-2 py-0.5 rounded-full bg-tint text-ink-2">{m.when}</span>}
+                    </div>
+                    {m.to_check.length > 0 && <p className="text-xs text-amber-700">Da controllare: {m.to_check.join(' · ')}</p>}
+                  </li>
+                ))}</ul>
+              </div>
+            )}
           </section>
         )
       })}
+      {result.elsewhere?.length > 0 && show !== 'AGEVOLAZIONE' && (
+        <section className="card p-5 space-y-3" aria-label="Aprendo in un’altra regione">
+          <div><h3 className="text-lg font-semibold tracking-tight text-ink">Aprendo in un’altra regione <span className="text-mute font-normal">{result.elsewhere.length}</span></h3>
+            <p className="text-xs text-ink-2">Valgono solo se la sede è in una di queste regioni. Nessun importo finché la regione non è scelta.</p></div>
+          <ul className="space-y-2">{result.elsewhere.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} />)}</ul>
+        </section>
+      )}
       <Fold id="nuova-esclusi" title="Esclusi" summary={`${result.excluded_count.toLocaleString('it-IT')} misure non adatte${result.unread ? ` · ${result.unread.toLocaleString('it-IT')} schede ancora da leggere` : ''}`} open={open} onToggle={() => setOpen(!open)}>
         <ul className="space-y-2 pt-2">{result.excluded.map((x) => <li key={x.name} className="text-xs text-ink-2"><strong className="text-ink">{x.name}.</strong> {x.reason}</li>)}</ul>
       </Fold>

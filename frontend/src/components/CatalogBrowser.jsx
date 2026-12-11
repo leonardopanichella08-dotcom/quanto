@@ -9,6 +9,7 @@ const PAGE_SIZE = 20
 /** Sfoglia TUTTI i bandi in memoria: i curati (già nell'elenco a sinistra) e le migliaia di voci del catalogo
  * nazionale (solo nome, ente, link ufficiale — non ancora lette). Da qui si sceglie quale far analizzare per intero. */
 export default function CatalogBrowser({ onPick, picking }) {
+  const [kind, setKind] = useState('ALL')
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [issuer, setIssuer] = useState('')
@@ -45,7 +46,8 @@ export default function CatalogBrowser({ onPick, picking }) {
 
   const allItems = data?.items || []
   const hidden = allItems.filter((it) => it.not_for_you).length
-  const items = mineOnly ? allItems.filter((it) => !it.not_for_you) : allItems
+  const ofKind = (it) => kind === 'ALL' || (kind === 'AGEVOLAZIONE') === (it.budget === false)
+  const items = (mineOnly ? allItems.filter((it) => !it.not_for_you) : allItems).filter(ofKind)
   const pages = data?.pages || 1
   const total = data?.total || 0
 
@@ -83,6 +85,11 @@ export default function CatalogBrowser({ onPick, picking }) {
         </label>
       </div>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bandi e agevolazioni">
+        {[['ALL', 'Tutti'], ['BANDO', 'Bandi'], ['AGEVOLAZIONE', 'Agevolazioni']].map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${kind === k ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>{t}</button>
+        ))}
+      </div>
       {error && <div className="p-3 rounded-xl border border-red-500/30 text-red-700 text-xs">{error}</div>}
 
       <div className="space-y-1.5 min-h-[100px]">
@@ -97,6 +104,9 @@ export default function CatalogBrowser({ onPick, picking }) {
             {it.curated ? <span className="px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-700 text-[10px] shrink-0">già nella libreria</span>
               : (it.rules || it.sources) ? <span className="px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-700 text-[10px] shrink-0">già cercato: {it.rules} regole</span>
                 : <span className="px-1.5 py-0.5 rounded border border-line-strong text-mute text-[10px] shrink-0">da analizzare</span>}
+            {it.budget === false && <span className="px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-700 text-[10px] shrink-0">agevolazione</span>}
+            {it.when && <span className={`px-1.5 py-0.5 rounded text-[10px] shrink-0 ${it.when.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{it.when.text}</span>}
+            {it.first_come && <span className="px-1.5 py-0.5 rounded bg-ink text-white text-[10px] shrink-0" title={it.first_come}>vince chi arriva prima</span>}
             {it.summary && <p className="w-full text-ink-2 leading-relaxed">{it.summary}</p>}
             {it.not_for_you && <p className="w-full text-red-700 leading-snug"><span className="font-medium">Non per la tua azienda:</span> {it.not_for_you}</p>}
             <button onClick={() => setDocsOf(docsOf === it.bando_id ? null : it.bando_id)} aria-expanded={docsOf === it.bando_id} className="text-sky-700 hover:underline shrink-0">{docsOf === it.bando_id ? 'Chiudi i documenti' : 'Documenti per la domanda'}</button>

@@ -59,6 +59,16 @@ def regions_in(text: str) -> Set[str]:
     return found
 
 
+def area_names(regions: List[str]) -> List[str]:
+    """«Centro-Nord» o «Mezzogiorno» al posto di una fila di regioni."""
+    given = set(regions)
+    if given == _SOUTH:
+        return ["Mezzogiorno"]
+    if given == set(_PLACES) - _SOUTH:
+        return ["Centro-Nord"]
+    return sorted(given)
+
+
 # --- settore: parole che dicono a quale attività è rivolto il bando -> prefissi ATECO ammessi (senza punti)
 _MANUF = [f"{d:02d}" for d in range(1, 34)]
 SECTOR_LEXICON: List[Dict[str, Any]] = [
@@ -228,6 +238,26 @@ def new_company_fit(head: str, body: List[str], kinds: Optional[List[str]] = Non
     return "FORSE" if _NEWISH.search(_fold(head)) else None
 
 
+_SAID_LIMIT = re.compile(r"innovativ", re.I)
+YOUNG_YEARS = 5                 # «nuove imprese» senza un limite scritto: in Italia il limite più largo è 60 mesi
+
+
+def audience(name: str, texts: List[str], kinds: Optional[List[str]] = None) -> str:
+    """Per chi è la misura, in parole semplici: chi deve aprire, imprese nate da poco, start-up innovative o imprese già aperte."""
+    head, body = _fold(name), " ".join(t for t in texts if t)
+    flat = head.replace("-", "").replace(" ", "")
+    opening = new_company_fit(name, texts, kinds) == "SI"
+    if "startup" in flat and (_SAID_LIMIT.search(name) or _SAID_LIMIT.search(body)):
+        return "Start-up innovative, anche da costituire" if opening else "Start-up innovative"
+    limit = None if _ALSO_OLD.search(body) else _AGE_LIMIT.search(body) or _AGE_LIMIT_2.search(body)
+    young = bool(limit) or bool(_NEW_COMPANY_NAME.search(head)) or "startup" in flat
+    if opening:
+        return "Chi deve aprire o ha aperto da poco" if young else "Anche chi deve ancora aprire"
+    if young:
+        return f"Imprese nate da non più di {limit.group(1)} {limit.group(2).lower()}" if limit else "Imprese nate da poco"
+    return "Imprese già aperte"
+
+
 _TEAM = re.compile(r"(compagine|soci|composte|costituite|partecipat\w*|titolar\w*)[^.;]{0,160}?(prevalen\w*|maggioranza|oltre la met[aà]|totalmente|interamente)", re.I)
 _TEAM_BONUS = re.compile(r"premial|punteggi|priorit|maggiorazion|\briserva\b|quota riservata|incremento", re.I)
 _TEAM_RULE = re.compile(r"compagine|compost[ae]|riservat|esclusivamente|soltanto|devono essere|deve essere", re.I)
@@ -235,6 +265,28 @@ _TEAM_ALSO = re.compile(r"\b(comprese|incluse|inclusi|compresi)\b", re.I)
 
 
 _ALSO_OLD = re.compile(r"costituite da (?:oltre|pi[uù] di) \d+ (?:anni|mesi)", re.I)         # «Imprese costituite da oltre 5 anni» accanto a «da non oltre 5 anni»: valgono tutte
+
+
+_WOMEN_NAME, _YOUNG_NAME = re.compile(r"femminil|\bdonne\b|\bdonna\b|imprenditric"), re.compile(r"giovan|\bunder ?(?:30|35|36|40)\b")
+_HIRING_NAME = re.compile(r"assun|occupazion|tirocin|formazion|lavorator|scuol|studen")          # qui giovani e donne sono le persone da assumere, non i soci
+
+
+def _team_in_name(name: str, profile: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """«Imprenditoria femminile», «Giovani imprenditori»: la compagine è già nel nome della misura."""
+    low = _fold(name)
+    women, young = bool(_WOMEN_NAME.search(low)), bool(_YOUNG_NAME.search(low))
+    if not (women or young) or _HIRING_NAME.search(low):
+        return None
+    answers = [(profile.get("women_majority"), "women_majority")] if women else []
+    if young:
+        age = profile.get("founders_age")
+        answers.append((None if age is None else age == "U35" or (age == "U40" and "40" in low), "founders_age"))
+    who = " o ".join(w for w, on in (("donne", women), ("giovani", young)) if on)
+    if any(v is True for v, _k in answers):
+        return {"id": "team", "label": "Soci", "decisive": True, "result": "OK", "detail": f"È una misura per {who}: la compagine corrisponde."}
+    if all(v is False for v, _k in answers):
+        return {"id": "team", "label": "Soci", "decisive": True, "result": "FAIL", "detail": f"È una misura per imprese di {who}: la compagine indicata è diversa."}
+    return {"id": "team", "label": "Soci", "decisive": True, "result": "UNKNOWN", "missing": next(k for v, k in answers if v is None), "detail": f"È una misura per imprese di {who}: indica chi sono i soci."}
 
 
 def _self_employment_checks(profile: Dict[str, Any], today) -> List[Dict[str, Any]]:
@@ -293,6 +345,9 @@ def founding_checks(texts: List[str], profile: Dict[str, Any], today=None) -> Li
                             "detail": f"Il bando chiede al massimo {n} {unit} dalla costituzione e la tua impresa è del {founded}: conta la data esatta di costituzione."})
     elif not m and status != "DA_COSTITUIRE" and _NEW_COMPANY_NAME.search(_fold(" ".join(texts[:2]))):
         old = f" La tua è del {founded}." if founded else ""
+        if founded and today.year - int(founded) > YOUNG_YEARS:
+            out.append({"id": "company_age", "label": "Età dell'impresa", "decisive": True, "result": "FAIL", "detail": f"È una misura per nuove imprese.{old}"})
+            return out
         out.append({"id": "company_age", "label": "Età dell'impresa", "decisive": True, "result": "UNKNOWN", **({} if founded else {"missing": "founded_year"}),
                     "detail": f"Il bando è per nuove imprese ma il testo letto non dice entro quanti anni dalla costituzione.{old} Va letto nel bando prima di contarlo."})
     for sent in re.split(r"(?<=[.;])\s+", joined):
@@ -318,6 +373,10 @@ def founding_checks(texts: List[str], profile: Dict[str, Any], today=None) -> Li
             out.append({"id": "team", "label": "Soci", "decisive": True, "result": "UNKNOWN", "missing": missing[0] if missing else None,
                         "detail": f"Il bando chiede una compagine in prevalenza di {who}: indicalo nel profilo. {said}"})
         break
+    if texts and not any(c["id"] == "team" for c in out):
+        named = _team_in_name(texts[0], profile)
+        if named:
+            out.append(named)
     return out
 
 

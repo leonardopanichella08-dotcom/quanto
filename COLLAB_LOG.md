@@ -9,6 +9,10 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-11 · Bandi chiusi fuori ogni notte, date, verifica finale, bandi e agevolazioni divisi
+- ON era proposto anche se chiuso dal 1/12 (Invitalia e MIMIT): una scheda letta non si rileggeva più. `open_check.py` legge stato, chiusura, date, «chi arriva prima» e «accetta chi deve aprire» dalle pagine ufficiali; migrazione 27 (`checked_at`, `closed_on`, `open_facts`, tabella `closed_bandi`); cron `/cron/catalog-check` alle 4 e alle 5; un bando tolto non rientra per 30 giorni.
+- `final_check.py`: nel momento in cui si propone si rileggono le pagine (adatti + prime 40 del catalogo); chi deve aprire vede solo misure che lo accettano per iscritto; più di 5 anni → niente misure per nuove imprese o start-up. Ogni misura ha `when`, `first_come`, `audience`, `section`.
+- Compagine prima del bilancio (+0,5 se la misura è per soci come quelli, spese 0,45); procedura cliente con meno domande (DURC, export, bilancio dopo); spese facoltative; domanda «altre regioni»; risultati e pagina per il cliente divisi in Bandi e Agevolazioni. Test: `test_open_check.py`. Manuale §28.
 ### 2026-12-11 · Bandi adatti: un solo numero
 - «Bandi adatti» diceva 3 (solo spese dell'anno), «Il quadro» 9 (tutti): ora entrambi dicono «9 adatti: 3 per le spese dell'anno, 6 a progetto».
 ### 2026-12-11 · L'allocazione consegna sempre un piano

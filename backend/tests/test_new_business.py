@@ -60,7 +60,8 @@ def test_la_ricerca_mostra_a_chi_deve_aprire_solo_misure_che_lo_accettano():
     assert client.get("/api/v2/new-business", headers=H(cid)).json()["saved"]["answers"]["region"] == "Puglia"
     old = client.post("/api/v2/new-business/search", json={**ANSWERS, "company_status": "COSTITUITA", "founded_year": 2026}, headers=H(cid)).json()["result"]
     assert "CAT-GIA" in [x["bando_id"] for x in old["items"]]
-    assert client.post("/api/v2/new-business/search", json={**ANSWERS, "spend": {}}, headers=H(cid)).status_code == 422
+    blind = client.post("/api/v2/new-business/search", json={**ANSWERS, "spend": {}}, headers=H(cid)).json()["result"]          # senza spese si cerca lo stesso, senza cifre
+    assert "CAT-APRE" in [x["bando_id"] for x in blind["items"]] and blind["total_eur"] == 0 and all(x["grant_eur"] is None for x in blind["items"])
 
 
 def test_la_pagina_per_il_cliente_e_una_sola_con_il_logo_dello_studio():
@@ -132,3 +133,21 @@ def test_la_richiesta_di_campagna_vuole_un_telefono_ed_e_una_sola():
     assert client.patch(f"/api/v2/campaigns/{r.json()['id']}", json={"status": "CHIUSA"}, headers=auth).json()["status"] == "CHIUSA"
     assert client.post("/api/v2/campaigns", json=body, headers=auth).status_code == 201
     assert len(client.get("/api/v2/campaigns/all", headers=auth).json()) == 2
+
+
+def test_altre_regioni_risposte_gia_note_e_bandi_divisi_dalle_agevolazioni():
+    cid = mk("Apre dove conviene")
+    seed("CAT-SUD", "Nuove imprese del Mezzogiorno", {"costs": ["Impianti/Macchinari/Attrezzature"], "regions": ["Campania", "Puglia", "Sicilia"], "applicant_type": ["Impresa da costituire"], "state": "APERTO"})
+    seed("CAT-LAZIO", "Avvio impresa nel Lazio", {"costs": ["Impianti/Macchinari/Attrezzature"], "regions": ["Lazio"], "applicant_type": ["Impresa da costituire"], "state": "APERTO", "form": ["Garanzia"]})
+    ask = {**ANSWERS, "region": "Lazio", "other_regions": True}
+    res = client.post("/api/v2/new-business/search", json=ask, headers=H(cid)).json()["result"]
+    here = {x["bando_id"]: x for x in res["items"]}
+    assert "CAT-LAZIO" in here and "CAT-SUD" not in here
+    far = {x["bando_id"]: x for x in res["elsewhere"]}
+    assert "CAT-SUD" in far and "Puglia" in far["CAT-SUD"]["only_in"] and far["CAT-SUD"]["grant_eur"] is None
+    assert all(x["section"] in ("BANDO", "AGEVOLAZIONE") and x["when"]["text"] for x in res["items"]) and set(res["sections"]) == {"BANDO", "AGEVOLAZIONE"}
+    assert not client.post("/api/v2/new-business/search", json={**ask, "other_regions": False}, headers=H(cid)).json()["result"]["elsewhere"]
+    old = mk("Officina già aperta")
+    assert client.put("/api/v2/profile", json={"fields": {"company_type": "CAPITALI", "region": "Veneto", "founded_year": 2001, "women_majority": True}}, headers=H(old)).status_code == 200
+    pre = client.get("/api/v2/new-business", headers=H(old)).json()["prefill"]
+    assert pre["company_status"] == "COSTITUITA" and pre["region"] == "Veneto" and pre["women_majority"] is True                # la scheda del cliente non si riscrive

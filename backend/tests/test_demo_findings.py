@@ -39,8 +39,8 @@ def test_ranking_uses_the_sector_and_breaks_ties_by_the_closing_date():
     seed("CAT-DOPO", "Misura che scade dopo", {"costs": ["Costo del personale"], "state": "APERTO"}, deadline="2029-03-01")
     out = catalog_meta.rank_for_profile({"ateco_code": "62.01.00"}, {"PERSONNEL": 100.0})
     by = {i["bando_id"]: i for i in out["items"]}
-    assert by["CAT-ICT"]["score"] == 0.9 and any("ICT" in r for r in by["CAT-ICT"]["reasons"])
-    assert by["CAT-MECCANICA"]["score"] == 0.45 and by["CAT-MECCANICA"]["to_check"][0].startswith("settore: il bando indica Meccanica")
+    assert by["CAT-ICT"]["score"] == 0.54 and any("ICT" in r for r in by["CAT-ICT"]["reasons"])
+    assert by["CAT-MECCANICA"]["score"] == 0.27 and by["CAT-MECCANICA"]["to_check"][0].startswith("settore: il bando indica Meccanica")
     ids = [i["bando_id"] for i in out["items"]]
     assert ids.index("CAT-ICT") < ids.index("CAT-PRIMA") < ids.index("CAT-DOPO") < ids.index("CAT-MECCANICA")   # a pari affinità, prima chi scade prima
 

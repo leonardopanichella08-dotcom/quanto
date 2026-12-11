@@ -143,6 +143,27 @@ def _catalog_status(b) -> str:
     return "IN LAVORAZIONE" if b["extraction_status"] != "COMPLETED" else "ESTRATTO"
 
 
+def _is_closed(b, meta: Dict[str, Any]) -> bool:
+    d = b["deadline"] or ""
+    return bool(b["closed_on"]) or (meta.get("status") or "").upper().startswith("CHIUSO") or (re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) is not None and d < date.today().isoformat())
+
+
+def _first_come(b, meta: Dict[str, Any], texts: List[str]) -> Optional[str]:
+    """«Vince chi arriva prima», con la frase ufficiale: dalla pagina riletta, oppure dai testi del bando."""
+    from app.core import open_check
+    return json.loads(b["open_facts"] or "{}").get("first_come") or open_check.first_come_in([b["summary"] or "", (meta.get("benefit") or {}).get("summary") or "", *texts])
+
+
+def _when(b, meta: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Quando scade, con i giorni che mancano. None se è chiuso."""
+    from app.core import open_check
+    if _is_closed(b, meta):
+        return None
+    status = meta.get("status") or ""
+    recurring = f"Si apre a finestre: {status.split('; ', 1)[1].rstrip(')')}" if "riapre" in status and "; " in status else None
+    return open_check.when({**json.loads(b["open_facts"] or "{}"), "deadline": b["deadline"]}, recurring=recurring)
+
+
 def _budget_flag(b, meta: Dict[str, Any]) -> Optional[bool]:
     """Per gli elenchi (veloce): dal tipo di aiuto e dal nome, si fa un budget? False per crediti d'imposta automatici, garanzie, incentivi alle assunzioni. Il dettaglio decide con tutti i testi."""
     from app.core import funding_modes
@@ -170,6 +191,9 @@ def list_bandi() -> List[Dict[str, Any]]:
             "OR EXISTS (SELECT 1 FROM runs ru WHERE ru.bando_id=b.bando_id AND ru.kind='VALIDATE') "
             "ORDER BY CASE b.catalog_status WHEN 'CURATED' THEN 0 ELSE 1 END, b.bando_id"
         ).fetchall()
+        reqs_text: Dict[str, List[str]] = {}
+        for q in conn.execute("SELECT bando_id, text FROM requirements WHERE kind <> 'DA_REVISIONARE' AND text ~* 'sportello|esaurimento|ordine (cronologico|di arrivo|di presentazione)' ORDER BY bando_id, seq").fetchall():
+            reqs_text.setdefault(q["bando_id"], []).append(q["text"])
         for b in rows:
             bid = b["bando_id"]
             meta = _meta(conn, bid)
@@ -180,7 +204,8 @@ def list_bandi() -> List[Dict[str, Any]]:
             src_ts = conn.execute("SELECT MAX(ts) t FROM bando_sources WHERE bando_id=?", (bid,)).fetchone()["t"]
             last_activity = max((t for t in (runs["t"], src_ts) if t), default=None)
             out.append({
-                "bando_id": bid, "name": b["name"], "issuer": b["issuer"], "status": meta.get("status") or _catalog_status(b),
+                "bando_id": bid, "name": b["name"], "issuer": b["issuer"], "status": f"CHIUSO ({b['closed_why']})" if b["closed_on"] else meta.get("status") or _catalog_status(b), "closed": _is_closed(b, meta), "deadline": b["deadline"],
+                "when": _when(b, meta), "first_come": _first_come(b, meta, reqs_text.get(bid, [])),
                 "period": meta.get("period"), "curated": bool(meta.get("curated")), "extraction_status": b["extraction_status"],
                 "benefit_type": (meta.get("benefit") or {}).get("type"), "rules_count": len(published),
                 "rules_pending": sum(1 for r in rules if r["status"] == "PENDING_REVIEW"),
@@ -316,7 +341,7 @@ def search_catalog(query: str, limit: int = 8, profile: Optional[Dict[str, Any]]
         rows = conn.execute("SELECT b.bando_id, b.name, b.issuer, b.source_url, b.deadline, b.catalog_status, b.extraction_status, b.summary, "
                             "(SELECT COUNT(*) FROM rules r WHERE r.bando_id=b.bando_id AND r.status='PUBLISHED') AS rules, "
                             "(SELECT COUNT(*) FROM bando_sources s WHERE s.bando_id=b.bando_id) AS sources, "
-                            "(SELECT COUNT(*) FROM requirements q2 WHERE q2.bando_id=b.bando_id) AS reqs, b.catalog_meta FROM bandi b WHERE b.extraction_status <> 'REJECTED'").fetchall()
+                            "(SELECT COUNT(*) FROM requirements q2 WHERE q2.bando_id=b.bando_id) AS reqs, b.catalog_meta FROM bandi b WHERE b.extraction_status <> 'REJECTED' AND b.closed_on IS NULL").fetchall()
     out = []
     for r in rows:
         if r["extraction_status"] == "REJECTED":
@@ -359,7 +384,7 @@ def browse_catalog(query: str = "", issuer: Optional[str] = None, only_new: bool
     ensure_seeded()
     page = max(1, page)
     page_size = max(1, min(page_size, 100))
-    where, params = ["b.extraction_status <> 'REJECTED'"], []          # le voci raccolte la cui pagina non è un bando restano in memoria ma non si mostrano
+    where, params = ["b.extraction_status <> 'REJECTED'", "b.closed_on IS NULL", "(b.deadline IS NULL OR b.deadline !~ '^\\d{4}-\\d{2}-\\d{2}$' OR b.deadline >= ?)"], [date.today().isoformat()]          # le voci raccolte la cui pagina non è un bando restano in memoria ma non si mostrano
     q = query.strip()
     if q:
         where.append("(b.name ILIKE ? OR b.issuer ILIKE ?)")
@@ -376,7 +401,7 @@ def browse_catalog(query: str = "", issuer: Optional[str] = None, only_new: bool
     with connect() as conn:
         total = conn.execute(f"SELECT COUNT(*) c FROM bandi b {clause}", params).fetchone()["c"]
         rows = conn.execute(
-            f"SELECT b.bando_id, b.name, b.issuer, b.source_url, b.deadline, b.catalog_status, b.extraction_status, b.summary, b.meta_at, b.catalog_meta, "
+            f"SELECT b.bando_id, b.name, b.issuer, b.source_url, b.deadline, b.catalog_status, b.extraction_status, b.summary, b.meta_at, b.catalog_meta, b.open_facts, b.checked_at, b.closed_on, "
             "(SELECT COUNT(*) FROM rules r WHERE r.bando_id=b.bando_id AND r.status='PUBLISHED') AS rules, "
             "(SELECT COUNT(*) FROM bando_sources s WHERE s.bando_id=b.bando_id) AS sources, "
             "(SELECT COUNT(*) FROM requirements q2 WHERE q2.bando_id=b.bando_id) AS reqs "
@@ -388,6 +413,7 @@ def browse_catalog(query: str = "", issuer: Optional[str] = None, only_new: bool
         "summary": r["summary"], "read_at": r["meta_at"], **({"meta": json.loads(r["catalog_meta"]) if r["catalog_meta"] else None} if with_meta else {}),
         "rules": r["rules"], "sources": r["sources"], "requirements": r["reqs"],
         "catalog_only": r["catalog_status"] != "CURATED" and not (r["rules"] or r["sources"]),
+        "when": _when(r, {}), "first_come": _first_come(r, {}, []), "budget": _budget_flag(r, {}), "checked_at": r["checked_at"],
         "not_for_you": _not_for(r["name"], r["issuer"], r["catalog_meta"], profile),         # il motivo per cui non riguarda l'azienda del lavoro, se c'è
     } for r in rows]
     return {"total": total, "page": page, "page_size": page_size, "pages": max(1, -(-total // page_size)), "items": items}
@@ -428,9 +454,9 @@ def open_by_terms(terms: List[str], profile: Optional[Dict[str, Any]] = None, li
     cond = " OR ".join(f"{norm} LIKE ?" for _ in stems)
     with connect() as conn:
         rows = conn.execute(
-            "SELECT b.bando_id, b.name, b.issuer, b.deadline, b.source_url, b.catalog_status, b.extraction_status, b.catalog_meta, "
+            "SELECT b.bando_id, b.name, b.issuer, b.deadline, b.source_url, b.catalog_status, b.extraction_status, b.catalog_meta, b.summary, b.open_facts, b.closed_on, "
             "(SELECT COUNT(*) FROM rules r WHERE r.bando_id=b.bando_id AND r.status='PUBLISHED') AS rules FROM bandi b "
-            f"WHERE b.extraction_status <> 'REJECTED' AND ({cond}) AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?) "
+            f"WHERE b.extraction_status <> 'REJECTED' AND b.closed_on IS NULL AND ({cond}) AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?) "
             "AND (b.catalog_status = 'CURATED' OR b.source_url IS NOT NULL) ORDER BY b.deadline, b.name LIMIT 60",
             tuple(x for t in stems for x in (_PUNCT, " " * len(_PUNCT), f"%{t}%")) + (today,)).fetchall()
     out: List[Dict[str, Any]] = []
@@ -444,7 +470,7 @@ def open_by_terms(terms: List[str], profile: Optional[Dict[str, Any]] = None, li
             continue                                       # per una misura regionale serve la prova che il bando è della regione dell'impresa (nel nome, nell'ente o nella scheda ufficiale)
         access = funding_modes.from_forms(meta.get("form"), r["name"])
         out.append({"bando_id": r["bando_id"], "name": r["name"], "issuer": r["issuer"], "deadline": r["deadline"], "studied": bool(r["rules"]), "source_url": r["source_url"],
-                    "budget": access["budget"], "noun": access["noun"], "form": access["form"]})
+                    "budget": access["budget"], "noun": access["noun"], "form": access["form"], "when": _when(r, meta), "first_come": _first_come(r, {}, [])})
         if len(out) >= limit:
             break
     return out

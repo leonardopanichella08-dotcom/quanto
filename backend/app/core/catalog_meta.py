@@ -430,19 +430,20 @@ def _size_ok(sizes: List[str], code: Optional[str]) -> Optional[bool]:
 def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: int = 150) -> Dict[str, Any]:
     """Voci del catalogo non ancora studiate, ordinate per affinità con l'azienda. Nessun importo: solo i motivi, uno per uno.
 
-    Esclusi: scadute, riservate a un'altra regione o a un'altra dimensione d'impresa, o a ATECO diversi dal suo. Punteggio = 0,75 × la quota delle
-    spese previste dell'azienda che le «spese ammesse» dichiarate dalla scheda coprono, +0,1 se il bando è locale e include la sua regione, +0,15 se tra i settori
-    indicati c'è il suo, +0,05 se è per il suo tipo di impresa (start-up innovativa); −0,3 se i settori indicati non includono il suo."""
+    Esclusi: scadute o chiuse, riservate a un'altra regione o a un'altra dimensione d'impresa, a ATECO diversi dal suo, o a imprese in un altro momento della vita.
+    La compagine pesa più dei numeri del bilancio: +0,5 se la misura è per giovani o donne e i soci lo sono. Le spese pesano 0,45 (la quota che le «spese ammesse» coprono).
+    Poi +0,06 se il bando è locale e include la sua regione, +0,09 se tra i settori indicati c'è il suo, +0,03 se è per il suo tipo di impresa (start-up innovativa);
+    −0,18 se i settori indicati non includono il suo."""
     today = date.today().isoformat()
     total = sum(by_cat.values()) or 0.0
     region, size_code, ateco, startup = profile.get("region"), (profile.get("size") or {}).get("code"), profile.get("ateco_code"), profile.get("is_innovative_startup")
     with connect() as conn:
         rows = conn.execute(
             "SELECT b.bando_id, b.name, b.issuer, b.source_url, b.deadline, b.summary, b.catalog_meta, b.extraction_status FROM bandi b "
-            "WHERE b.bando_id LIKE 'CAT-%' AND b.extraction_status = 'NOT_STARTED' AND b.meta_at IS NOT NULL "
+            "WHERE b.bando_id LIKE 'CAT-%' AND b.extraction_status = 'NOT_STARTED' AND b.meta_at IS NOT NULL AND b.closed_on IS NULL "
             "AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (today,)).fetchall()
         unread_rows = conn.execute("SELECT b.bando_id, b.name, b.issuer, b.source_url, b.deadline, b.summary, b.catalog_meta FROM bandi b WHERE b.bando_id LIKE 'CAT-%' "
-                                   "AND b.extraction_status = 'NOT_STARTED' AND b.meta_at IS NULL AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (today,)).fetchall()
+                                   "AND b.extraction_status = 'NOT_STARTED' AND b.meta_at IS NULL AND b.closed_on IS NULL AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (today,)).fetchall()
     with connect() as conn:                                        # i bandi curati hanno già la loro scheda: la stessa misura non si propone due volte
         curated = {re.sub(r"\W", "", r["name"].lower().split("—")[0]) for r in conn.execute("SELECT name FROM bandi WHERE catalog_status='CURATED'").fetchall()}
     curated |= {"benistrumentalinuovasabatini"}
@@ -457,7 +458,8 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         if relevance.text_fails(r["name"], r["issuer"] or "", "", profile, seed) or any(c["result"] == "FAIL" for c in relevance.founding_checks([r["name"]], profile)):
             excluded += 1
             continue
-        if opening and not relevance.new_company_fit(r["name"], [], seed.get("applicant_type")):
+        accepts = relevance.new_company_fit(r["name"], [], seed.get("applicant_type"))
+        if opening and not accepts:
             excluded += 1
             continue
         regions = seed.get("regions") or []
@@ -466,7 +468,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             continue
         scored.append({"bando_id": r["bando_id"], "name": r["name"], "issuer": r["issuer"], "source_url": r["source_url"], "deadline": r["deadline"], "summary": None, "form": None,
                        "benefit_range": None, "costs": None, "cost_categories": [], "purpose": None, "regions": regions, "sizes": None, "state": None, "opens": None, "score": 0.0,
-                       "provisional": None, "benefit_text": None, "spend_text": None, "affinity": "BASSA", "unread": True,
+                       "provisional": None, "benefit_text": None, "spend_text": None, "affinity": "BASSA", "unread": True, "accepts": accepts, "audience": relevance.audience(r["name"], [], seed.get("applicant_type")),
                        "reasons": ["Scheda ufficiale non ancora letta: nulla nel nome la esclude. La leggo in automatico (o quando premi «Studia»)."],
                        "to_check": ["scheda da leggere"] + ([f"pagina non raggiungibile l'ultima volta ({seed['read_errors']} tentativi)"] if seed.get("read_errors") else []),
                        **{k: v for k, v in funding_modes.from_forms(None, r["name"]).items() if k in ("budget", "noun")}})
@@ -538,19 +540,19 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         compact = f"{r['name']} {' '.join(meta.get('tags') or [])}".lower().replace("-", "").replace(" ", "")
         young_only = "startup" in compact and not startup_only          # «start-up» senza «innovativa»: in genere imprese appena nate
         penalty = 0.0
-        if young_only and profile.get("founded_year") and date.today().year - int(profile["founded_year"]) >= 5:
-            penalty = 0.4
-            flags.append(f"rivolto alle start-up: la tua impresa è del {profile['founded_year']}")
+        if young_only and profile.get("founded_year") and date.today().year - int(profile["founded_year"]) > relevance.YOUNG_YEARS:
+            excluded += 1                                   # una misura per start-up non si propone a un'impresa avviata
+            continue
         sector_bonus = 0.0
         division = int(str(ateco)[:2]) if ateco and str(ateco)[:2].isdigit() else None
         listed = [s.lower() for s in (meta.get("sectors") or [])]
         if division in SECTOR_OF_DIVISION and 0 < len(listed) <= 10:        # elenco di settori specifico (non «tutti»): il confronto dice qualcosa
             word = SECTOR_OF_DIVISION[division]
             if any(word in s for s in listed):
-                sector_bonus = 0.15
+                sector_bonus = 0.09
                 reasons.append(f"Tra i settori indicati c'è il tuo ({word.upper() if word == 'ict' else word})")
             else:
-                penalty += 0.3
+                penalty += 0.18
                 flags.append("settore: il bando indica " + ", ".join(meta["sectors"][:4]))
         cats = cost_categories(meta)
         if cats is None:
@@ -558,21 +560,26 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             flags.append("quali spese paga: la scheda non lo dice, va letto nel bando")
         else:
             covered = sum(by_cat.get(c, 0.0) for c in cats)
-            score = 0.75 * ((covered / total) if total else 0.0)         # le spese ammesse pesano 0,75; regione, settore e tipo d'impresa aggiungono il resto
+            score = 0.45 * ((covered / total) if total else 0.0)         # le spese ammesse pesano 0,45: meno della compagine
             if cats:
                 reasons.append("Spese ammesse che ti riguardano: " + ", ".join(sorted({{"PERSONNEL": "personale", "CAPITAL_ASSETS": "beni strumentali", "CONSULTING": "consulenze",
                                                                                         "OVERHEAD": "spese generali", "TRAINING": "formazione"}[c] for c in cats if by_cat.get(c, 0) > 0})))
         if local and region:
-            score += 0.1
+            score += 0.06
+        team = next((c for c in founding if c["id"] == "team" and c["result"] == "OK"), None)
+        if team and (cats is None or covered or not total):              # la misura è per soci come questi (e paga almeno una delle spese previste)
+            score += 0.5
+            reasons.insert(0, "È per soci come i tuoi (giovani, donne o senza lavoro)")
         score = max(0.0, score + sector_bonus - penalty)
         if startup_only and startup:
-            score += 0.05
+            score += 0.03
             reasons.append("Rivolto alle start-up innovative, come te")
         scored.append({"bando_id": r["bando_id"], "name": r["name"], "issuer": meta.get("manager") or r["issuer"], "source_url": r["source_url"], "deadline": r["deadline"],
                        "summary": r["summary"], "form": meta.get("form"), "benefit_range": meta.get("benefit_range"), "costs": meta.get("costs"), "cost_categories": cats or [], "purpose": meta.get("purpose"), "regions": regions,
                        "sizes": meta.get("sizes"), "state": meta.get("state"), "opens": meta.get("opens"), "score": round(min(score, 1.0), 3),
                        "provisional": provisional_estimate(meta, by_cat), "benefit_text": meta.get("benefit_range"), "spend_text": meta.get("spend_range"),
-                       "new_company": bool(accepts), "affinity": "ALTA" if score >= 0.6 else "MEDIA" if score >= 0.25 else "BASSA", "reasons": reasons, "to_check": flags,
+                       "new_company": bool(accepts), "accepts": accepts, "affinity": "ALTA" if score >= 0.36 else "MEDIA" if score >= 0.15 else "BASSA",
+                       "audience": relevance.audience(r["name"], [r["summary"] or "", meta.get("who") or "", " ".join(meta.get("tags") or [])], kinds), "reasons": reasons, "to_check": flags,
                        **{k: v for k, v in funding_modes.from_forms(meta.get("form"), r["name"]).items() if k in ("budget", "noun")}})
     scored.sort(key=lambda x: (-x["score"], x["deadline"] if x["deadline"] and x["deadline"] != "non indicata" else "9999", x["name"]))      # a pari affinità, prima chi scade prima
     # Tutti i molto affini e gli affini, sempre e in ordine (nessun taglio): i conteggi e la lista devono coincidere. I poco affini si mostrano fino a ``limit``.

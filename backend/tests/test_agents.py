@@ -271,8 +271,9 @@ def test_a_new_company_bando_is_not_adatto_for_an_old_company_and_asks_the_year_
     assert ok["result"] == "OK"
     assert relevance.founding_checks(["Bando innovazione", "Possono partecipare le PMI, comprese le imprese a prevalenza femminile."], {"women_majority": False}, D) == []
     assert relevance.founding_checks(["Bando innovazione", "Punteggio aggiuntivo per le imprese composte in prevalenza da giovani."], {"founders_age": "OVER40"}, D) == []
-    named = relevance.founding_checks(["Contributi alle nuove imprese del territorio", ""], {"founded_year": 2010}, D)
-    assert named and named[0]["result"] == "UNKNOWN"                                           # il testo non dice il limite: non lo invento, resta da verificare
+    named = relevance.founding_checks(["Contributi alle nuove imprese del territorio", ""], {"founded_year": D.year - 2}, D)
+    assert named and named[0]["result"] == "UNKNOWN"                                           # il testo non dice il limite: per un'impresa di due anni resta da verificare
+    assert relevance.founding_checks(["Contributi alle nuove imprese del territorio", ""], {"founded_year": 2010}, D)[0]["result"] == "FAIL"     # ma una del 2010 non è una nuova impresa
     assert relevance.founding_checks(["ON", text], {"company_status": "DA_COSTITUIRE"}, D) == [] or all(c["id"] != "company_age" for c in relevance.founding_checks(["ON", text], {"company_status": "DA_COSTITUIRE"}, D))
 
 

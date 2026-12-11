@@ -18,6 +18,7 @@ class Answers(BaseModel):
     company_status: str
     founded_year: Optional[int] = None
     region: Optional[str] = None
+    other_regions: Optional[bool] = None
     province: Optional[str] = None
     ateco_code: Optional[str] = None
     founders_age: Optional[str] = None
@@ -82,8 +83,10 @@ def _guard(fn, *a, **kw):
 @router.get("/new-business", summary="Nuova impresa: voci di spesa, regioni e ultima ricerca salvata del lavoro attivo")
 def new_state(request: Request) -> dict:
     _job(request)
-    saved = clients.get_state(scope_of(request), new_business.STATE)
-    return {"spend": [{"key": k, "label": v["label"]} for k, v in new_business.SPEND.items()], "regions": sorted(cp.REGIONS), "saved": (saved or {}).get("value")}
+    scope = scope_of(request)
+    saved = clients.get_state(scope, new_business.STATE)
+    return {"spend": [{"key": k, "label": v["label"]} for k, v in new_business.SPEND.items()], "regions": sorted(cp.REGIONS), "saved": (saved or {}).get("value"),
+            "prefill": None if saved else new_business.prefill(scope)}
 
 
 @router.post("/new-business/search", summary="Nuova impresa: salva le risposte e cerca in tutto il catalogo")

@@ -29,13 +29,13 @@ import { AssistantProvider, useAssistant } from './assistant/AssistantContext'
 
 // L'ordine è quello in cui si lavora: agevolazioni → allocazione (tutti i bandi e il piano) → budget di ogni bando → confronto con chi ha già vinto.
 const TABS = [
-  ['nuova', 'Nuova impresa', Sprout],
+  ['nuova', 'Ricerca senza bilancio', Sprout],
   ['agevolazioni', 'Agevolazioni', HandCoins], ['allocation', 'Allocazione', Split], ['canvas', 'Budget', Calculator], ['pattern', 'Confronto', GitCompare], ['candidatura', 'Candidatura', PenLine],
   ['bandi', 'Bandi', Library], ['auditor', 'Verifica', ShieldCheck], ['guida', 'Guida', BookOpen], ['profilo', 'Profilo', User],
 ]
 // Una riga per pagina: a cosa serve, in parole semplici.
 const HEADS = {
-  nuova: ['Nuova impresa', 'Poche domande davanti al cliente e vedi quali finanziamenti può chiedere. Senza documenti.'],
+  nuova: ['Ricerca senza bilancio', 'Poche domande davanti al cliente e vedi quali finanziamenti può chiedere. Senza bilancio né documenti.'],
   candidatura: ['Candidatura', 'Passo 5, facoltativo. Cosa premia il bando e una bozza dei testi da rivedere.'],
   agevolazioni: ['Agevolazioni', 'Passo 1. Chi assume l’impresa e quale sgravio vale per ogni persona: la scelta migliore la propone l’agente.'],
   bandi: ['Bandi', 'L’archivio: cerca un bando, leggi le sue regole e scegli quello per il tuo budget.'],
@@ -421,7 +421,7 @@ function AppInner({ bridge }) {
         </PageHead>}
 
         {tab === 'cliente' && (wizard?.mode === 'ask' && clientId
-          ? <ExistingClient key={`${clientId}-${wizard.n}`} name={activeClient?.name} only={wizard.only} onBack={() => leaveClient('profilo')} onDone={() => leaveClient('profilo')} onFind={() => leaveClient('agevolazioni')} />
+          ? <ExistingClient key={`${clientId}-${wizard.n}`} name={activeClient?.name} only={wizard.only} onBack={() => leaveClient('profilo')} onDone={() => leaveClient('profilo')} onFind={(noBalance) => leaveClient(noBalance ? 'nuova' : 'agevolazioni')} />
           : <NewClient onCreated={clientCreated} onBack={clients?.length ? () => nav.go('profilo') : null} />)}
         <Keep id="nuova" tab={tab} visited={visited}>{clientId ? <NewBusiness key={clientId} client={activeClient} onBudget={budgetNew} onApply={openApplication} onSearched={() => refreshClients(clientId)} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
         {tab === 'candidatura' && (clientId ? <Application key={clientId} bandi={bandi} bandoId={applyId || bando?.bando_id || null} onBando={setApplyId} onBudget={budgetForApplication} /> : gate ? <NeedClient onGo={startClient} /> : null)}

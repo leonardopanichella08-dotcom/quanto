@@ -53,21 +53,21 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
     { id: 'company_type', q: 'Che tipo di impresa è?', value: v.company_type, save: keep('company_type'), options: [['DITTA', 'Ditta o professionista', 'Negozio, artigiano, autonomo'], ['PERSONE', 'Società di persone', 'SNC, SAS, società semplice'], ['CAPITALI', 'Società di capitali', 'SRL, SRLS, SPA']] },
     { id: 'visura', q: 'Hai la visura camerale?', why: 'Se la carichi, molte domande si saltano da sole.', next: ov.documents.total ? 'Avanti' : 'Non ce l’ho, continua',
       body: <Uploader auto fixedType="COMPANY_REGISTRY" hint="Visura in PDF" onUploaded={async () => { const [o, vals] = await read(); setSkip((cur) => new Set([...cur, ...[...known(o, vals)].filter((k) => k !== 'company_type' && k !== 'visura')])) }} /> },
-    { id: 'region', q: 'In quale regione ha la sede?', ok: !!v.region, save: () => api.saveProfile({ region: v.region }),
-      body: <select className="field !text-base !py-3" aria-label="Regione" value={v.region || ''} onChange={(e) => setV({ ...v, region: e.target.value })}><option value="">Scegli la regione</option>{ov.regions.map((r) => <option key={r}>{r}</option>)}</select> },
-    { id: 'ateco_code', q: 'Qual è il codice ATECO?', why: 'Serve a togliere i bandi di altri settori. Se non lo sai, vai avanti.', ...field('ateco_code', { label: 'Codice ATECO', placeholder: 'es. 56.10' }) },
-    { id: 'employees', q: 'Quanti dipendenti ha?', why: 'Se nessuno, scrivi 0.', ...field('employees', { label: 'Dipendenti', type: 'number', min: 0, placeholder: '0' }, Number) },
-    { id: 'founded_year', q: 'In che anno ha aperto?', ...field('founded_year', { label: 'Anno di apertura', type: 'number', min: 1800, max: lastYear + 1, placeholder: 'es. 2015' }, Number) },
     { id: 'founders_age', q: solo ? 'Quanti anni ha il titolare?' : 'Che età ha la maggioranza dei soci?', why: 'Ci sono agevolazioni per i giovani.', value: v.founders_age, save: keep('founders_age'), options: AGES },
     { id: 'women_majority', q: solo ? 'Il titolare è una donna?' : 'La maggioranza dei soci è di donne?', why: 'Ci sono agevolazioni per le imprese femminili.', value: v.women_majority, save: keep('women_majority'), options: YESNO },
-    { id: 'founders_unemployed', only: true, q: solo ? 'Il titolare è disoccupato?' : 'Un socio è disoccupato?', value: v.founders_unemployed, save: keep('founders_unemployed'), options: YESNO },
-    { id: 'durc_regular', q: 'È in regola con contributi e imposte?', why: 'Quasi ogni agevolazione chiede il DURC regolare.', value: v.durc_regular, save: keep('durc_regular'), options: YESNO },
-    ...(tax ? [] : [{ id: 'exports_10pct', q: 'Almeno il 10% del fatturato viene dall’estero?', why: 'Vale anche se vende a clienti che esportano. Serve per i fondi SIMEST.', value: v.exports_10pct, save: keep('exports_10pct'), options: YESNO }]),
-    ...(tax ? [] : [{ id: 'is_innovative_startup', q: 'È una start-up innovativa?', why: 'Solo se è iscritta alla sezione speciale del Registro delle imprese.', value: v.is_innovative_startup, save: keep('is_innovative_startup'), options: YESNO }]),
-    tax ? { id: 'balance', q: 'Due numeri dall’ultima dichiarazione', why: `Dichiarazione dei redditi del ${lastYear}. Se non li hai, vai avanti.`,
+    { id: 'founders_unemployed', q: solo ? 'Il titolare è senza lavoro?' : 'Un socio è senza lavoro?', why: 'Alcuni fondi sono per chi non ha un impiego.', value: v.founders_unemployed, save: keep('founders_unemployed'), options: YESNO },
+    { id: 'region', q: 'In quale regione ha la sede?', ok: !!v.region, save: () => api.saveProfile({ region: v.region }),
+      body: <select className="field !text-base !py-3" aria-label="Regione" value={v.region || ''} onChange={(e) => setV({ ...v, region: e.target.value })}><option value="">Scegli la regione</option>{ov.regions.map((r) => <option key={r}>{r}</option>)}</select> },
+    { id: 'founded_year', q: 'In che anno ha aperto?', ...field('founded_year', { label: 'Anno di apertura', type: 'number', min: 1800, max: lastYear + 1, placeholder: 'es. 2015' }, Number) },
+    { id: 'ateco_code', q: 'Qual è il codice ATECO?', why: 'Serve a togliere i bandi di altri settori. Se non lo sai, vai avanti.', ...field('ateco_code', { label: 'Codice ATECO', placeholder: 'es. 56.10' }) },
+    { id: 'employees', q: 'Quanti dipendenti ha?', why: 'Se nessuno, scrivi 0.', ...field('employees', { label: 'Dipendenti', type: 'number', min: 0, placeholder: '0' }, Number) },
+    { id: 'durc_regular', only: true, q: 'È in regola con contributi e imposte?', why: 'Quasi ogni agevolazione chiede il DURC regolare.', value: v.durc_regular, save: keep('durc_regular'), options: YESNO },
+    ...(tax ? [] : [{ id: 'exports_10pct', only: true, q: 'Almeno il 10% del fatturato viene dall’estero?', why: 'Vale anche se vende a clienti che esportano. Serve per i fondi SIMEST.', value: v.exports_10pct, save: keep('exports_10pct'), options: YESNO }]),
+    ...(tax || !(Number(v.founded_year) >= lastYear - 4) ? [] : [{ id: 'is_innovative_startup', q: 'È una start-up innovativa?', why: 'Solo se è iscritta alla sezione speciale del Registro delle imprese.', value: v.is_innovative_startup, save: keep('is_innovative_startup'), options: YESNO }]),
+    tax ? { id: 'balance', only: true, q: 'Due numeri dall’ultima dichiarazione', why: `Dichiarazione dei redditi del ${lastYear}. Se non li hai, vai avanti.`,
       ok: !money.revenue_eur === !money.personnel_eur, save: () => (money.revenue_eur ? api.saveFinancials(lastYear, { revenue_eur: Number(money.revenue_eur), personnel_eur: Number(money.personnel_eur) }) : null),
       body: <>{[['revenue_eur', 'Ricavi o compensi (€)'], ['personnel_eur', 'Spese per il personale (€, 0 se nessuna)']].map(([k, l]) => <label key={k} className="block space-y-1"><span className="text-sm text-ink">{l}</span><input className="field !text-base !py-3" type="number" min="0" value={money[k]} onChange={(e) => setMoney({ ...money, [k]: e.target.value })} /></label>)}</> }
-      : { id: 'balance', q: 'Carica l’ultimo bilancio', why: 'Da qui QUANTO legge ricavi, costi e personale.', next: ov.last_year == null ? 'Lo carico dopo' : 'Avanti', body: <Uploader auto fixedType="BALANCE_SHEET" hint="Bilancio in PDF" onUploaded={read} /> },
+      : { id: 'balance', only: true, q: 'Carica l’ultimo bilancio', why: 'Da qui QUANTO legge ricavi, costi e personale.', next: ov.last_year == null ? 'Lo carico dopo' : 'Avanti', body: <Uploader auto fixedType="BALANCE_SHEET" hint="Bilancio in PDF" onUploaded={read} /> },
   ]
   const steps = only ? all.filter((s) => s.id === only) : all.filter((s) => !s.only && !skip.has(s.id))
 
@@ -76,8 +76,8 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
       <div className="max-w-xl mx-auto pt-8 text-center space-y-6">
         <CheckCircle2 className="w-10 h-10 mx-auto text-ink" />
         <div className="space-y-2"><h2 className="text-2xl md:text-3xl font-semibold tracking-tight text-ink">{name} è pronta.</h2>
-          <p className="text-sm text-ink-2">{ov.last_year == null && !money.revenue_eur ? `Manca ancora ${tax ? 'la dichiarazione dei redditi' : 'il bilancio'}: servirà per calcolare gli importi.` : 'Ora QUANTO cerca cosa le spetta.'}</p></div>
-        <div className="flex flex-wrap justify-center gap-3"><button className="btn-primary !px-6" onClick={onFind}>Trova le agevolazioni<ArrowRight className="w-3.5 h-3.5" /></button><button className="btn" onClick={onDone}>Vedi la scheda</button></div>
+          <p className="text-sm text-ink-2">{ov.last_year == null && !money.revenue_eur ? `Per cercare basta questo. ${tax ? 'La dichiarazione dei redditi' : 'Il bilancio'} si aggiunge dopo, dalla scheda: serve solo a calcolare gli importi.` : 'Ora QUANTO cerca cosa le spetta.'}</p></div>
+        <div className="flex flex-wrap justify-center gap-3"><button className="btn-primary !px-6" onClick={() => onFind(ov.last_year == null && !money.revenue_eur)}>Trova le agevolazioni<ArrowRight className="w-3.5 h-3.5" /></button><button className="btn" onClick={onDone}>Vedi la scheda</button></div>
       </div>
     )
   }

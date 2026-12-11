@@ -119,9 +119,9 @@ MEASURES: List[Dict[str, Any]] = [
      "worker": ["Secondo la norma."], "contract": "Tempo indeterminato.", "period": "Da verificare.", "valid_to": None, "company": ["Incremento occupazionale e condizioni della norma."], "aid": "Misura fiscale.", "cumulation": "Compatibile con Bonus Giovani, Donne, ZES.",
      "how": "Si usa in dichiarazione dei redditi: chiedere al consulente fiscale.", "source": {"label": "Legge 207/2024, commi 399-400 (citata nella circolare INPS n. 55/2026)", "url": None}, "verified": "DA_VERIFICARE", "note": "La misura è citata come compatibile; la maggiorazione e i limiti vanno letti nella norma."},
     {"id": "NUOVE_IMPRESE_BANDI", "family": "NUOVE_IMPRESE", "name": "Bandi per nuove imprese e autoimpiego", "group": None,
-     "tagline": "Misure per chi vuole avviare un'attività: giovani, donne, disoccupati (esempi: Resto al Sud 2.0, Autoimpiego Centro-Nord, Smart&Start, ON Tasso Zero, microcredito).",
+     "tagline": "Misure per chi vuole avviare un'attività: giovani, donne, disoccupati (esempi: Resto al Sud 2.0, Autoimpiego Centro-Nord, Smart&Start, microcredito).",
      "worker": ["Secondo il bando: spesso età, genere o stato di disoccupazione dei soci."], "contract": "Impresa da costituire o costituita da poco.", "period": "A bando.", "valid_to": None, "company": ["Impresa da costituire o neocostituita."], "aid": "Dipende dal bando.", "cumulation": "Dipende dal bando.",
-     "how": "Il catalogo mostra i bandi per le imprese da costituire: scegli «Nuova impresa o da costituire» nel profilo.", "search": ["nuove imprese", "autoimpiego", "resto al sud", "smart&start", "on tasso zero", "microcredito"], "regional": False, "new_company": True,
+     "how": "Il catalogo mostra i bandi per le imprese da costituire: scegli «Nuova impresa o da costituire» nel profilo.", "search": ["nuove imprese", "autoimpiego", "resto al sud", "smart&start", "microcredito"], "regional": False, "new_company": True,
      "source": {"label": "Catalogo nazionale dei bandi (schede ufficiali)", "url": None}, "verified": "DA_VERIFICARE"},
 ]
 BY_ID = {m["id"]: m for m in MEASURES}
@@ -202,6 +202,20 @@ def value_per_hire(measure: Dict[str, Any], profile: Dict[str, Any]) -> Optional
     return {"cap_month_eur": cap, "months": months, "min_eur": lo, "max_eur": hi, "text": text, "zes": bool(zes)}
 
 
+def zone_excludes(measure_id: str, region: Optional[str]) -> bool:
+    """La misura vale solo nella ZES unica e la regione indicata non c'è."""
+    return bool(BY_ID.get(measure_id, {}).get("needs_zes")) and company_view({"region": region})["zes"] is False
+
+
+def timer(measure: Dict[str, Any], today: Optional[date] = None) -> Optional[str]:
+    """Fino a quando vale, con i giorni che mancano. None se la misura non ha una data di fine."""
+    end, today = measure.get("valid_to"), _today(today)
+    if not end or end < today.isoformat():
+        return None
+    days = (date.fromisoformat(end) - today).days
+    return f"Vale fino al {end[8:10]}/{end[5:7]}/{end[:4]} · " + ("ultimo giorno" if days == 0 else "manca 1 giorno" if days == 1 else f"mancano {days} giorni")
+
+
 def for_company(profile: Dict[str, Any], today: Optional[date] = None) -> Dict[str, Any]:
     """Tutte le misure, per famiglia, con lo stato per questa impresa."""
     today = _today(today)
@@ -214,7 +228,7 @@ def for_company(profile: Dict[str, Any], today: Optional[date] = None) -> Dict[s
             ev = evaluate(m, profile, today)
             items.append({"id": m["id"], "name": m["name"], "tagline": m["tagline"], "status": ev["status"], "ok": ev["ok"], "why_not": ev["why"], "to_check": ev["to_check"], "worker": m["worker"], "contract": m["contract"],
                           "period": m["period"], "company": m["company"], "aid": m["aid"], "cumulation": m["cumulation"], "how": m["how"], "source": m["source"], "verified": m["verified"], "note": m.get("note"),
-                          "value": value_per_hire(m, profile), "existing_contract": bool(m.get("only_existing_contract")), "group": m["group"], "search": m.get("search"), "regional": bool(m.get("regional"))})
+                          "valid_to": m.get("valid_to"), "timer": timer(m, today), "value": value_per_hire(m, profile), "existing_contract": bool(m.get("only_existing_contract")), "group": m["group"], "search": m.get("search"), "regional": bool(m.get("regional"))})
         fams.append({**fam, "items": items})
     counts: Dict[str, int] = {}
     for f in fams:

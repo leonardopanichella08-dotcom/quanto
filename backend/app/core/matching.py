@@ -38,6 +38,8 @@ def _as_date(v: Any) -> Optional[date]:
 def availability(detail: Dict[str, Any], rules: Dict[str, Any], deadline: Optional[str], today: date) -> Dict[str, str]:
     """Il bando è aperto, chiuso o non si sa: stato dichiarato, scadenza letta dalla scheda ufficiale, finestra delle regole."""
     status = (detail.get("status") or "").upper()
+    if detail.get("closed_on"):
+        return {"result": "FAIL", "detail": detail.get("closed_why") or "La pagina ufficiale lo dà chiuso."}
     if status.startswith("CHIUSO"):
         return {"result": "FAIL", "detail": f"Il bando risulta chiuso ({detail.get('status')})."}
     end = _as_date(rules.get("eligibility_end"))
@@ -191,7 +193,9 @@ def limit_checks(limits: Dict[str, Any], profile: Dict[str, Any], usable_eur: fl
             ok = region in limits["regions"]
             add("territory", "Territorio", "OK" if ok else "FAIL", f"Sede in {region}, come richiesto." if ok else f"Vale solo in {where}; la tua sede è in {region}.")
     least = limits.get("min_spend_eur")
-    if least and usable_eur < least:
+    if least and profile.get("spend_unknown"):
+        add("min_spend", "Importo minimo", "UNKNOWN", f"{limits['min_spend_text']}: indica quanto vuoi spendere.")
+    elif least and usable_eur < least:
         plan = profile.get("spend_is_plan")                    # «Nuova impresa»: le spese sono il progetto. Per gli altri sono quelle dell'anno, e il progetto può essere più grande
         add("min_spend", "Importo minimo", "FAIL" if plan else "UNKNOWN",
             f"{limits['min_spend_text']}: le spese ammesse " + (f"previste sono {_it_eur(usable_eur)}." if plan else f"di quest'anno sono {_it_eur(usable_eur)}. Vale solo con un progetto più grande."))
@@ -236,6 +240,7 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
     checks: List[Dict[str, Any]] = []
     missing: List[str] = []
 
+    detail = {**detail, "closed_on": row.get("closed_on"), "closed_why": row.get("closed_why")}
     av = availability(detail, rules, row.get("deadline"), today)
     checks.append({"id": "availability", "label": "Apertura", "decisive": True, **av})
 
@@ -353,13 +358,15 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
     else:
         fit = "ADATTO"
     return {"bando_id": bando_id, "name": detail["name"], "issuer": detail.get("issuer"), "status": detail.get("status"), "fit": fit, "checks": checks, "estimate": estimate,
+            "audience": relevance.audience(detail.get("name", ""), [(detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", *req_texts]),
+            "regions": bandi.curated_limits(bando_id).get("regions") or [], "deadline": row.get("deadline"), "url": row.get("source_url"), "texts": [(detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", *req_texts],
             "fund": fund, "de_minimis": dm, "guarantee": guarantee, "guarantee_info": ({"kind_label": valuation.KIND_LABEL["GARANZIA"], "assumptions": val.get("assumptions", []), "evidence": val.get("evidence", [])} if guarantee else None),
             "excluded_types": excluded_types, "mode": _mode_of(detail), "benefit": benefit, "notes": notes, "missing_profile": sorted(set(missing)), "requirements_count": len(detail.get("requirements", [])),
             "rules_count": len(rules)}
 
 
-def match_all(profile: Dict[str, Any], by_cat: Dict[str, float], year: int, by_type: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
-    """Tutti i bandi studiati (curati o con regole/requisiti letti), dal più utile al meno utile."""
+def match_all(profile: Dict[str, Any], by_cat: Dict[str, float], year: int, by_type: Optional[Dict[str, Dict[str, Any]]] = None, live: bool = True) -> Dict[str, Any]:
+    """Tutti i bandi studiati (curati o con regole/requisiti letti), dal più utile al meno utile, dopo la verifica finale (``final_check``)."""
     out = []
     for b in bandi.list_bandi():
         if not (b["curated"] or b["rules_count"] or b["requirements_count"]):
@@ -367,21 +374,22 @@ def match_all(profile: Dict[str, Any], by_cat: Dict[str, float], year: int, by_t
         r = evaluate(b["bando_id"], profile, by_cat, year, by_type=by_type)
         if r:
             out.append(r)
+    from app.core import catalog_meta, final_check
+    final = final_check.apply({"results": out, "catalog": catalog_meta.rank_for_profile(profile, by_cat)}, profile, live=live)
+    catalog = final["catalog"]
     order = {"ADATTO": 0, "DA_VERIFICARE": 1, "NON_ADATTO": 2}
     out.sort(key=lambda r: (order[r["fit"]], -((r["estimate"] or {}).get("covered_eur") or 0), r["name"]))
     with connect() as conn:
         unstudied = conn.execute("SELECT COUNT(*) c FROM bandi b WHERE b.bando_id LIKE 'CAT-%' AND b.extraction_status = 'NOT_STARTED' "
                                  "AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (date.today().isoformat(),)).fetchone()["c"]
-    from app.core import catalog_meta
-    catalog = catalog_meta.rank_for_profile(profile, by_cat)
     with connect() as conn:
-        open_total = conn.execute("SELECT COUNT(*) c FROM bandi WHERE bando_id LIKE 'CAT-%' AND extraction_status <> 'REJECTED' AND (deadline IS NULL OR deadline = 'non indicata' OR deadline >= ?)", (date.today().isoformat(),)).fetchone()["c"]
+        open_total = conn.execute("SELECT COUNT(*) c FROM bandi WHERE bando_id LIKE 'CAT-%' AND extraction_status <> 'REJECTED' AND closed_on IS NULL AND (deadline IS NULL OR deadline = 'non indicata' OR deadline >= ?)", (date.today().isoformat(),)).fetchone()["c"]
     unread = int(catalog.get("without_description", 0))
     catalog["stats"] = {"open_total": int(open_total), "read": catalog.get("read", 0), "unread": unread, "read_total": max(0, int(open_total) - unread), "studied": len(out),
                         "unread_candidates": catalog.get("unread_candidates", 0),
                         "studied_fit": sum(1 for r in out if r["fit"] != "NON_ADATTO"), "candidates": catalog["total_candidates"], "high": catalog.get("high", 0), "medium": catalog.get("medium", 0),
                         "excluded": catalog.get("excluded", 0)}
-    return {"fiscal_year": year, "results": out, "catalog": catalog, "summary": {k: sum(1 for r in out if r["fit"] == k) for k in order}, "unstudied_catalog": unstudied,
+    return {"fiscal_year": year, "checked": final["checked"], "results": out, "catalog": catalog, "summary": {k: sum(1 for r in out if r["fit"] == k) for k in order}, "unstudied_catalog": unstudied,
             "missing_profile": sorted({m for r in out for m in r["missing_profile"]})}
 
 
