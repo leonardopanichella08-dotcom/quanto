@@ -491,7 +491,7 @@ export default function BudgetCanvas({
 
               <button onClick={() => { publishGo(); nav.go('pattern') }} className="w-full flex items-center gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/[0.04] hover:bg-emerald-500/10 px-5 py-3.5 text-left transition">
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Pubblica questo budget per tutti</span>
-                  <span className="block text-xs text-ink-2 mt-0.5">Allena il motore di QUANTO e il consiglio per tutti, anche per il tuo studio. Anonimo.</span></span>
+                  <span className="block text-xs text-ink-2 mt-0.5">Anonimo. Allena il motore di QUANTO; il premio si mette da parte finché i token sono illimitati.</span></span>
                 <span className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap">+0,5 token</span>
                 <ChevronRight className="w-4 h-4 text-mute shrink-0" />
               </button>

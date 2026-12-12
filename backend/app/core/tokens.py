@@ -337,6 +337,19 @@ def reward_publish(user: Optional[Dict[str, Any]], client_id: Any, bando_id: str
     return {"granted": PUBLISH_BONUS, "reason": "Grazie: il tuo budget allena il motore collettivo."}
 
 
+def saved_for_later(user_ids: Optional[List[int]] = None) -> Dict[int, Dict[str, Any]]:
+    """I premi del Confronto (budget pubblicati per tutti) messi da parte mentre tutto è gratuito: varranno quando i token conteranno.
+    Per utente: quanti token e quanti budget pubblicati."""
+    sql = "SELECT user_id, COALESCE(SUM(amount),0) s, COUNT(*) n FROM token_ledger WHERE op='publish' AND kind='GRANT'"
+    params: tuple = ()
+    if user_ids:
+        sql += " AND user_id = ANY(?)"
+        params = (list(user_ids),)
+    with connect() as conn:
+        rows = conn.execute(sql + " GROUP BY user_id", params).fetchall()
+    return {int(r["user_id"]): {"tokens": n1(r["s"]), "published": int(r["n"])} for r in rows}
+
+
 def overview(user: Dict[str, Any]) -> Dict[str, Any]:
     uid = user["id"]
     row = _user_row(uid)
@@ -358,7 +371,8 @@ def overview(user: Dict[str, Any]) -> Dict[str, Any]:
             "yearly_saving_pct": round(100 * (1 - PLAN_YEARLY_EUR / (PLAN_MONTHLY_EUR * 12)), 1),
             "pro": {"monthly_eur": PRO_MONTHLY_EUR, "yearly_eur": PRO_YEARLY_EUR, "tokens_per_month": PRO_MONTHLY_INCLUDED, "active": False}}
     charge = charging()
-    return {"charging": charge, "exempt": free, "balance": total, "included": b["INCLUDED"], "extra": b["EXTRA"], "monthly": MONTHLY_INCLUDED, "cap": ROLLOVER_CAP, "overdraft": OVERDRAFT,
+    later = saved_for_later([uid]).get(uid, {"tokens": 0.0, "published": 0})
+    return {"charging": charge, "unlimited": free or not charge, "saved_for_later": later["tokens"], "published_for_all": later["published"], "exempt": free, "balance": total, "included": b["INCLUDED"], "extra": b["EXTRA"], "monthly": MONTHLY_INCLUDED, "cap": ROLLOVER_CAP, "overdraft": OVERDRAFT,
             "next_grant": nxt.date().isoformat(), "days_until_grant": max(0, (nxt - now).days), "spent_30_days": spent_30,
             "low": charge and (not free) and total <= 3, "empty": charge and (not free) and total <= 0, "plan": plan, "publish_bonus": PUBLISH_BONUS, "publish_bonus_monthly_cap": PUBLISH_BONUS_MONTHLY_CAP,
             "costs": [{"op": k, **v} for k, v in COSTS.items()], "packs": PACKS, "unit_price_eur": UNIT_PRICE_EUR, "payments_active": False, "ledger": ledger}

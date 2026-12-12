@@ -72,7 +72,9 @@ const fbSend = (method, path, body) => call(`/fonte-b${path}`, { method, headers
 
 export const api = {
   login: (email, password) => post('/auth/login', { email, password }),
-  requestAccess: (email, name, password, studio_name = '') => post('/auth/register', { email, name, password, studio_name }),
+  requestAccess: (email, name, password, studio_name = '', extra = {}) => post('/auth/register', { email, name, password, studio_name, ...extra }),
+  signupMode: () => call('/auth/signup-mode').then((r) => r.json()),
+  tutorialSeen: () => post('/auth/me/tutorial-seen', {}),
   changePassword: (current_password, new_password) => post('/auth/change-password', { current_password, new_password }),
   meProfile: () => call('/auth/me/profile').then((r) => r.json()),
   updateMe: (body) => call('/auth/me', { method: 'PATCH', headers: json, body: JSON.stringify(body) }).then((r) => r.json()),
@@ -89,6 +91,7 @@ export const api = {
   createUser: (body) => hqSend('POST', '/users', body),
   patchUser: (id, body) => hqSend('PATCH', `/users/${id}`, body),
   // Richieste di accesso (Quartier Generale)
+  people: () => hqGet('/people'),
   accessRequests: (status) => hqGet(`/access-requests${status ? `?status=${status}` : ''}`),
   approveAccess: (id, level) => hqSend('POST', `/access-requests/${id}/approve`, { level }),
   rejectAccess: (id, reason = '') => hqSend('POST', `/access-requests/${id}/reject`, { reason }),

@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight, Copy, Loader2, Mail, MailCheck, X } f
 import { api } from '../../lib/api'
 import { fmtTs } from '../../lib/format'
 import Users from './Users'
+import People from './People'
 import { Big, ChartTitle, Donut } from './charts'
 
 /* Accessi: chi ha chiesto di entrare, a che livello, e l'e-mail di conferma già pronta.
@@ -81,14 +82,16 @@ export default function Access({ me, onChanged }) {
   const act = async (id, fn) => { setBusy(id); setError(null); try { await fn(); await load() } catch (e) { setError(e.message) } finally { setBusy(null) } }
 
   const pending = useMemo(() => (data?.requests || []).filter((r) => r.status === 'PENDING'), [data])
-  const toSend = useMemo(() => (data?.requests || []).filter((r) => r.status !== 'PENDING' && !r.mail_sent_at), [data])
-  const done = useMemo(() => (data?.requests || []).filter((r) => r.status !== 'PENDING' && r.mail_sent_at), [data])
+  const free = (r) => r.decided_by === 'accesso libero'          // con l'accesso libero non c'è un'e-mail da mandare: l'iscritto è già entrato
+  const toSend = useMemo(() => (data?.requests || []).filter((r) => r.status !== 'PENDING' && !r.mail_sent_at && !free(r)), [data])
+  const done = useMemo(() => (data?.requests || []).filter((r) => r.status !== 'PENDING' && r.mail_sent_at && !free(r)), [data])
   const hidden = useMemo(() => new Set((data?.requests || []).filter((r) => r.status !== 'APPROVED').map((r) => r.user_id)), [data])
   const active = users.filter((u) => u.active)
   if (!data) return error ? <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 text-xs">{error}</div> : <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Caricamento…</p>
 
   return (
     <div className="space-y-8">
+      <People />
       {error && <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 text-xs">{error}</div>}
 
       <div className="grid sm:grid-cols-3 gap-6 items-center">
@@ -100,7 +103,7 @@ export default function Access({ me, onChanged }) {
       <section className="card p-5">
         <ChartTitle>1 · Richieste di accesso</ChartTitle>
         {pending.length === 0
-          ? <p className="text-sm text-ink-2">Nessuna richiesta da decidere. Quando qualcuno preme «Richiedi accesso» sul sito, la trovi qui.</p>
+          ? <p className="text-sm text-ink-2">Nessuna richiesta da decidere. Con l’accesso libero chi si iscrive entra subito e lo trovi negli Iscritti qui sopra; qui restano solo eventuali richieste rimaste in attesa.</p>
           : pending.map((r) => <Pending key={r.id} r={r} levels={data.levels} busy={busy === r.id} onApprove={(id, level) => act(id, () => api.approveAccess(id, level))} onReject={(id, reason) => act(id, () => api.rejectAccess(id, reason))} />)}
       </section>
 

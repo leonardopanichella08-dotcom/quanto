@@ -86,7 +86,7 @@ export function TokenCard() {
       <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
         <div>
           <p className="label">Token dello studio</p>
-          <p className={`text-5xl font-semibold tracking-tight tabular-nums ${t.empty ? 'text-red-700' : t.low ? 'text-amber-700' : 'text-ink'}`}>{t.exempt ? '∞' : fmtTok(t.balance)}</p>
+          <p className={`text-5xl font-semibold tracking-tight tabular-nums ${t.empty ? 'text-red-700' : t.low ? 'text-amber-700' : 'text-ink'}`}>{t.unlimited ? <span className="inf-shine">∞</span> : fmtTok(t.balance)}</p>
         </div>
         {!t.exempt && (
           <div className="text-sm text-ink-2 space-y-0.5 pb-1">
@@ -96,7 +96,8 @@ export function TokenCard() {
         )}
         {t.exempt && <p className="text-sm text-ink-2 pb-1">Account del titolare: non consuma token.</p>}
       </div>
-      {!t.charging && !t.exempt && <p className="text-sm rounded-2xl bg-tint px-4 py-3 text-ink-2"><span className="font-medium text-ink">Fase di prova: tutto è gratuito.</span> I costi qui sotto sono quelli previsti per il futuro: per ora nessun token viene scalato e nulla si blocca.</p>}
+      {!t.charging && !t.exempt && <p className="text-sm rounded-2xl bg-tint px-4 py-3 text-ink-2"><span className="font-medium text-ink">Oggi QUANTO è gratuito al 100%: token illimitati.</span> I costi qui sotto sono quelli previsti per il futuro: per ora nessun token viene scalato e nulla si blocca.
+        {' '}{t.saved_for_later > 0 ? <>Hai già messo da parte <b className="text-ink">{fmtTok(t.saved_for_later)} token</b> pubblicando {t.published_for_all} budget nel Confronto: varranno quando i token conteranno.</> : <>Ogni budget che pubblichi per tutti nel Confronto ti mette da parte {fmtTok(t.publish_bonus)} token per il futuro.</>}</p>}
       {t.charging && t.balance < 0 && <p className="text-sm text-amber-700">Stai usando l’anticipo di cortesia ({fmtTok(t.balance)}): il prossimo accredito lo ripiana.</p>}
       <Rules t={t} />
       <PlanLine t={t} />

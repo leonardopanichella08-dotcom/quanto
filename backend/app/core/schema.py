@@ -737,6 +737,14 @@ CREATE INDEX idx_campaign_requests_status ON campaign_requests (status, created_
 ALTER TABLE campaign_requests ENABLE ROW LEVEL SECURITY;
 """
 
+_OPEN_SIGNUP = """
+-- Accesso libero (dicembre 2026): chi si registra entra subito. Si conserva quando ha accettato l'informativa, da dove è arrivato e se ha visto il tutorial.
+ALTER TABLE users ADD COLUMN privacy_accepted_at TEXT;
+ALTER TABLE users ADD COLUMN signup_source TEXT;
+ALTER TABLE users ADD COLUMN signup_device TEXT;
+ALTER TABLE users ADD COLUMN tutorial_seen_at TEXT;
+"""
+
 _OPEN_CHECK = """
 -- La pagina ufficiale si rilegge ogni notte: un bando chiuso esce dal catalogo. Chi ci ha già lavorato lo ritrova, segnato come chiuso.
 ALTER TABLE bandi ADD COLUMN checked_at TEXT;
@@ -783,4 +791,5 @@ MIGRATIONS: List[Tuple[int, str, str]] = [
     (25, "marketing", _MARKETING),
     (26, "new_business", _NEW_BUSINESS),
     (27, "open_check", _OPEN_CHECK),
+    (28, "open_signup", _OPEN_SIGNUP),
 ]

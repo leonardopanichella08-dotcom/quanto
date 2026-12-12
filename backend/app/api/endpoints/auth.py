@@ -46,6 +46,9 @@ class RegisterBody(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     password: str = Field(..., min_length=1, max_length=200)
     studio_name: str = Field(default="", max_length=160)
+    phone: str = Field(default="", max_length=25)
+    privacy: bool = False
+    source: str = Field(default="", max_length=120)
 
 
 class PasswordBody(BaseModel):
@@ -72,16 +75,56 @@ def login(body: LoginBody, request: Request) -> dict:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except auth.AuthConfigError:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Autenticazione non configurata sul server (QUANTO_JWT_SECRET)") from None
-    return {**token, "user": {k: user[k] for k in ("id", "email", "name", "role", "is_owner")}}
+    return {**token, "user": {**{k: user[k] for k in ("id", "email", "name", "role", "is_owner")}, "tutorial_seen": bool(user.get("tutorial_seen_at"))}}
 
 
-@router.post("/register", summary="Richiesta di accesso: crea un account non attivo e una richiesta per il Quartier Generale; si entra quando il titolare approva")
-def register(body: RegisterBody) -> dict:
+def _device(request: Request) -> str:
+    ua = (request.headers.get("user-agent") or "").lower()
+    return "telefono" if any(x in ua for x in ("iphone", "android", "mobile")) else "tablet" if "ipad" in ua else "computer"
+
+
+@router.post("/register", summary="Registrazione. Con l'accesso libero (oggi) si entra subito come Utente e torna il token; altrimenti nasce una richiesta da approvare")
+def register(body: RegisterBody, request: Request) -> dict:
+    if access.open_signup():
+        if not body.privacy:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Per entrare accetta l'informativa sul trattamento dei dati")
+        try:
+            row = access.sign_up(body.email, body.name, body.password, body.studio_name, body.phone, body.source, _device(request))
+            user = users._public(row) | {"token_version": row["token_version"]}
+            token = users.issue_token(user)
+        except (users.UserError, access.AccessError) as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        except auth.AuthConfigError:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Autenticazione non configurata sul server (QUANTO_JWT_SECRET)") from None
+        with_conn_login(row["id"])
+        return {"pending": False, **token, "user": {**{k: user[k] for k in ("id", "email", "name", "role", "is_owner")}, "tutorial_seen": False}}
     try:
         req = access.request_access(body.email, body.name, body.password, body.studio_name)
     except (users.UserError, access.AccessError) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     return {"pending": True, "email": req["email"], "message": "Richiesta inviata. Ti scriviamo a questo indirizzo appena è approvata."}
+
+
+def with_conn_login(user_id: int) -> None:
+    """Il primo ingresso conta come accesso (ultimo accesso e cronologia), come un login."""
+    from app.core.db import connect
+    with connect() as conn:
+        conn.execute("UPDATE users SET last_login_at=? WHERE id=?", (events.now_iso(), user_id))
+
+
+@router.get("/signup-mode", summary="Accesso libero o su richiesta: lo legge la homepage per scegliere il modulo")
+def signup_mode() -> dict:
+    return {"open": access.open_signup(), "free": not tokens.charging()}
+
+
+@router.post("/me/tutorial-seen", dependencies=[Depends(require_auth)], summary="Segna il tutorial come visto: non si riapre da solo")
+def tutorial_seen(request: Request) -> dict:
+    row = _me_row(request)
+    from app.core.db import connect
+    with connect() as conn:
+        conn.execute("UPDATE users SET tutorial_seen_at=COALESCE(tutorial_seen_at, ?) WHERE id=?", (events.now_iso(), row["id"]))
+    events.record("tutorial.seen", "Tutorial visto", actor=f"user:{row['email']}")
+    return {"seen": True}
 
 
 @router.get("/me", dependencies=[Depends(require_auth)], summary="Chi sono")

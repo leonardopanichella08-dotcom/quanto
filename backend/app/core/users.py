@@ -112,7 +112,8 @@ def is_owner(email: str) -> bool:
 def _public(r) -> Dict[str, Any]:
     return {"id": r["id"], "email": r["email"], "name": r["name"], "role": r["role"], "active": r["active"], "created_at": r["created_at"],
             "last_login_at": r["last_login_at"], "locked": bool(r["locked_until"] and r["locked_until"] > events.now_iso()),
-            "is_owner": is_owner(r["email"]), "studio_name": r["studio_name"], "studio_vat": r["studio_vat"], "phone": r["phone"], "job_title": r["job_title"]}
+            "is_owner": is_owner(r["email"]), "studio_name": r["studio_name"], "studio_vat": r["studio_vat"], "phone": r["phone"], "job_title": r["job_title"],
+            "tutorial_seen_at": r["tutorial_seen_at"]}
 
 
 def _norm_email(email: str) -> str:
@@ -356,6 +357,13 @@ def authenticate(email: str, password: str, client: str = "unknown") -> Dict[str
         if pw_ok and not r["active"]:
             q = conn.execute("SELECT status FROM access_requests WHERE user_id=?", (r["id"],)).fetchone()
             gate = q["status"] if q and q["status"] in ("PENDING", "REJECTED") else None
+    if gate == "PENDING":
+        from app.core import access                                    # accesso libero: chi aspettava l'approvazione entra ora
+        if access.open_signup() and access.release_pending(r["id"]):
+            gate, ok = None, True
+            with connect() as conn:
+                r = conn.execute("SELECT * FROM users WHERE id=?", (r["id"],)).fetchone()
+    with connect() as conn:
         if not ok and gate is None:
             failed = r["failed_logins"] + 1
             locked = (datetime.now(timezone.utc) + timedelta(minutes=LOCK_MINUTES)).isoformat(timespec="seconds") if failed >= MAX_FAILURES else None

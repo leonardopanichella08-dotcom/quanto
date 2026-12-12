@@ -239,3 +239,63 @@
 /* Un titolo che occupa lo spazio che resta (flex-1) accanto a un gruppo di etichette non scende sotto 12rem: se non ci sta, va a capo invece di spezzarsi lettera per lettera */
 .flex-wrap > .flex-1.min-w-0 { flex-basis: min(100%, 12rem); }
 .break-words { overflow-wrap: break-word; word-break: normal; }
+
+/* ---------------------------------------------------------------- tutorial del primo ingresso (12/12) */
+.tut-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(29, 29, 31, 0.55); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: tut-in .25s ease-out; }
+.tut-card { position: relative; width: min(880px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; border-radius: 28px; box-shadow: 0 30px 80px rgba(0,0,0,.25); padding: 28px 28px 20px; display: flex; flex-direction: column; gap: 18px; }
+.tut-close { position: absolute; top: 14px; right: 14px; z-index: 2; width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; background: var(--page); color: var(--ink); }
+.tut-visual { animation: tut-slide .35s ease-out; }
+.tut-text { animation: tut-slide .35s ease-out .05s both; max-width: 640px; }
+.tut-text h2 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); margin-top: 4px; }
+.tut-text p { font-size: 15px; line-height: 1.55; color: #515154; margin-top: 6px; }
+.tut-step { display: inline-block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #6e6e73; }
+.tut-frame { border-radius: 16px; overflow: hidden; border: 1px solid var(--line-strong); background: var(--page); box-shadow: 0 12px 40px rgba(0,0,0,.10); }
+.tut-frame-bar { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--line); }
+.tut-frame-bar i { width: 9px; height: 9px; border-radius: 999px; background: #e3e3e6; }
+.tut-frame-bar span { margin-left: 10px; font-size: 11px; color: #86868b; }
+.tut-frame-body { aspect-ratio: 1888 / 1107; overflow: hidden; }
+.tut-frame-body img { width: 100%; height: 100%; object-fit: cover; object-position: top left; animation: tut-pan 9s ease-in-out infinite alternate; }
+.tut-welcome { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 18px; border-radius: 20px; background: var(--page); }
+.tut-welcome img { width: min(520px, 100%); height: auto; }
+.tut-free { display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: #fff; }
+.tut-free b { display: block; font-size: 14px; } .tut-free small { display: block; font-size: 11px; color: rgba(255,255,255,.65); }
+.tut-inf { font-size: 26px; line-height: 1; color: var(--accent); animation: inf-breathe 2.6s ease-in-out infinite; }
+.tut-mock { padding: 18px; display: flex; flex-direction: column; gap: 10px; min-height: 100%; background: #fff; }
+.tut-mock-h { display: flex; align-items: center; gap: 12px; } .tut-mock-h img { width: 64px; } .tut-mock-h b { display: block; font-size: 15px; } .tut-mock-h small { color: #86868b; font-size: 12px; }
+.tut-mock-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--ink); }
+.tut-mock-row em { margin-left: auto; font-style: normal; font-size: 11px; color: #86868b; }
+.tut-mock-row .dot { width: 8px; height: 8px; border-radius: 999px; background: #10b981; animation: inf-breathe 1.6s ease-in-out infinite; }
+.tut-asst { position: relative; min-height: 260px; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; padding: 22px; }
+.tut-asst-bg { position: absolute; inset: 0; background: #000 url('/landing/assistente-sfondo.webp') center / cover no-repeat; opacity: .9; }
+.tut-asst-chat { position: relative; width: min(440px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.tut-asst-chat p { padding: 9px 13px; border-radius: 16px; font-size: 13px; max-width: 85%; animation: tut-slide .5s ease-out both; }
+.tut-asst-chat .me { align-self: flex-end; background: #fff; color: var(--ink); }
+.tut-asst-chat .it { align-self: flex-start; background: rgba(255,255,255,.14); color: #fff; backdrop-filter: blur(8px); animation-delay: .6s; }
+.tut-asst-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; }
+.tut-asst-btn small { font-size: 10px; color: rgba(255,255,255,.6); font-weight: 400; }
+.tut-hint { font-size: 13px; color: #6e6e73; }
+.tut-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tut-dots { display: flex; gap: 6px; }
+.tut-dots button { width: 7px; height: 7px; border-radius: 999px; background: #d2d2d7; transition: all .25s; }
+.tut-dots button.on { width: 22px; background: var(--ink); }
+.tut-nav { display: flex; gap: 8px; margin-left: auto; }
+@keyframes tut-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes tut-slide { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes tut-pan { from { transform: scale(1.0) } to { transform: scale(1.06) translate(-1.5%, -1%) } }
+@media (max-width: 640px) {
+  .tut-backdrop { padding: 0; align-items: flex-end; }
+  .tut-card { border-radius: 24px 24px 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 100dvh; gap: 14px; }
+  .tut-text h2 { font-size: 21px; } .tut-text p { font-size: 14px; }
+  .tut-welcome, .tut-asst { min-height: 200px; }
+}
+
+/* l'assistente brilla appena: si nota senza disturbare */
+.asst-glow { box-shadow: 0 0 0 0 rgba(241, 226, 27, 0.0); animation: asst-glow 3.2s ease-in-out infinite; }
+@keyframes asst-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(241, 226, 27, 0), 0 0 0 0 rgba(241, 226, 27, 0) } 50% { box-shadow: 0 0 0 3px rgba(241, 226, 27, .55), 0 0 18px 2px rgba(241, 226, 27, .35) } }
+
+/* token illimitati: il simbolo respira e la scritta ha un riflesso che passa */
+.inf-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; background: var(--ink); color: var(--accent); font-size: 15px; line-height: 1; animation: inf-breathe 2.6s ease-in-out infinite; flex-shrink: 0; }
+.inf-shine { background: linear-gradient(90deg, var(--ink) 0%, var(--ink) 40%, #b8a900 50%, var(--ink) 60%, var(--ink) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: inf-shine 4s linear infinite; }
+@keyframes inf-breathe { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.12) } }
+@keyframes inf-shine { from { background-position: 100% 0 } to { background-position: -150% 0 } }
+@media (prefers-reduced-motion: reduce) { .asst-glow, .inf-badge, .inf-shine, .tut-inf, .tut-frame-body img, .tut-mock-row .dot { animation: none; } .inf-shine { color: var(--ink); } }

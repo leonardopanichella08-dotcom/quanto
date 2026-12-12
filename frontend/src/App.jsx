@@ -24,6 +24,7 @@ import { PageHead, Wordmark } from './components/ui'
 import { NavContext, profileGo, restoreScroll, scrollTop } from './lib/nav'
 import { api, download, fileToBase64, session, workspace } from './lib/api'
 import { PasswordModal } from './components/Login'
+import Tutorial from './components/Tutorial'
 import { TokensModal } from './components/Tokens'
 import { AssistantProvider, useAssistant } from './assistant/AssistantContext'
 
@@ -72,6 +73,21 @@ function AppInner({ bridge }) {
   const assistant = useAssistant()
   const [user, setUser] = useState(session.user())
   const [pwOpen, setPwOpen] = useState(false)
+  // il tutorial si apre da solo al primo ingresso (il server ricorda se è già stato visto, anche da un altro dispositivo); dalla Guida si riapre
+  const seenKey = (u) => `quanto_tutorial_${u?.id}`
+  const [tutorial, setTutorial] = useState(false)
+  useEffect(() => {
+    if (!user) return
+    let seen = false
+    try { seen = !!localStorage.getItem(seenKey(user)) } catch { /* niente localStorage */ }
+    if (user.tutorial_seen === false && !seen) setTutorial(true)
+  }, [user?.id])          // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const open = () => setTutorial(true); window.addEventListener('quanto-tutorial', open); return () => window.removeEventListener('quanto-tutorial', open) }, [])
+  const closeTutorial = () => {
+    setTutorial(false)
+    try { localStorage.setItem(seenKey(user), '1') } catch { /* idem */ }
+    if (user && user.tutorial_seen === false) { api.tutorialSeen().catch(() => {}); const u = { ...user, tutorial_seen: true }; session.set(session.token(), u); setUser(u) }
+  }
   const [notice, setNotice] = useState(null)               // avvisi dopo aver aggiunto voci da documenti o dalla bozza
   const [templateOpen, setTemplateOpen] = useState(false) // arrivo dall'Allocazione: la bozza dal profilo si apre già
   const [tab, setTab] = useState(TABS.some(([id]) => id === params.get('tab')) || ['hq', 'supply'].includes(params.get('tab')) ? params.get('tab') : 'bandi')
@@ -396,7 +412,7 @@ function AppInner({ bridge }) {
   const isOwner = !!user?.is_owner
 
   if (tab === 'supply') return <SupplyPage onHome={() => nav.go('bandi')} />
-  if (!user && tab === 'visione') return <Vision onGoHome={() => nav.go('bandi')} onStart={() => nav.go('bandi')} onSupply={() => nav.go('supply')} />
+  if (!user && tab === 'visione') return <Vision onGoHome={() => nav.go('bandi')} onStart={() => { window.location.hash = 'richiedi'; nav.go('bandi') }} onSupply={() => nav.go('supply')} />
   if (!user && String(tab).startsWith('agente-')) return <AgentPage id={tab.slice(7)} onHome={() => nav.go('bandi')} onAgent={(id) => nav.go(`agente-${id}`)} onStart={() => { window.location.hash = 'richiedi'; nav.go('bandi') }} />
   if (!user && tab !== 'auditor') return <Landing onLogin={setUser} onAuditor={() => setTab('auditor')} onVision={() => nav.go('visione')} onSupply={() => nav.go('supply')} onAgent={(id) => nav.go(`agente-${id}`)} />
 
@@ -411,7 +427,7 @@ function AppInner({ bridge }) {
           { title: 'Archivio e controllo', items: TABS.filter(([id]) => ['bandi', 'auditor'].includes(id)) }]}
         footer={TABS.filter(([id]) => ['guida', 'profilo'].includes(id))} onAssistant={assistant.openMenu} />}
       <div className="flex-1 min-w-0">
-      <MobileBar onOpen={() => setMenuOpen(true)} />
+      <MobileBar onOpen={() => setMenuOpen(true)} onAssistant={assistant.open ? null : assistant.openMenu} />
       <main className="px-5 md:px-12 pt-10 pb-24 max-w-5xl mx-auto space-y-6">
         {head && <PageHead icon={TABS.find(([id]) => id === tab)[2]} title={head[0]} sub={head[1]}>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -461,6 +477,7 @@ function AppInner({ bridge }) {
       </div>
 
       {pwOpen && <PasswordModal onClose={() => setPwOpen(false)} />}
+      {tutorial && <Tutorial onClose={closeTutorial} onNewClient={startClient} />}
       {validation && (
         <RegistrationModal isOpen={modalOpen} onClose={() => setModalOpen(false)} merkleRoot={validation.merkle_root} projectId={validation.project_id}
           cepId={validation.cep_id} registry={registry} attestation={attestation} onRegistered={(a) => { setAttestation(a); loadRegistry() }} />

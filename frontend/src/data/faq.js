@@ -44,7 +44,9 @@ export const FAQ = [
     cat: 'Iniziare: account, lavori e profilo',
     items: [
       ['Come si inizia?', 'Si crea l’account dello studio, si apre un lavoro per il primo cliente e si caricano i suoi documenti nel Profilo: da lì QUANTO ricava i dati e propone i passi successivi.'],
-      ['Serve una carta di credito per registrarsi?', 'No. In questa fase la registrazione è gratuita e non viene addebitato nulla.'],
+      ['Serve una carta di credito per registrarsi?', 'No. Oggi QUANTO è gratuito al 100%: bastano nome, e-mail e password (il telefono è facoltativo) e si entra subito, senza attendere approvazioni.'],
+      ['I token sono davvero illimitati?', 'Sì, per ora: nessuna operazione scala token. Il saldo resta visibile solo per mostrare quanto costerà ogni operazione in futuro.'],
+      ['Al primo ingresso c’è una guida?', 'Sì: un tutorial di 9 schermate mostra cliente, agevolazioni, piano, budget, confronto, candidatura e assistente. Si rivede quando si vuole dalla pagina Guida.'],
       ['Che cos’è un «lavoro»?', 'È l’impresa cliente su cui lo studio lavora. Ogni lavoro ha profilo, documenti, modello di previsione, piano, budget e scelte salvate.'],
       ['Come cambio cliente?', 'Dal selettore in cima al menu. Tutte le pagine si aggiornano con i dati di quell’impresa e ritrovi le scelte salvate per lei.'],
       ['Se chiudo il browser perdo il lavoro?', 'No. Anno, percentuali, bandi inclusi, budget e scelte del Confronto si salvano per ogni lavoro e si ritrovano alla riapertura.'],
@@ -217,7 +219,7 @@ export const FAQ = [
       ['Quanto è sicuro il consiglio?', 'Lo dice sempre: fiducia alta, media o bassa secondo quanti template lo sostengono. Con pochi dati scrive «ancora pochi dati» e non inventa.'],
       ['Che cosa sono i template di esempio?', 'Budget costruiti sulle regole dei bandi curati e verificati con esse, per far partire il consiglio. Non sono aziende reali, non hanno un esito e pesano la metà; escono quando ci sono abbastanza template reali.'],
       ['Il consiglio rispetta le regole del bando?', 'Sì: il consiglio e il budget confrontato sono verificati con le regole di quota del bando; se non le rispettano si propone la versione che le rispetta.'],
-      ['Pubblicare un budget conviene?', 'Allena il motore collettivo e dà 0,5 token di premio, al massimo dieci volte al mese. Si può anche tenere un template solo nello studio.'],
+      ['Pubblicare un budget conviene?', 'Salvarlo solo nello studio è lo standard. Pubblicarlo per tutti (anonimo) allena il motore collettivo e dà 0,5 token di premio, al massimo dieci volte al mese. Finché i token sono illimitati, il premio si mette da parte e varrà quando i token conteranno.'],
       ['Il Confronto è una previsione di esito?', 'No: è una statistica sulla struttura della spesa. Non sostituisce la verifica dei requisiti formali.'],
       ['Posso confrontare due bandi sullo stesso progetto?', 'Sì: il Confronto lavora sullo stesso budget con lo stesso metodo, così si decide con il cliente su basi omogenee.'],
     ],
@@ -256,7 +258,7 @@ export const FAQ = [
   {
     cat: 'Prezzi e token',
     items: [
-      ['Quanto costa QUANTO?', 'In questa fase di prova è tutto gratuito. Il listino previsto: Studio 209 € al mese o 1.999 € all’anno con 15 token al mese; Studio Pro 499 € al mese o 4.790 € all’anno con 40 token al mese.'],
+      ['Quanto costa QUANTO?', 'Oggi è tutto gratuito al 100%, con token illimitati. Il listino previsto in futuro: Studio 209 € al mese o 1.999 € all’anno con 15 token al mese; Studio Pro 499 € al mese o 4.790 € all’anno con 40 token al mese.'],
       ['Che cos’è un token?', 'È l’unità di consumo dello studio. Si usa solo dove QUANTO ha un costo o produce un consegnabile: il piano di allocazione, la consegna di un budget, lo studio di un bando nuovo.'],
       ['Che cosa resta sempre gratuito?', 'Profilo, documenti, stima, bandi adatti, controllo del budget mentre si scrive, assistente, Confronto e Verifica.'],
       ['Quanto costa un piano di allocazione?', 'Da 2 a 4,8 token secondo i dati analizzati; vale 30 giorni per lo stesso lavoro e anno, quindi ricalcolare con altre scelte non costa di più.'],

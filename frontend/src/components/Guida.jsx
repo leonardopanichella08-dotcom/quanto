@@ -103,6 +103,7 @@ export default function Guida({ anchor }) {
   return (
     <div className="space-y-6">
       <PageHead icon={BookOpen} title="Guida" sub={<>Tutto quello che serve per capire QUANTO, con parole semplici ed esempi. Nelle altre pagine trovi anche le icone <span className="inline-flex w-4 h-4 rounded-full border border-line-strong text-[10px] items-center justify-center align-middle">?</span> e le parole sottolineate a puntini: cliccale per una spiegazione al volo.</>} />
+      <button type="button" className="btn-primary" onClick={() => window.dispatchEvent(new Event('quanto-tutorial'))}>Rivedi il tutorial in 9 schermate</button>
       <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-line">
         {SECTIONS.map(([id, label]) => (
           <button key={id} type="button" onClick={() => setSection(id)}

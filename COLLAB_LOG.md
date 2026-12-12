@@ -9,6 +9,11 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+### 2026-12-12 · Accesso libero e gratuito, tutorial di 9 schermate, token illimitati, premi del Confronto messi da parte
+- Registrazione aperta (`QUANTO_OPEN_SIGNUP`, predefinito acceso; nei test spento): nome, e-mail, password, telefono facoltativo, informativa obbligatoria; si entra subito come USER. Il Quartier Generale resta solo del titolare; la sua e-mail non si può registrare. Migrazione 28 (`open_signup`).
+- Raccolta dati: iscrizione, informativa, provenienza, dispositivo, accessi, operazioni, clienti; HQ → Accessi → «Iscritti» con CSV (`core/people.py`, `GET /hq/people`).
+- Tutorial (`components/Tutorial.jsx`) al primo ingresso, ricordato dal server (`POST /auth/me/tutorial-seen`), riapribile dalla Guida. Assistente e barra dei token con effetto leggero; «Assistente» anche nella barra del telefono.
+- Confronto: il privato è lo standard, +0,5 solo pubblicando per tutti; i premi si mettono da parte (`tokens.saved_for_later`). Manuale §30.
 ### 2026-12-11 · Tabelle CCNL caricate da sole, prima fase di prova (1.000 imprese simulate)
 - TPL-P01 respinta: Fonte B era vuota. `core/ccnl_sources.py` carica Commercio/Terziario (norme + INPS) e Metalmeccanico (DD 94/2026) con la fonte; chiamata da `company_facts.ccnl_code`, buste paga e controllo notturno. Avviso del Budget dice contratto e livello che mancano.
 - Prova pre-beta (`tests/test_prebeta.py`): Horizon MGA non più adatto a tutti (serve una call), fasce di spesa di Resto al Sud (75%/70%, tetto 200.000 €), finestre parziali non aprono la misura, istruzioni del modulo fuori dai requisiti, conti di «misure controllate», 394/81 «finanziamento con quota a fondo perduto», date italiane. Manuale §29.

@@ -98,7 +98,7 @@ export default function AgentPage({ id, onHome, onAgent, onStart }) {
       <nav className="ag-nav"><div className="ag-pill">
         <button className="ag-back" onClick={onHome}><ArrowLeft size={14} /><Wordmark height={14} className="ag-wordmark" /></button>
         <div className="ag-others">{ORDER.map((k) => <button key={k} className={k === id ? 'on' : ''} onClick={() => onAgent(k)}><img src={AGENT_PAGES[k].img} alt="" />{AGENT_PAGES[k].name}</button>)}</div>
-        <button className="ag-cta" onClick={onStart}>Richiedi accesso</button>
+        <button className="ag-cta" onClick={onStart}>Entra gratis</button>
       </div></nav>
 
       <header className="ag-hero" key={id}>
@@ -135,7 +135,7 @@ export default function AgentPage({ id, onHome, onAgent, onStart }) {
           <span><small>{next === ORDER[0] ? "La pratica è pronta. Con il prossimo cliente si riparte da" : "Poi il lavoro passa a"}</small><b>{nx.name} · {nx.role}</b></span>
           <ArrowRight size={18} />
         </button>
-        <button className="ag-cta big" onClick={onStart}>Richiedi accesso<ArrowRight size={15} /></button>
+        <button className="ag-cta big" onClick={onStart}>Entra gratis<ArrowRight size={15} /></button>
       </div></section>
 
       <footer className="ag-foot"><div className="ag-wrap">© 2026 QUANTO · gli esempi usano numeri di scuola.</div></footer>

@@ -444,6 +444,12 @@ class TokenGrant(BaseModel):
     note: str = Field(default="", max_length=300)
 
 
+@router.get("/people", dependencies=deps, summary="Gli iscritti: dati, accessi, uso e token messi da parte per il futuro (solo il titolare)")
+def people_list() -> dict:
+    from app.core import people
+    return people.overview()
+
+
 @router.get("/users/{user_id}/tokens", dependencies=deps, summary="Saldo e movimenti dei token di un utente")
 def user_tokens(user_id: int) -> dict:
     u = users.get(user_id)

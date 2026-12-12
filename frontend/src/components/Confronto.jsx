@@ -75,7 +75,7 @@ export default function Confronto({ validation, client, bando }) {
   const [region, setRegion] = useState('')
   const [rec, setRec] = useState(null)
   const [recError, setRecError] = useState(null)
-  const [form, setForm] = useState({ shares: {}, total: '', outcome: 'BOZZA', score: '', note: '', shared: true })
+  const [form, setForm] = useState({ shares: {}, total: '', outcome: 'BOZZA', score: '', note: '', shared: false })                   // lo standard è lo studio: si pubblica per tutti solo se lo si sceglie
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState(null)
   const [error, setError] = useState(null)
@@ -95,7 +95,7 @@ export default function Confronto({ validation, client, bando }) {
         setBandoId(bando.bando_id)
         setExtra((e) => (e.some((x) => x.bando_id === bando.bando_id) ? e : [...e, { bando_id: bando.bando_id, name: bando.name, tag: 'dal Budget' }]))
       }
-      if (fromBudget) setForm((f) => ({ ...f, shares: fromBudget.shares, total: String(fromBudget.total), shared: true }))
+      if (fromBudget) setForm((f) => ({ ...f, shares: fromBudget.shares, total: String(fromBudget.total), shared: true }))          // dal Budget si è premuto «Pubblica per tutti»: la scelta è già fatta
       flashTo('pubblica')
     }
     go()
@@ -174,7 +174,7 @@ export default function Confronto({ validation, client, bando }) {
       const body = { ateco_code: ateco, bando_id: bandoId, shares: draftPct, outcome: form.outcome, note: form.note, shared,
         ...(form.total ? { total_eur: Number(form.total) } : {}), ...(form.score !== '' ? { score: Number(form.score) } : {}), ...(size ? { company_size: size } : {}), ...(region ? { region } : {}) }
       const t = await api.createTemplate(body)
-      const gain = t.bonus?.granted ? ` Hai ricevuto +${fmtTok(t.bonus.granted)} token.` : (shared && t.bonus?.reason ? ` ${t.bonus.reason}` : '')
+      const gain = t.bonus?.granted ? ` Hai messo da parte +${fmtTok(t.bonus.granted)} token per il futuro.` : (shared && t.bonus?.reason ? ` ${t.bonus.reason}` : '')
       setMsg(`${shared ? `Pubblicato (${t.niche}): ora allena il motore collettivo, in forma anonima.` : `Salvato nello studio (${t.niche}): allena solo il tuo motore interno.`}${gain}${t.distance != null ? ` Questo budget distava il ${fmtNum(t.distance * 100, 1)}% dal consiglio di prima.` : ''}`)
       window.dispatchEvent(new Event('quanto-tokens-changed'))
       await refresh(); await ask()
@@ -183,7 +183,7 @@ export default function Confronto({ validation, client, bando }) {
   const togglePublish = async (t) => {
     try {
       const r = await api.patchTemplate(t.id, { shared: !t.shared })
-      setMsg(!t.shared ? (r.bonus?.granted ? `Pubblicato per tutti. Hai ricevuto +${fmtTok(r.bonus.granted)} token.` : `Pubblicato per tutti.${r.bonus?.reason ? ` ${r.bonus.reason}` : ''}`) : 'Ora resta solo nello studio.')
+      setMsg(!t.shared ? (r.bonus?.granted ? `Pubblicato per tutti. Hai messo da parte +${fmtTok(r.bonus.granted)} token per il futuro.` : `Pubblicato per tutti.${r.bonus?.reason ? ` ${r.bonus.reason}` : ''}`) : 'Ora resta solo nello studio.')
       window.dispatchEvent(new Event('quanto-tokens-changed'))
       await refresh(); await ask()
     } catch (e) { setError(e.message) }
@@ -203,7 +203,7 @@ export default function Confronto({ validation, client, bando }) {
   const okShares = sum > 0 && Math.abs(sum - 1) <= 0.0205
   const waiting = mine.filter((t) => t.outcome === 'PRESENTATO').length
   const needs = [
-    (!ateco || !bandoId) && 'Indica il codice ATECO e il bando nel riquadro «Pubblica il tuo budget».',
+    (!ateco || !bandoId) && 'Indica il codice ATECO e il bando nel riquadro «Salva il tuo budget».',
     ateco && bandoId && !okShares && 'Compila le quote del tuo budget (devono fare 100%) per vedere quanto ti discosti dal consiglio e per pubblicarlo.',
     waiting > 0 && `${waiting === 1 ? '1 budget presentato aspetta' : `${waiting} budget presentati aspettano`} l’esito: quando il bando risponde, indicalo in «I template del tuo studio» e il consiglio migliora.`,
   ].filter(Boolean)
@@ -214,7 +214,7 @@ export default function Confronto({ validation, client, bando }) {
       found={rec?.status === 'OK' ? `Fiducia ${rec.confidence.toLowerCase()}.${rec.comparison ? ` Il tuo budget dista il ${fmtNum(rec.comparison.distance * 100, 1)}% dal consiglio.` : ''}${verdict}` : (rec?.status === 'NO_DATA' ? 'Servono almeno 3 budget simili per dare un consiglio: ogni budget che pubblichi lo avvicina.' : null)}
       need={needs.length ? <span className="space-y-1 block">{needs.map((n) => <span key={n} className="block">{n}</span>)}</span> : null}
       busy={saving}
-      next={{ label: ateco && bandoId && okShares ? (form.shared !== false ? 'Pubblica per tutti' : 'Salva nello studio') : 'Vai al riquadro per pubblicare', onClick: () => (ateco && bandoId && okShares ? save() : flashTo('pubblica')) }} />
+      next={{ label: ateco && bandoId && okShares ? (form.shared !== false ? 'Pubblica per tutti' : 'Salva nello studio') : 'Vai al riquadro per salvare', onClick: () => (ateco && bandoId && okShares ? save() : flashTo('pubblica')) }} />
   )
 
   return (
@@ -226,18 +226,17 @@ export default function Confronto({ validation, client, bando }) {
       <section id="pubblica" className="rounded-3xl border border-emerald-500/40 bg-emerald-500/[0.04] ring-1 ring-emerald-500/20 p-6 space-y-5 scroll-mt-20">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-lg font-semibold tracking-tight">Pubblica il tuo budget</h3>
-            <p className="text-sm text-ink-2 mt-1 max-w-xl">Ogni budget pubblicato allena il motore di QUANTO: il consiglio diventa più preciso per tutti, anche per il tuo studio.</p>
+            <h3 className="text-lg font-semibold tracking-tight">Salva il tuo budget</h3>
+            <p className="text-sm text-ink-2 mt-1 max-w-xl">Di base resta nel tuo studio. Se lo pubblichi per tutti, in forma anonima, allena il motore di QUANTO e ti mette da parte {fmtTok(bonus)} token.</p>
           </div>
-          <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap">+{fmtTok(bonus)} token</span>
         </div>
         <div className="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Chi vede questo budget">
-          {[[true, 'Per tutti', 'Anonimo: niente ragione sociale né partita IVA. Allena il motore collettivo e ti regala ' + fmtTok(bonus) + ' token.', 'consigliato'],
-            [false, 'Solo nel mio studio', 'Resta tuo. Allena solo il motore interno dello studio. Nessun premio.', null]].map(([val, title, text, tag]) => (
+          {[[false, 'Solo nel mio studio', 'Lo standard. Resta tuo e allena solo il motore interno dello studio.', null],
+            [true, 'Per tutti', 'Anonimo: niente ragione sociale né partita IVA. Allena il motore collettivo. Oggi i token sono illimitati: il premio si mette da parte e varrà in futuro.', `+${fmtTok(bonus)} token`]].map(([val, title, text, tag]) => (
             <button key={String(val)} type="button" role="radio" aria-checked={(form.shared !== false) === val} onClick={() => setForm({ ...form, shared: val })}
               className={`text-left rounded-2xl p-4 transition space-y-1 ${(form.shared !== false) === val ? 'bg-white border-2 border-ink shadow-sm' : 'bg-white/50 border border-line hover:border-line-strong'}`}>
               <span className="flex items-center gap-2 text-sm font-semibold text-ink"><span className={`w-4 h-4 rounded-full border-2 inline-flex items-center justify-center ${(form.shared !== false) === val ? 'border-ink' : 'border-line-strong'}`}>{(form.shared !== false) === val && <span className="w-2 h-2 rounded-full bg-ink" />}</span>{title}
-                {tag && <span className="ml-auto text-[11px] font-medium text-emerald-700">{tag}</span>}</span>
+                {tag && <span className="ml-auto px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">{tag}</span>}</span>
               <span className="block text-xs text-ink-2 leading-relaxed pl-6">{text}</span>
             </button>
           ))}
@@ -245,7 +244,7 @@ export default function Confronto({ validation, client, bando }) {
         <Info label="Perché pubblicare e cosa si condivide">
           <p>Il motore collettivo è ciò che rende QUANTO più utile di un foglio di calcolo: impara da tanti budget e dice come li hanno composti le aziende simili. Più studi pubblicano, più il consiglio è preciso, anche per i tuoi clienti.</p>
           <p><strong className="text-ink">Si condivide solo</strong>: nicchia (codice ATECO), bando, Regione, dimensione, ripartizione in percentuali ed esito. Mai ragione sociale, partita IVA, importi di una persona né la nota. Dei budget degli altri studi si usano solo gruppi di almeno 3.</p>
-          <p><strong className="text-ink">Il premio</strong> è di {fmtTok(bonus)} token, una volta per cliente e bando e al massimo 10 al mese. Per averlo il budget deve essere di un lavoro (un cliente). Se scegli «Solo nel mio studio» alimenta soltanto il motore interno; puoi pubblicarlo dopo dall’elenco in fondo e il premio arriva allora.</p>
+          <p><strong className="text-ink">Il premio</strong> è di {fmtTok(bonus)} token, una volta per cliente e bando e al massimo 10 al mese. Per averlo il budget deve essere di un lavoro (un cliente). «Solo nel mio studio» è lo standard e non dà premi: alimenta soltanto il motore interno. Puoi pubblicarlo dopo dall’elenco in fondo e il premio arriva allora. Finché QUANTO è gratuito i token premio si mettono da parte: li vedi nel Profilo, alla voce Token.</p>
         </Info>
         <div className="rounded-2xl bg-white/70 p-4 space-y-3">
           <div className="grid sm:grid-cols-4 gap-3">
@@ -341,7 +340,7 @@ export default function Confronto({ validation, client, bando }) {
         summary={rec?.status === 'OK' ? `Fiducia ${rec.confidence.toLowerCase()} · ${rec.real_templates} reali${rec.example_templates ? ` + ${rec.example_templates} esempi` : ''} · ${rec.basis_label}` : rec?.status === 'NO_DATA' ? 'Ancora pochi dati' : (ateco || bandoId ? 'Calcolo…' : 'Scegli nicchia e bando nel riquadro in alto')}>
         <div className="space-y-4 pt-3">
         <div>
-          <p className="text-xs text-ink-2 mt-1">{ateco || bandoId ? <>Per ATECO <span className="font-medium text-ink">{ateco || '—'}</span> e il bando <span className="font-medium text-ink">{bandoId ? bandoName(bandoId) : '—'}</span>.</> : 'Indica il codice ATECO e il bando nel riquadro «Pubblica il tuo budget» qui sopra.'}</p>
+          <p className="text-xs text-ink-2 mt-1">{ateco || bandoId ? <>Per ATECO <span className="font-medium text-ink">{ateco || '—'}</span> e il bando <span className="font-medium text-ink">{bandoId ? bandoName(bandoId) : '—'}</span>.</> : 'Indica il codice ATECO e il bando nel riquadro «Salva il tuo budget» qui sopra.'}</p>
           <Info label="Come funziona">Ti mostro come hanno ripartito il budget le aziende simili che hanno scelto quel bando, contando di più quelle ammesse. Cambia nicchia e bando nel riquadro in alto.</Info></div>
         {recError && <p className="text-xs text-red-700">{recError}</p>}
         {rec && rec.status === 'NO_DATA' && (

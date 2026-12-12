@@ -82,6 +82,43 @@ def request_access(email: str, name: str, password: str, studio_name: str = "") 
     return _row(row)
 
 
+def open_signup() -> bool:
+    """Accesso libero: chi si registra entra subito, senza approvazione. È la scelta di dicembre 2026 (tutto gratuito);
+    ``QUANTO_OPEN_SIGNUP=0`` riporta le richieste da approvare. Il Quartier Generale resta comunque solo del titolare."""
+    return os.getenv("QUANTO_OPEN_SIGNUP", "1").strip().lower() not in ("0", "false", "no")
+
+
+def sign_up(email: str, name: str, password: str, studio_name: str = "", phone: str = "", source: str = "", device: str = "") -> Dict[str, Any]:
+    """Accesso libero: crea l'account già attivo come Utente (mai Manager, mai titolare) e lascia la traccia nelle richieste, già approvata,
+    così il Quartier Generale vede chi è entrato e quando. Telefono facoltativo; ``source`` e ``device`` dicono da dove arriva (niente IP)."""
+    if users.is_owner(email or ""):
+        raise users.UserError("Questo indirizzo non si può registrare da qui")       # il titolare esiste già: nessuno può prenderne il posto registrandosi
+    phone = (phone or "").strip()
+    if phone and not users._PHONE.match(phone):
+        raise users.UserError("Numero di telefono non valido")
+    user = users.create_user(email, name, password, role="USER", actor="self-signup", active=True)
+    now = events.now_iso()
+    with connect() as conn:
+        conn.execute("UPDATE users SET studio_name=?, phone=?, privacy_accepted_at=?, signup_source=?, signup_device=? WHERE id=?",
+                     ((studio_name or "").strip()[:160], phone, now, (source or "").strip()[:120] or None, (device or "")[:20] or None, user["id"]))
+        conn.execute("INSERT INTO access_requests (user_id, email, name, status, requested_at, decided_at, decided_by, level) VALUES (?,?,?,'APPROVED',?,?,'accesso libero','USER')",
+                     (user["id"], user["email"], user["name"], now, now))
+    events.record("access.signup", f"Nuovo iscritto: {user['email']}", actor=f"user:{user['email']}", details={"studio": bool(studio_name), "phone": bool(phone), "source": source or None, "device": device or None})
+    return users.get(user["id"])
+
+
+def release_pending(user_id: int) -> bool:
+    """Con l'accesso libero, chi era rimasto in attesa entra al primo accesso: la richiesta si approva da sola come Utente."""
+    with connect() as conn:
+        r = conn.execute("SELECT id, email FROM access_requests WHERE user_id=? AND status='PENDING'", (user_id,)).fetchone()
+        if r is None:
+            return False
+        conn.execute("UPDATE users SET active=TRUE, role='USER' WHERE id=?", (user_id,))
+        conn.execute("UPDATE access_requests SET status='APPROVED', level='USER', decided_at=?, decided_by='accesso libero' WHERE id=?", (events.now_iso(), r["id"]))
+    events.record("access.approve", f"Accesso di {r['email']} aperto: accesso libero", actor="system", details={"request_id": r["id"], "level": "USER"})
+    return True
+
+
 def list_requests(status: Optional[str] = None) -> List[Dict[str, Any]]:
     sql = ("SELECT r.*, u.studio_name, u.last_login_at FROM access_requests r JOIN users u ON u.id = r.user_id"
            + (" WHERE r.status=?" if status else "") + " ORDER BY CASE r.status WHEN 'PENDING' THEN 0 ELSE 1 END, r.requested_at DESC")

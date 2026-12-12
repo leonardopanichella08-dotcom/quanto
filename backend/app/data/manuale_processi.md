@@ -645,3 +645,13 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 - «N misure controllate» ora è la somma di quelle in pagina e delle escluse; una misura proposta in un'altra regione non conta anche tra le escluse.
 - Un finanziamento con una quota a fondo perduto (Fondo 394/81) si chiama così, non «contributo a fondo perduto»; le date nei controlli sono scritte all'italiana.
 - Nessuna violazione delle regole del prodotto su 1.000 imprese (bandi chiusi, regione sbagliata, ditte che leggono «bilancio», importi senza percentuale, risultati diversi a ogni giro). Ogni ricerca dura in media mezzo secondo.
+
+
+## 30. Accesso libero, tutorial e token illimitati (12 dicembre 2026)
+Per ora QUANTO è aperto a tutti e gratuito al 100%.
+- **Registrazione**: nome, e-mail, password e (facoltativo) telefono; l'informativa sui dati va accettata. Si entra subito, senza approvazione. L'interruttore è `QUANTO_OPEN_SIGNUP` (predefinito acceso); spegnendolo torna la richiesta da approvare (§ Accessi). Chi era rimasto in attesa entra al primo accesso.
+- **Quartier Generale**: resta solo del titolare. Chi si iscrive è sempre «Utente» e la e-mail del titolare non si può registrare dal sito.
+- **Dati raccolti**: data di iscrizione e di consenso, provenienza (link o sito da cui arriva), tipo di dispositivo, accessi, operazioni, clienti, budget pubblicati. Il titolare li vede in Quartier Generale → Accessi → «Iscritti» e li scarica in CSV. Le operazioni restano nel registro come sempre.
+- **Tutorial**: al primo ingresso si apre un tutorial di 9 schermate (benvenuto, cliente, agevolazioni, piano, budget, confronto, candidatura, assistente, tutto pronto). Il server ricorda che è stato visto; si rivede dalla Guida.
+- **Token illimitati**: nessuna operazione scala token (`QUANTO_TOKENS_CHARGE` spento); la barra mostra «∞ Token illimitati».
+- **Confronto**: salvare il budget solo nello studio è lo standard e non dà premi. Solo chi lo pubblica per tutti (anonimo) riceve +0,5 token (una volta per cliente e bando, al massimo 10 al mese). Oggi questi premi si mettono da parte: il titolare vede per ogni iscritto quanti token avrà in più quando i token conteranno.

@@ -33,11 +33,24 @@ function visit(kind, label = '') {
 const reduced = () => typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ------------------------------------------------------------------------------------------------ accesso
-function AuthModal({ mode, onClose, onSwitch, onDone }) {
+// da dove arriva chi si iscrive: la campagna (utm_source) o il sito che lo ha mandato. Mai dati personali.
+const signupSource = () => {
+  try {
+    const q = new URLSearchParams(window.location.search)
+    const utm = q.get('utm_source') || q.get('ref')
+    if (utm) return utm.slice(0, 60)
+    const ref = document.referrer ? new URL(document.referrer).hostname : ''
+    return ref && ref !== window.location.hostname ? ref.slice(0, 60) : 'diretto'
+  } catch { return '' }
+}
+
+function AuthModal({ mode, onClose, onSwitch, onDone, open = true }) {
   const isRegister = mode === 'register'
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [studio, setStudio] = useState('')
+  const [phone, setPhone] = useState('')
+  const [privacy, setPrivacy] = useState(false)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -54,7 +67,11 @@ function AuthModal({ mode, onClose, onSwitch, onDone }) {
     e.preventDefault()
     setBusy(true); setError(null)
     try {
-      if (isRegister) { setSent(await api.requestAccess(email.trim(), name.trim(), password, studio.trim())); visit('form', 'richiesta di accesso inviata'); return }
+      if (isRegister) {
+        const r = await api.requestAccess(email.trim(), name.trim(), password, studio.trim(), { phone: phone.trim(), privacy, source: signupSource() })
+        if (r.access_token) { visit('form', 'iscrizione'); session.set(r.access_token, r.user); onDone(r.user); return }       // accesso libero: si entra subito
+        setSent(r); visit('form', 'richiesta di accesso inviata'); return
+      }
       const res = await api.login(email.trim(), password)
       session.set(res.access_token, res.user)
       onDone(res.user)
@@ -81,21 +98,26 @@ function AuthModal({ mode, onClose, onSwitch, onDone }) {
     <div className="qt-modal-backdrop" onClick={onClose}>
       <form className="qt-modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <button type="button" className="close" onClick={onClose} aria-label="Chiudi"><X className="w-4 h-4" /></button>
-        <h3>{isRegister ? 'Richiedi accesso' : 'Accedi'}</h3>
-        <p className="sub">{isRegister ? 'Compila i dati: la tua richiesta arriva a noi e ti rispondiamo via e-mail. In questa fase è gratuito e non serve la carta di credito.' : 'Usa le credenziali dello studio.'}</p>
+        <h3>{isRegister ? (open ? 'Entra gratis' : 'Richiedi accesso') : 'Accedi'}</h3>
+        <p className="sub">{isRegister ? (open ? 'Oggi QUANTO è gratuito al 100%, con token illimitati. Nessuna carta di credito: entri subito.' : 'Compila i dati: la tua richiesta arriva a noi e ti rispondiamo via e-mail. In questa fase è gratuito e non serve la carta di credito.') : 'Usa le credenziali dello studio.'}</p>
         {isRegister && (<><label htmlFor="ln-name">Nome e cognome</label><input id="ln-name" required autoFocus value={name} onChange={(e) => setName(e.target.value)} /></>)}
         <label htmlFor="ln-email">E-mail</label>
         <input id="ln-email" type="email" required autoFocus={!isRegister} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-        {isRegister && (<><label htmlFor="ln-studio">Studio o azienda <span className="opt">(facoltativo)</span></label><input id="ln-studio" value={studio} onChange={(e) => setStudio(e.target.value)} /></>)}
+        {isRegister && (<><label htmlFor="ln-phone">Telefono <span className="opt">(facoltativo)</span></label><input id="ln-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={25} value={phone} onChange={(e) => setPhone(e.target.value)} /></>)}
+        {isRegister && (<><label htmlFor="ln-studio">Studio o azienda <span className="opt">(facoltativo)</span></label><input id="ln-studio" autoComplete="organization" value={studio} onChange={(e) => setStudio(e.target.value)} /></>)}
         <label htmlFor="ln-pw">{isRegister ? 'Scegli una password' : 'Password'}</label>
         <input id="ln-pw" type="password" required minLength={isRegister ? 12 : 1} autoComplete={isRegister ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-        {isRegister && <p className="hint">Almeno 12 caratteri, lettere e almeno un numero o simbolo. La userai quando la richiesta sarà approvata.</p>}
+        {isRegister && <p className="hint">Almeno 12 caratteri, lettere e almeno un numero o simbolo.{open ? '' : ' La userai quando la richiesta sarà approvata.'}</p>}
+        {isRegister && open && (
+          <label className="consent"><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} required />
+            <span>Accetto che QUANTO conservi i miei dati (nome, e-mail, telefono, studio) e le operazioni che faccio nell’app, per darmi l’accesso, migliorare il servizio e contattarmi su QUANTO. Non vendiamo i dati a nessuno.</span></label>
+        )}
         {error && <p className="error">{error}</p>}
-        <button disabled={busy || !email || !password || (isRegister && !name)} className="submit">
-          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}{isRegister ? 'Invia la richiesta' : 'Entra'}
+        <button disabled={busy || !email || !password || (isRegister && !name) || (isRegister && open && !privacy)} className="submit">
+          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}{isRegister ? (open ? 'Crea l’account ed entra' : 'Invia la richiesta') : 'Entra'}
         </button>
         <p className="switch">
-          {isRegister ? <>Hai già un account? <button type="button" onClick={() => onSwitch('login')}>Accedi</button></> : <>Non hai un account? <button type="button" onClick={() => onSwitch('register')}>Richiedi accesso</button></>}
+          {isRegister ? <>Hai già un account? <button type="button" onClick={() => onSwitch('login')}>Accedi</button></> : <>Non hai un account? <button type="button" onClick={() => onSwitch('register')}>{open ? 'Registrati gratis' : 'Richiedi accesso'}</button></>}
         </p>
       </form>
     </div>
@@ -348,7 +370,10 @@ const VERBS = [
 export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgent }) {
   const root = useRef(null)
   const [modal, setModalRaw] = useState(null)
-  const setModal = (m) => { if (m === 'register') visit('cta', 'Richiedi accesso'); setModalRaw(m) }
+  const [openSignup, setOpenSignup] = useState(true)        // accesso libero e gratuito (dicembre 2026); se il server lo spegne torna «Richiedi accesso»
+  useEffect(() => { api.signupMode().then((m) => setOpenSignup(m.open !== false)).catch(() => {}) }, [])
+  const cta = openSignup ? 'Entra gratis' : 'Richiedi accesso'
+  const setModal = (m) => { if (m === 'register') visit('cta', cta); setModalRaw(m) }
   useEffect(() => {
     visit('view')
     // la pagina si apre sempre in alto, sul titolo: il browser non deve riportarla dove era rimasta l'ultima volta
@@ -450,12 +475,13 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
         </div>
         <div className="actions">
           <button className="nav-login" onClick={() => setModal('login')}>Accedi</button>
-          <button className="nav-cta" onClick={() => setModal('register')}>Richiedi accesso</button>
+          <button className="nav-cta" onClick={() => setModal('register')}>{cta}</button>
           <button className="nav-burger" aria-label={menu ? 'Chiudi il menu' : 'Apri il menu'} aria-expanded={menu} aria-controls="qt-menu" onClick={() => setMenu((m) => !m)}><i /><i /></button>
         </div>
       </div>
       <div id="qt-menu" className={`nav-sheet${menu ? ' open' : ''}`} aria-hidden={!menu}>
         {SECTIONS.map(([id, t], k) => <a key={id} href={`#${id}`} tabIndex={menu ? 0 : -1} style={{ transitionDelay: menu ? `${0.04 * k + 0.05}s` : '0s' }} onClick={() => setMenu(false)}>{t}<ArrowRight size={18} /></a>)}
+        <button type="button" tabIndex={menu ? 0 : -1} className="sheet-cta" onClick={() => { setMenu(false); setModal('register') }}>{cta}<ArrowRight size={16} /></button>
         <button type="button" tabIndex={menu ? 0 : -1} className="sheet-login" onClick={() => { setMenu(false); setModal('login') }}><Lock size={14} />Accedi</button>
       </div></nav>
       {menu && <div className="nav-scrim" onClick={() => setMenu(false)} aria-hidden="true" />}
@@ -465,8 +491,9 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
         <div className="wrap hero-inner">
           <h1>{lines(['Trasformiamo gli incentivi pubblici', 'in opportunità per le imprese.'])}</h1>
           <p className="hero-sub after">Un motore di dati, regole e calcolo. Oggi per gli studi di commercialisti.</p>
+          {openSignup && <p className="hero-free after"><span className="inf" aria-hidden="true">∞</span>Gratuito al 100% · token illimitati · entri subito</p>}
           <div className="hero-ctas after">
-            <button className="btn-cta big" onClick={() => setModal('register')}>Richiedi accesso<ArrowRight size={15} /></button>
+            <button className="btn-cta big" onClick={() => setModal('register')}>{cta}<ArrowRight size={15} /></button>
             <a className="hero-link" href="#agenti">Conosci gli agenti<ArrowRight size={14} /></a>
           </div>
         </div>
@@ -530,7 +557,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
 
       <section className="sect" id="prezzi"><div className="wrap">
         <h2 className="mask-in">{lines(['Gratuito oggi.', 'Chiaro sempre.'])}</h2>
-        <p className="price-note fade-in"><i />Gratis durante la prova. Questo è il listino previsto dopo.</p>
+        <p className="price-note fade-in"><i />Oggi QUANTO è gratuito al 100%, con token illimitati. Questo è il listino previsto in futuro.</p>
         <div className="prices">
           <div className="price">
             <span className="tier">Studio</span>
@@ -581,7 +608,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
         <div className="hero-shade strong" aria-hidden="true" />
         <div className="wrap">
           <h2 className="mask-in">{lines(['La prossima pratica,', 'preparala con QUANTO.'])}</h2>
-          <div className="hero-ctas fade-in"><button className="btn-cta big" onClick={() => setModal('register')}>Richiedi accesso<ArrowRight size={15} /></button></div>
+          <div className="hero-ctas fade-in"><button className="btn-cta big" onClick={() => setModal('register')}>{cta}<ArrowRight size={15} /></button></div>
         </div>
       </section>
 
@@ -594,7 +621,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
         <button onClick={() => setModal('login')}><Lock size={13} />Accedi</button>
       </div></footer>
 
-      {modal && <AuthModal mode={modal} onClose={() => setModal(null)} onSwitch={setModal} onDone={onLogin} />}
+      {modal && <AuthModal mode={modal} open={openSignup} onClose={() => setModal(null)} onSwitch={setModal} onDone={onLogin} />}
     </div>
   )
 }

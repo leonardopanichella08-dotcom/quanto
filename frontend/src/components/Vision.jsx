@@ -41,7 +41,7 @@ export default function Vision({ onGoHome, onStart, onSupply }) {
     <div className="qt-vision">
       <nav className={`v-nav${glass ? ' is-glass' : ''}`}><div className="v-pill">
         <button className="v-back" onClick={onGoHome}><ArrowLeft size={14} /><Wordmark height={14} className="v-wordmark" /></button>
-        <button className="v-cta" onClick={onStart}>Richiedi accesso</button>
+        <button className="v-cta" onClick={onStart}>Entra gratis</button>
       </div></nav>
 
       <ol className="v-index" aria-label="Sezioni">
@@ -83,7 +83,7 @@ export default function Vision({ onGoHome, onStart, onSupply }) {
       <section className="v-sect last" id="chiusura"><div className="v-wrap">
         <Reveal as="h2">Prova QUANTO con un cliente vero.</Reveal>
         <Reveal className="v-ctas">
-          <button className="v-cta big" onClick={onStart}>Richiedi accesso<ArrowRight size={15} /></button>
+          <button className="v-cta big" onClick={onStart}>Entra gratis<ArrowRight size={15} /></button>
           <button className="v-link" onClick={onGoHome}>Torna al prodotto</button>
         </Reveal>
       </div></section>
