@@ -30,7 +30,7 @@ class AccessError(ValueError):
 
 
 def public_url() -> str:
-    return (os.getenv("QUANTO_PUBLIC_URL") or "https://quanto-self.vercel.app").rstrip("/")
+    return (os.getenv("QUANTO_PUBLIC_URL") or "https://quanto-641224983400.europe-west1.run.app").rstrip("/")
 
 
 # ------------------------------------------------------------------------------------------------ l'e-mail già pronta

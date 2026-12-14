@@ -58,7 +58,7 @@ def test_approvando_con_il_livello_l_account_si_attiva_e_l_email_e_gia_pronta(se
     assert ok.status_code == 200 and ok.json()["status"] == "APPROVED" and ok.json()["level_label"] == "Utente"
     mail = ok.json()
     assert "approvata" in mail["mail_subject"] and "Ciao Laura" in mail["mail_body"] and "«Utente»" in mail["mail_body"]
-    assert "quanto-self.vercel.app" in mail["mail_body"] and "Quartier Generale" not in mail["mail_body"]
+    assert "quanto-641224983400.europe-west1.run.app" in mail["mail_body"] and "Quartier Generale" not in mail["mail_body"]
     entra = login()
     assert entra.status_code == 200 and entra.json()["user"]["role"] == "USER"
     assert client.get("/api/v2/hq/overview", headers={"Authorization": f"Bearer {entra.json()['access_token']}"}).status_code in (401, 403)   # un Utente non entra nel Quartier Generale

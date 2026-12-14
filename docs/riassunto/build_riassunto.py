@@ -327,7 +327,7 @@ def build() -> Path:
        "Si guarda l'elenco dei bandi adatti e si preme «Combina tutti i bandi adatti».", "Si crea la bozza di budget per il bando scelto e si controlla.", "Si salva il budget come template, con il suo esito, quando il bando risponde."])
     SP(6)
     bar()
-    story.append(Paragraph("<b>QUANTO</b> · un motore di dati, regole e calcolo per gli incentivi pubblici · quanto-self.vercel.app", S["small"]))
+    story.append(Paragraph("<b>QUANTO</b> · un motore di dati, regole e calcolo per gli incentivi pubblici · quanto-641224983400.europe-west1.run.app", S["small"]))
 
     out = ROOT / "docs" / "riassunto" / "QUANTO_riassunto.pdf"
     doc = BaseDocTemplate(str(out), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=20 * mm, title="QUANTO — Riassunto", author="QUANTO",

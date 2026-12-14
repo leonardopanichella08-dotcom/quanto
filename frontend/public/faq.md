@@ -1,8 +1,8 @@
 # QUANTO — domande frequenti
 
-QUANTO (https://quanto-self.vercel.app) è una piattaforma per studi di commercialisti e boutique di finanza agevolata: trova le agevolazioni adatte a ogni impresa cliente,
+QUANTO (https://quanto-641224983400.europe-west1.run.app) è una piattaforma per studi di commercialisti e boutique di finanza agevolata: trova le agevolazioni adatte a ogni impresa cliente,
 ne legge le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici prima della domanda.
-Qui sotto 203 domande e risposte, scritte dal team di QUANTO a partire dal documento tecnico del sistema. Ciò che è in prova o da fare è dichiarato.
+Qui sotto 205 domande e risposte, scritte dal team di QUANTO a partire dal documento tecnico del sistema. Ciò che è in prova o da fare è dichiarato.
 
 ## Che cos’è QUANTO
 
@@ -12,7 +12,7 @@ Qui sotto 203 domande e risposte, scritte dal team di QUANTO a partire dal docum
 
 ### Scrive il progetto da presentare al posto mio?
 
-No. QUANTO non scrive la parte descrittiva del progetto, gli obiettivi o la narrativa per la commissione: si occupa della parte numerica, cioè quali agevolazioni spettano, su quali spese, per quale importo e se il budget rispetta le regole.
+Prepara una bozza, se lo studio la vuole. La scrive con il racconto del cliente, il budget e i criteri del bando; dove manca un dato lascia «[dato da inserire]». Lo studio la rivede e la firma.
 
 ### È un’intelligenza artificiale che risponde a domande?
 
@@ -94,7 +94,7 @@ Non lo dichiariamo con un numero perché non ci sono ancora pratiche reali misur
 
 ### Che cosa resta allo studio?
 
-Il rapporto con il cliente, la scelta delle agevolazioni, la parte descrittiva del progetto, la verifica finale e la firma. QUANTO prepara i numeri e dice cosa manca.
+Il rapporto con il cliente, la scelta delle agevolazioni, la revisione dei testi, la verifica finale e la firma. QUANTO prepara i numeri e dice cosa manca.
 
 ### Posso mostrare i risultati al cliente?
 
@@ -128,7 +128,15 @@ Si crea l’account dello studio, si apre un lavoro per il primo cliente e si ca
 
 ### Serve una carta di credito per registrarsi?
 
-No. In questa fase la registrazione è gratuita e non viene addebitato nulla.
+No. Oggi QUANTO è gratuito al 100%: bastano nome, e-mail e password (il telefono è facoltativo) e si entra subito, senza attendere approvazioni.
+
+### I token sono davvero illimitati?
+
+Sì, per ora: nessuna operazione scala token. Il saldo resta visibile solo per mostrare quanto costerà ogni operazione in futuro.
+
+### Al primo ingresso c’è una guida?
+
+Sì: un tutorial di 9 schermate mostra cliente, agevolazioni, piano, budget, confronto, candidatura e assistente. Si rivede quando si vuole dalla pagina Guida.
 
 ### Che cos’è un «lavoro»?
 
@@ -160,7 +168,7 @@ Un passo alla volta: caricare i documenti, controllare visura e bilancio, rispon
 
 ### Che domande fa all’imprenditore?
 
-Poche: per esempio se l’impresa è una start-up innovativa, l’età del socio più giovane, se è a prevalenza femminile, se un socio è disoccupato e se il DURC è regolare. «Non so» lascia il dato vuoto e la misura resta da verificare.
+Poche: per esempio se l’impresa è una start-up innovativa, l’età della maggioranza dei soci, se è a prevalenza femminile, se un socio è disoccupato e se il DURC è regolare. «Non so» lascia il dato vuoto e la misura resta da verificare.
 
 ### Che cos’è il «prossimo passo» del Profilo?
 
@@ -676,7 +684,7 @@ Sì: il consiglio e il budget confrontato sono verificati con le regole di quota
 
 ### Pubblicare un budget conviene?
 
-Allena il motore collettivo e dà 0,5 token di premio, al massimo dieci volte al mese. Si può anche tenere un template solo nello studio.
+Salvarlo solo nello studio è lo standard. Pubblicarlo per tutti (anonimo) allena il motore collettivo e dà 0,5 token di premio, al massimo dieci volte al mese. Finché i token sono illimitati, il premio si mette da parte e varrà quando i token conteranno.
 
 ### Il Confronto è una previsione di esito?
 
@@ -778,7 +786,7 @@ No. I dati che carichi come studio non alimentano le campagne di QUANTO Supply: 
 
 ### Quanto costa QUANTO?
 
-In questa fase di prova è tutto gratuito. Il listino previsto: Studio 209 € al mese o 1.999 € all’anno con 15 token al mese; Studio Pro 499 € al mese o 4.790 € all’anno con 40 token al mese.
+Oggi è tutto gratuito al 100%, con token illimitati. Il listino previsto in futuro: Studio 209 € al mese o 1.999 € all’anno con 15 token al mese; Studio Pro 499 € al mese o 4.790 € all’anno con 40 token al mese.
 
 ### Che cos’è un token?
 
@@ -824,7 +832,7 @@ No, oggi non c’è nessuna commissione sul successo della pratica.
 
 ### Che cosa QUANTO non fa?
 
-Non scrive la parte descrittiva del progetto, non presenta la domanda al posto dello studio, non promette l’esito e non inventa dati che i documenti non contengono.
+Non firma e non presenta la domanda al posto dello studio, non promette l’esito e non inventa dati che i documenti non contengono.
 
 ### Ci sono bandi che QUANTO non sa valutare in euro?
 
