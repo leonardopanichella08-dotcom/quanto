@@ -94,7 +94,10 @@ def _enc(v: Optional[str]) -> Optional[bytes]:
 
 
 def _dec(v) -> str:
-    return crypto_store.decrypt(bytes(v)).decode()
+    try:
+        return crypto_store.decrypt(bytes(v)).decode()
+    except crypto_store.FileKeyError:
+        raise MarketingError("Il collegamento a LinkedIn è stato fatto sul vecchio server: ricollega l'account") from None
 
 
 def _raw(endpoint: str, status: Optional[int], payload: Any) -> None:

@@ -10,6 +10,7 @@ import base64
 import binascii
 import os
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 VERSION = b"\x01"
@@ -19,10 +20,28 @@ class FileKeyError(RuntimeError):
     """La chiave di cifratura manca o non è valida."""
 
 
+class OldKeyError(FileKeyError):
+    """Il file è stato cifrato con una chiave che questo server non ha (per esempio quella del vecchio server)."""
+
+
+OLD_KEY_MESSAGE = ("Questo documento è stato cifrato con la chiave del vecchio server: si riaprirà dopo il trasloco delle chiavi. "
+                   "I dati già letti dal documento restano disponibili.")
+
+
 def _key() -> bytes:
     raw = os.getenv("QUANTO_FILE_KEY", "").strip()
     if not raw:
         raise FileKeyError("QUANTO_FILE_KEY non impostata: i documenti dei clienti non si possono conservare senza cifratura")
+    return _parse(raw)
+
+
+def _previous() -> list:
+    """Chiavi precedenti (QUANTO_FILE_KEY_PREVIOUS, separate da virgola): servono solo a leggere, mai a cifrare. Così dopo un cambio
+    di chiave i documenti vecchi restano leggibili finché non vengono ricifrati con quella nuova."""
+    return [_parse(k.strip()) for k in os.getenv("QUANTO_FILE_KEY_PREVIOUS", "").split(",") if k.strip()]
+
+
+def _parse(raw: str) -> bytes:
     try:
         key = bytes.fromhex(raw) if len(raw) == 64 else base64.b64decode(raw, validate=True)
     except (ValueError, binascii.Error):
@@ -41,4 +60,9 @@ def decrypt(blob: bytes, aad: bytes = b"") -> bytes:
     blob = bytes(blob)
     if not blob or blob[:1] != VERSION:
         raise FileKeyError("Formato del file cifrato sconosciuto")
-    return AESGCM(_key()).decrypt(blob[1:13], blob[13:], aad)
+    for key in [_key(), *_previous()]:
+        try:
+            return AESGCM(key).decrypt(blob[1:13], blob[13:], aad)
+        except InvalidTag:
+            continue
+    raise OldKeyError(OLD_KEY_MESSAGE)            # cifrato con una chiave che questo server non ha: un messaggio chiaro, non un errore 500

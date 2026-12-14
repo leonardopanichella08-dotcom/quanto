@@ -223,3 +223,17 @@ def test_key_validation():
             crypto_store.encrypt(b"x")
         finally:
             os.environ["QUANTO_FILE_KEY"] = "11" * 32
+
+
+def test_un_documento_cifrato_dal_vecchio_server_da_un_messaggio_chiaro_e_torna_leggibile_con_la_chiave_precedente(monkeypatch):
+    import os
+    old = os.environ["QUANTO_FILE_KEY"]
+    data = pdf(PAYSLIP)
+    d = upload("PAYSLIP", data).json()
+    monkeypatch.setenv("QUANTO_FILE_KEY", "22" * 32)                                  # il nuovo server ha un'altra chiave
+    r = client.get(f"/api/v2/fonte-c/documents/{d['id']}/file")
+    assert r.status_code == 409 and "vecchio server" in r.json()["detail"]
+    assert client.get(f"/api/v2/fonte-c/documents/{d['id']}").status_code == 200       # i dati già letti restano
+    monkeypatch.setenv("QUANTO_FILE_KEY_PREVIOUS", old)                                # la chiave vecchia, solo per leggere
+    assert client.get(f"/api/v2/fonte-c/documents/{d['id']}/file").content == data
+    assert crypto_store.decrypt(crypto_store.encrypt(b"nuovo"))  == b"nuovo"           # i file nuovi si cifrano con la chiave nuova

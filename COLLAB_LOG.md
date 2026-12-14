@@ -10,7 +10,7 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 ### 2026-12-14 · QUANTO su Google Cloud Run (Vercel in pausa fino al 12/01/2027)
-- `Dockerfile` + `.dockerignore` in radice; `app/static_site.py` serve il sito con le intestazioni di `vercel.json` (solo se c'è `QUANTO_STATIC_DIR`); `deps.client_ip` prende l'ultima voce di X-Forwarded-For; cron in `.github/workflows/cron.yml`. Guida `docs/CLOUD_RUN.md`, 3 test (`test_cloud_run.py`). Provato senza Docker in una copia con la stessa struttura del contenitore.
+- `Dockerfile` + `.dockerignore` in radice; `app/static_site.py` serve il sito con le intestazioni di `vercel.json` (solo se c'è `QUANTO_STATIC_DIR`); `deps.client_ip` prende l'ultima voce di X-Forwarded-For; cron in `.github/workflows/cron.yml`. Guida `docs/CLOUD_RUN.md`, 3 test (`test_cloud_run.py`). Documenti cifrati con la chiave di Vercel: messaggio chiaro (409) e `QUANTO_FILE_KEY_PREVIOUS` per rileggerli; il travaso si fa quando Vercel si sblocca (12/01/2027). Provato senza Docker in una copia con la stessa struttura del contenitore.
 ### 2026-12-12 · Accesso libero e gratuito, tutorial di 9 schermate, token illimitati, premi del Confronto messi da parte
 - Registrazione aperta (`QUANTO_OPEN_SIGNUP`, predefinito acceso; nei test spento): nome, e-mail, password, telefono facoltativo, informativa obbligatoria; si entra subito come USER. Il Quartier Generale resta solo del titolare; la sua e-mail non si può registrare. Migrazione 28 (`open_signup`).
 - Raccolta dati: iscrizione, informativa, provenienza, dispositivo, accessi, operazioni, clienti; HQ → Accessi → «Iscritti» con CSV (`core/people.py`, `GET /hq/people`).
