@@ -1,0 +1,49 @@
+name: Lavori notturni
+run-name: "lavori notturni del catalogo"
+
+# Prima li lanciava Vercel Cron (vercel.json). Ora li chiede GitHub al server su Google Cloud Run.
+# Servono: il segreto CRON_SECRET (lo stesso valore del server) e la variabile QUANTO_URL (indirizzo del sito, senza / finale).
+# Orari in UTC, uguali a prima.
+
+on:
+  schedule:
+    - cron: "0 3 * * *"     # aggiornamento del catalogo
+    - cron: "30 3 * * *"    # fonti ufficiali e schede
+    - cron: "0 4 * * *"     # controllo notturno
+    - cron: "0 5 * * *"     # secondo controllo
+  workflow_dispatch:
+    inputs:
+      lavoro:
+        description: "Quale lavoro lanciare"
+        type: choice
+        options: [catalog-refresh, catalog-describe, catalog-check, catalog-check-2]
+        default: catalog-refresh
+
+concurrency:
+  group: quanto-cron
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  lavoro:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QUANTO_URL: ${{ vars.QUANTO_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      ORARIO: ${{ github.event.schedule }}
+      SCELTO: ${{ inputs.lavoro }}
+    steps:
+      - name: Chiama il server
+        run: |
+          case "$ORARIO" in
+            "0 3 * * *")  LAVORO=catalog-refresh ;;
+            "30 3 * * *") LAVORO=catalog-describe ;;
+            "0 4 * * *")  LAVORO=catalog-check ;;
+            "0 5 * * *")  LAVORO=catalog-check-2 ;;
+            *)            LAVORO="$SCELTO" ;;
+          esac
+          if [ -z "$QUANTO_URL" ] || [ -z "$CRON_SECRET" ]; then echo "::warning::Mancano QUANTO_URL o CRON_SECRET nelle impostazioni del repository: lavoro saltato"; exit 0; fi
+          echo "Lavoro: $LAVORO"
+          printf 'header = "Authorization: Bearer %s"\n' "$CRON_SECRET" | curl --fail-with-body --silent --show-error --max-time 300 -K - "$QUANTO_URL/api/v2/cron/$LAVORO"

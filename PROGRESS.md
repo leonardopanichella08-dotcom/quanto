@@ -1,6 +1,6 @@
 # Avanzamento di QUANTO
 
-Aggiornato: 15 novembre 2026 · ultimo commit di riferimento `69f1770` · 676 test verdi · produzione https://quanto-self.vercel.app
+Aggiornato: 14 dicembre 2026 · produzione su Google Cloud Run (vedi docs/CLOUD_RUN.md); Vercel in pausa fino al 12/01/2027
 
 ## Fatto
 - **Motore**: 60 criteri deterministici sul budget, registro firmato (Ed25519 + Merkle), allocazione MILP con tetti, cumulo, de minimis.

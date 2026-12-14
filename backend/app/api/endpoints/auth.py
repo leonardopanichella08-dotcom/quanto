@@ -7,7 +7,7 @@ from urllib.parse import parse_qs
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import require_auth, user_of
+from app.api.deps import client_ip, require_auth, user_of
 from app.core import access, auth, events, tokens, users
 
 router = APIRouter()
@@ -58,7 +58,7 @@ class PasswordBody(BaseModel):
 
 @router.post("/login", summary="Accesso con e-mail e password: restituisce il token dell'utente (8 ore)")
 def login(body: LoginBody, request: Request) -> dict:
-    client = request.client.host if request.client else "unknown"
+    client = client_ip(request)
     try:
         user = users.authenticate(body.email, body.password, client)
         token = users.issue_token(user)

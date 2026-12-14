@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from typing import Optional
 
@@ -13,6 +14,16 @@ from app.core.auditor_engine import AuditorVerificationEngine
 logger = logging.getLogger("quanto.api")
 
 auditor_engine = AuditorVerificationEngine()
+
+
+def client_ip(request: Request) -> str:
+    """L'indirizzo del visitatore. Dietro il bilanciatore di Google Cloud Run (QUANTO_TRUST_PROXY=1, nel Dockerfile) è l'ULTIMA voce di
+    X-Forwarded-For: quella la aggiunge Google, le precedenti le può scrivere chiunque. Altrove conta la connessione diretta."""
+    if os.getenv("QUANTO_TRUST_PROXY") == "1":
+        last = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+        if last:
+            return last
+    return request.client.host if request.client else "unknown"
 
 
 def _bearer(request: Request) -> Optional[str]:

@@ -3,15 +3,15 @@
 QUANTO trasforma gli incentivi pubblici in opportunità per le imprese: **un motore (Infrastructure), due canali**. **Professional** (studi di commercialisti e consulenti
 di finanza agevolata) è il prodotto in produzione; **Supply** (fornitori B2B) è da validare e non ha codice. Professional trova le agevolazioni adatte a ogni impresa cliente,
 ne studia le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici; un piano
-(allocazione) dice quale agevolazione paga quale spesa. Produzione: https://quanto-self.vercel.app (Vercel, deploy automatico da `main`).
+(allocazione) dice quale agevolazione paga quale spesa. Produzione: dal 14/12/2026 su **Google Cloud Run** (progetto `quanto`, europe-west1, deploy automatico da `main`; guida `docs/CLOUD_RUN.md`). Vercel (quanto-self.vercel.app) è in pausa fino al 12/01/2027.
 
 A inizio sessione leggi anche **PROGRESS.md**, **COLLAB_LOG.md** e **COLLAB_GUIDE.md** (due sessioni lavorano sullo stesso `main`).
 
 ## Stack
 - **Backend** `backend/`: Python 3.12, FastAPI, PostgreSQL (psycopg + pool; in locale e nei test Postgres incorporato `pixeltable_pgserver`),
-  HiGHS (MILP dell'allocazione), Ed25519 + Merkle (registro firmato), pypdf/OCR facoltativo. Entrata `backend/main.py`; su Vercel `backend/api/index.py`.
+  HiGHS (MILP dell'allocazione), Ed25519 + Merkle (registro firmato), pypdf/OCR facoltativo. Entrata `backend/main.py`; su Cloud Run il `Dockerfile` in radice (il backend serve anche il sito, `app/static_site.py`); `backend/api/index.py` è il vecchio adattatore Vercel.
 - **Frontend** `frontend/`: React 18 + Vite 7 + Tailwind 3, icone lucide-react, animazioni GSAP (solo homepage). Nessun calcolo monetario nel client.
-- **Deploy**: `vercel.json` (build statico del frontend + funzione Python, regione fra1, maxDuration 60 s, cron notturni `/api/v2/cron/*`).
+- **Deploy**: `Dockerfile` + Cloud Run (istanze 0-2, 1 GiB, timeout 300 s). Le intestazioni di sicurezza restano scritte in `vercel.json` e le legge `static_site.py`. Cron notturni `/api/v2/cron/*`: `.github/workflows/cron.yml` (segreto `CRON_SECRET`, variabile `QUANTO_URL`). IP del visitatore: ultima voce di X-Forwarded-For (`deps.client_ip`).
 - **CI**: `.github/workflows/ci.yml` — pytest su Postgres 16, build del frontend, audit delle dipendenze di produzione.
 
 ## Struttura
@@ -21,7 +21,7 @@ backend/app/core/            logica: matching (giudizio dei bandi), relevance (t
                              budget sì/no), catalog_meta (schede del catalogo), pipeline (studio di un bando), measures (agevolazioni sul lavoro),
                              allocation_engine (MILP), budget_basis + company_profile (spese dell'impresa), valuation, registry/merkle, fonte_c (documenti)
 backend/app/data/            catalogo curato, manuale_processi.md, PDF dei documenti
-backend/tests/               pytest (788 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
+backend/tests/               pytest (791 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
 frontend/src/App.jsx         navigazione e collegamenti tra pagine
 frontend/src/components/     una pagina per file: AllocationView, Agevolazioni, BudgetCanvas, Confronto, BandiLibrary, Landing (homepage)…
 frontend/src/lib/            api.js (tutte le chiamate), format.js, nav.js, idleReason.js

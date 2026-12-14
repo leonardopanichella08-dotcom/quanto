@@ -1,0 +1,16 @@
+.git
+.github
+**/.env
+**/.env.*
+.vercel
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/*.log
+**/*.pyc
+backend/.localdb
+backend/tests
+frontend/dist
+docs
+documenti_di_prova

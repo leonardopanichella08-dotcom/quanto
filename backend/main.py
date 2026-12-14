@@ -26,6 +26,14 @@ app.add_middleware(
 
 app.include_router(api_router)
 
+# Su Google Cloud Run (Dockerfile in radice) il backend serve anche il sito compilato; su Vercel e in sviluppo la variabile non c'è.
+if os.getenv("QUANTO_STATIC_DIR"):
+    from pathlib import Path
+
+    from app import static_site
+
+    static_site.install(app, Path(os.environ["QUANTO_STATIC_DIR"]), Path(os.getenv("QUANTO_VERCEL_JSON", "/app/vercel.json")))
+
 
 @app.exception_handler(db.DatabaseNotConfigured)
 async def _db_missing(_: Request, exc: db.DatabaseNotConfigured):
