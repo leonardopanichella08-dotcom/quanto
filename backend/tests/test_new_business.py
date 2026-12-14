@@ -166,3 +166,15 @@ def test_per_un_officina_horizon_viene_dopo_le_misure_che_si_chiedono_subito():
     horizon = next(i for i, n in enumerate(names) if n.startswith("Horizon Europe"))
     sabatini = next(i for i, n in enumerate(names) if "Sabatini" in n)
     assert res["items"][horizon]["group"] != "ADATTO" and sabatini < horizon
+
+
+def test_un_errore_interno_della_ricerca_non_si_traveste_da_non_trovato(monkeypatch):
+    from app.core import new_business
+
+    def rotta(*a, **kw):
+        raise KeyError("reached")
+    monkeypatch.setattr(new_business, "search", rotta)
+    cid = mk("Ricerca che si rompe")
+    r = client.post("/api/v2/new-business/search", json=ANSWERS, headers=H(cid))
+    assert r.status_code == 500
+    assert "errore interno" in r.json()["detail"] and "reached" in r.json()["detail"] and "Non trovato" not in r.json()["detail"]

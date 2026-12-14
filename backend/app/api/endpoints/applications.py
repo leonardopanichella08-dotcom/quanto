@@ -1,4 +1,5 @@
 """Nuova impresa, candidatura (facoltativa, per ogni cliente) e richieste di campagna."""
+import logging
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -9,6 +10,7 @@ from app.api.endpoints.tokens import not_enough
 from app.core import application_writer as writer, campaigns, clients, company_profile as cp, new_business, tokens, users
 
 router = APIRouter()
+log = logging.getLogger("quanto.applications")
 
 
 class Answers(BaseModel):
@@ -76,8 +78,11 @@ def _guard(fn, *a, **kw):
         return fn(*a, **kw)
     except (cp.ProfileError, clients.ClientError, campaigns.CampaignError) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
-    except KeyError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Non trovato") from None
+    except KeyError as exc:
+        # Un KeyError qui è quasi sempre un dato mancante nel codice, non una pagina assente: prima diventava «Non trovato» e nascondeva il guasto.
+        log.exception("Errore interno in %s", getattr(fn, "__name__", fn))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                            detail=f"La ricerca si è fermata per un errore interno (dato mancante: {exc}). È stato registrato: riprova tra poco.") from None
 
 
 @router.get("/new-business", summary="Nuova impresa: voci di spesa, regioni e ultima ricerca salvata del lavoro attivo")
