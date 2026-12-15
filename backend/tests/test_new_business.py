@@ -203,3 +203,11 @@ def test_la_ricerca_da_106000_euro_funziona_con_un_bando_che_mescola_percentuali
         r = client.post("/api/v2/new-business/search", json={**ANSWERS, "company_status": status, "founded_year": year, "spend": spend}, headers=H(cid))
         assert r.status_code == 200, r.text
         assert r.json()["result"]["total_eur"] == 106000
+
+
+def test_un_contributo_di_zero_euro_non_si_mostra_come_cifra():
+    from app.core import new_business
+    r = {"bando_id": "B", "name": "B", "issuer": "E", "fit": "ADATTO", "checks": [], "notes": [], "when": {"closes": None}, "first_come": None, "checked_at": None, "reached": False, "section": "BANDO",
+         "estimate": {"kind": "FONDO_PERDUTO", "summable": True, "covered_eur": 0.0, "rate_pct": 50.0}}
+    x = new_business._studied(r, 1.0)
+    assert x["grant_eur"] is None and x["own_eur"] is None and x["rate_pct"] is None

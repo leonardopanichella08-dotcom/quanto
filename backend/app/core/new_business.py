@@ -76,7 +76,7 @@ def _studied(r: Dict[str, Any], total: float) -> Dict[str, Any]:
     if est.get("kind") == "RISPARMIO_FISCALE":              # chi ha appena aperto di solito non ha ancora utili: il risparmio non si promette
         r = {**r, "fit": "DA_VERIFICARE", "notes": ["È uno sconto sulle tasse, non soldi sul conto: serve solo se l'impresa avrà utili e compra beni tecnologici ammessi dalla legge."]}
     grant = est.get("covered_eur") if est.get("summable") else None            # un prestito o una garanzia non sono soldi che restano
-    if r["fit"] != "ADATTO" or not total:
+    if r["fit"] != "ADATTO" or not total or not grant:          # zero euro non è un contributo: niente cifra
         grant = None                                                            # una misura da verificare non ha ancora un importo da promettere
     unknown = [c["detail"] for c in r["checks"] if c["result"] == "UNKNOWN" and c["decisive"]]
     return {"bando_id": r["bando_id"], "name": r["name"], "issuer": r["issuer"], "group": "ADATTO" if r["fit"] == "ADATTO" else "DA_VERIFICARE", "studied": True,
