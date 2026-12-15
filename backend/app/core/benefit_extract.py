@@ -155,15 +155,19 @@ def applicable(rows: List[Dict[str, Any]], size_code: Optional[str]) -> List[Dic
 
 def range_for(rows: List[Dict[str, Any]], size_code: Optional[str], spend: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """Da quale percentuale a quale: la più bassa tra le basi applicabili e la più alta tra i massimi. None se il testo non dice nulla per quella dimensione.
-    Se il testo lega le percentuali a fasce di spesa (75% fino a 120.000 €, 70% da 120.000 a 200.000 €) vale solo la fascia della spesa;
-    oltre l'ultima fascia ``over`` dice il massimo ammesso, perché la parte in più non riceve nulla."""
+    Se il testo lega le percentuali a fasce di spesa (75% fino a 120.000 €, 70% da 120.000 a 200.000 €) vale solo la fascia della spesa, anche quando
+    altre righe del testo non hanno fascia; oltre l'ultima fascia ``over`` dice fin dove arriva. Se la spesa non cade in nessuna fascia (sotto la prima,
+    o in un buco) valgono solo le righe senza fascia; se non ce ne sono, None: una percentuale di un'altra fascia non si prende in prestito."""
     app = applicable(rows, size_code)
     if not app:
         return None
     banded = [r for r in app if r.get("band")]
-    if banded and spend is not None and len(banded) >= 2:
+    if banded and spend is not None:
         top = max(r["band"]["to"] for r in banded)
         inside = [r for r in banded if r["band"]["from"] < spend <= r["band"]["to"]] or ([r for r in banded if r["band"]["to"] == top] if spend > top else [])
         if inside:
             return {"low": min(r["base"] for r in inside), "high": max(r["max"] for r in inside), "rows": inside, "over": top if spend > top else None}
+        app = [r for r in app if not r.get("band")]
+        if not app:
+            return None
     return {"low": min(r["base"] for r in app), "high": max(r["max"] for r in app), "rows": app}

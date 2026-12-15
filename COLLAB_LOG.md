@@ -9,6 +9,10 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 | — | — | — | — |
 
 ## Diario
+
+### 2026-12-15 — «Nuova impresa» non si ferma più (dato mancante: 'band')
+- Un testo ufficiale con percentuali con e senza fascia di spesa fermava tutta la ricerca: `benefit_extract.range_for` e `valuation.value_bando` corretti. Una sola fascia ora limita il contributo (prima 50% «fino a 100.000 €» su 1.000.000 € dava 500.000 €). Manuale §31.
+- `applications._guard`: 404 solo se manca il codice chiesto, il resto è 500 con il nome del dato. 5 test nuovi.
 ### 2026-12-14 · QUANTO su Google Cloud Run (Vercel in pausa fino al 12/01/2027)
 - `Dockerfile` + `.dockerignore` in radice; `app/static_site.py` serve il sito con le intestazioni di `vercel.json` (solo se c'è `QUANTO_STATIC_DIR`); `deps.client_ip` prende l'ultima voce di X-Forwarded-For; cron in `.github/workflows/cron.yml`. Guida `docs/CLOUD_RUN.md`, 3 test (`test_cloud_run.py`). Documenti cifrati con la chiave di Vercel: messaggio chiaro (409) e `QUANTO_FILE_KEY_PREVIOUS` per rileggerli; il travaso si fa quando Vercel si sblocca (12/01/2027). Provato senza Docker in una copia con la stessa struttura del contenitore.
 ### 2026-12-12 · Accesso libero e gratuito, tutorial di 9 schermate, token illimitati, premi del Confronto messi da parte

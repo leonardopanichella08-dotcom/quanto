@@ -101,3 +101,44 @@ def test_the_published_rate_still_wins_over_models_and_texts():
     events.save_bando_source("BANDO-REGOLA", "bando.pdf", SWICH_TABLE, url="https://example.test/b.pdf", tier="UFFICIALE")
     est = matching.evaluate("BANDO-REGOLA", PROFILE, BY_CAT, 2027)["estimate"]
     assert est["origin"] == "REGOLA" and est["rate_pct"] == 50.0 and est["rate_high_pct"] == 50.0
+
+
+def _value(bando_id, text, spend):
+    from app.core import valuation
+    Ingestion.catalog(bando_id, bando_id, "Ente", None, "https://example.test/f")
+    if not valuation._sources_text(bando_id):
+        events.save_bando_source(bando_id, "bando.pdf", text, url=f"https://example.test/{bando_id}", tier="UFFICIALE")
+    return valuation.value_bando(bando_id, {}, {}, {}, {"CAPITAL_ASSETS": float(spend)})
+
+
+def test_una_sola_fascia_di_spesa_limita_il_contributo_e_dice_che_va_controllata():
+    text = "Il contributo è pari al 50% delle spese, fino a 100.000 euro."
+    assert _value("CAT-F1", text, 80_000)["cap_low"] is None
+    over = _value("CAT-F1", text, 1_000_000)                                  # prima: 500.000 € di contributo
+    assert (over["cap_low"], over["cap_high"]) == (50_000.0, 100_000.0) and "Va controllato" in over["assumptions"][0]
+
+
+def test_sotto_la_prima_fascia_o_in_un_buco_non_si_prende_la_percentuale_di_un_altra():
+    text = ("Il contributo è pari al 60% delle spese per un importo compreso tra 50.000 euro e 100.000 euro.\n"
+            "Il contributo è pari al 40% delle spese per un importo compreso tra 150.000 euro e 300.000 euro.")
+    assert _value("CAT-F2", text, 20_000) is None and _value("CAT-F2", text, 120_000) is None
+    assert _value("CAT-F2", text, 80_000)["rate_low"] == 0.6 and _value("CAT-F2", text, 200_000)["rate_low"] == 0.4
+    assert _value("CAT-F2", text, 900_000)["cap_low"] == 120_000.0
+
+
+def test_ogni_combinazione_di_righe_con_e_senza_fascia_da_una_stima_coerente():
+    import itertools
+    pool = ["Il contributo è pari al 30% delle spese.", "Il contributo è pari al 50% delle spese per programmi fino a 100.000 euro.",
+            "Il contributo è pari al 40% delle spese per un importo compreso tra 100.000 euro e 200.000 euro.",
+            "Il contributo è pari al 70% delle spese per programmi fino a 50.000 euro.", "Piccole imprese contributo 45% massimo 60%"]
+    n = 0
+    for k in range(1, 4):
+        for texts in itertools.permutations(pool, k):
+            for spend in (1_000, 50_000, 50_001, 106_000, 5_000_000):
+                v = _value("CAT-P" + "".join(str(pool.index(t)) for t in texts), "\n".join(texts), spend)
+                n += 1
+                if v:
+                    assert 0 < v["rate_low"] <= v["rate_high"] <= 1
+                    assert v["cap_low"] is None or 0 < v["cap_low"] <= v["cap_high"]
+                    assert v["evidence"] and v["assumptions"]
+    assert n == 425

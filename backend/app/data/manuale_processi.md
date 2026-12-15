@@ -655,3 +655,9 @@ Per ora QUANTO è aperto a tutti e gratuito al 100%.
 - **Tutorial**: al primo ingresso si apre un tutorial di 9 schermate (benvenuto, cliente, agevolazioni, piano, budget, confronto, candidatura, assistente, tutto pronto). Il server ricorda che è stato visto; si rivede dalla Guida.
 - **Token illimitati**: nessuna operazione scala token (`QUANTO_TOKENS_CHARGE` spento); la barra mostra «∞ Token illimitati».
 - **Confronto**: salvare il budget solo nello studio è lo standard e non dà premi. Solo chi lo pubblica per tutti (anonimo) riceve +0,5 token (una volta per cliente e bando, al massimo 10 al mese). Oggi questi premi si mettono da parte: il titolare vede per ogni iscritto quanti token avrà in più quando i token conteranno.
+
+## 31. Percentuali legate a una fascia di spesa (15 dicembre 2026)
+Un testo ufficiale può scrivere percentuali con una fascia («40% per programmi fino a 200.000 €») e altre senza («50% delle spese»).
+- **Vale la fascia in cui cade la spesa**, anche se altre righe non hanno fascia. Se la spesa non cade in nessuna fascia valgono solo le righe senza fascia; se non ce ne sono, nessuna stima.
+- **Oltre l'ultima fascia** il contributo ha un tetto. Se c'è una sola frase «fino a X €», non si sa se X è il tetto della spesa o del contributo: la stima prudente usa il primo, quella massima il secondo, e QUANTO scrive che va controllato sul bando.
+- **Messaggi**: «Non trovato» si usa solo se manca ciò che è stato chiesto. Un guasto del programma si presenta come «errore interno», con il nome del dato mancante.

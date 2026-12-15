@@ -79,10 +79,13 @@ def _guard(fn, *a, **kw):
     except (cp.ProfileError, clients.ClientError, campaigns.CampaignError) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     except KeyError as exc:
-        # Un KeyError qui è quasi sempre un dato mancante nel codice, non una pagina assente: prima diventava «Non trovato» e nascondeva il guasto.
+        # «Non trovato» è vero solo se manca proprio ciò che è stato chiesto (il codice del bando o della richiesta). Ogni altro KeyError è un guasto del
+        # programma: prima diventava anch'esso «Non trovato» e nascondeva la causa.
+        if exc.args and any(exc.args[0] is x or exc.args[0] == x for x in a):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Non trovato") from None
         log.exception("Errore interno in %s", getattr(fn, "__name__", fn))
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                            detail=f"La ricerca si è fermata per un errore interno (dato mancante: {exc}). È stato registrato: riprova tra poco.") from None
+                            detail=f"L'operazione si è fermata per un errore interno (dato mancante: {exc}). È stato registrato: riprova tra poco.") from None
 
 
 @router.get("/new-business", summary="Nuova impresa: voci di spesa, regioni e ultima ricerca salvata del lavoro attivo")

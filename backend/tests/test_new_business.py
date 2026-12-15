@@ -178,3 +178,28 @@ def test_un_errore_interno_della_ricerca_non_si_traveste_da_non_trovato(monkeypa
     r = client.post("/api/v2/new-business/search", json=ANSWERS, headers=H(cid))
     assert r.status_code == 500
     assert "errore interno" in r.json()["detail"] and "reached" in r.json()["detail"] and "Non trovato" not in r.json()["detail"]
+
+
+def test_una_candidatura_o_una_richiesta_che_non_esiste_resta_non_trovato():
+    cid = mk("Candidatura inesistente")
+    r = client.get("/api/v2/applications/BANDO-CHE-NON-ESISTE", headers=H(cid))
+    assert r.status_code == 404 and r.json()["detail"] == "Non trovato"
+
+
+def test_la_ricerca_da_106000_euro_funziona_con_un_bando_che_mescola_percentuali_con_e_senza_fascia():
+    """Il caso del 15/12: un testo ufficiale con «50% delle spese» e «40% delle spese fino a 200.000 euro» fermava tutta la ricerca (dato mancante: 'band')."""
+    from app.core import events, valuation
+    seed("CAT-MISTO", "Aprire impresa, testo misto", {"costs": ["Impianti/Macchinari/Attrezzature"], "state": "APERTO", "applicant_type": ["Impresa da costituire"]})
+    text = ("Il contributo è concesso nella misura del 50% delle spese ammissibili.\n"
+            "Il contributo è pari al 40% delle spese per programmi fino a 200.000 euro.")
+    events.save_bando_source("CAT-MISTO", "bando.pdf", text, url="https://example.test/misto.pdf", tier="UFFICIALE")
+    rows = valuation._from_texts("CAT-MISTO")["rows"]
+    assert [bool(r.get("band")) for r in rows] == [False, True]                                     # la prima riga non ha la fascia: era questo a rompere
+    with connect() as conn:
+        conn.execute("INSERT INTO requirements (bando_id, seq, kind, topic, text, criteria, origin) VALUES ('CAT-MISTO', 1, 'INFO', 'Scopo', 'Sostiene chi apre.', '[]', 'INGESTION')")
+    spend = {"attrezzature": 40000, "lavori": 20000, "software": 2000, "persone": 30000, "consulenze": 2000, "gestione": 12000}
+    cid = mk("Il caso del telefono")
+    for status, year in (("DA_COSTITUIRE", None), ("COSTITUITA", 2026)):
+        r = client.post("/api/v2/new-business/search", json={**ANSWERS, "company_status": status, "founded_year": year, "spend": spend}, headers=H(cid))
+        assert r.status_code == 200, r.text
+        assert r.json()["result"]["total_eur"] == 106000

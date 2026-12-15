@@ -137,15 +137,20 @@ def value_bando(bando_id: str, detail: Dict[str, Any], rules: Dict[str, Any], pr
             v.update({"origin": "MODELLO", "evidence": model.get("evidence", []), "model_note": model.get("note")})
             return v
     t = _from_texts(bando_id)
-    rg = benefit_extract.range_for(t["rows"], size, sum(by_cat.values()) if by_cat else None)
+    rg = benefit_extract.range_for(t["rows"], size, sum(by_cat.values()) or None)
     if rg and rg.get("over"):                              # oltre l'ultima fascia: la parte in più non riceve nulla, il contributo ha un massimo
         top = rg["over"]
+        top_txt = f"{top:,.0f}".replace(",", ".")
+        # una sola frase «50% delle spese, fino a 100.000 €» può essere il tetto della spesa o quello del contributo: la stima prudente usa il primo, il massimo il secondo
+        unclear = all(r["band"] == {"from": 0.0, "to": top} for r in t["rows"] if r.get("band"))
         return {"kind": "FONDO_PERDUTO", "origin": "TESTO", "rate_low": rg["low"], "rate_high": rg["high"], "categories": None,
-                "cap_low": round(top * rg["low"], 2), "cap_high": round(top * rg["high"], 2),
-                "assumptions": [f"Il testo ufficiale ammette programmi fino a {top:,.0f} €: le spese oltre non ricevono contributo.".replace(",", ".")],
+                "cap_low": round(top * rg["low"], 2), "cap_high": top if unclear else round(top * rg["high"], 2),
+                "assumptions": [(f"Il testo ufficiale scrive la percentuale «fino a» {top_txt} €: la stima prudente conta il contributo solo su quella spesa, il massimo lo legge come tetto del contributo. Va controllato sul bando."
+                                 if unclear else f"Il testo ufficiale ammette programmi fino a {top_txt} €: le spese oltre non ricevono contributo.")],
                 "evidence": [{"text": r["text"], "url": r.get("url")} for r in rg["rows"][:4]]}
-    if rg and any(r.get("band") for r in rg["rows"]):
-        b = rg["rows"][0]["band"]
+    bands = [r.get("band") for r in rg["rows"]] if rg else []
+    if bands and bands[0] and all(b == bands[0] for b in bands):      # solo se TUTTE le righe hanno la stessa fascia: mescolate, la prima può non averla
+        b = bands[0]
         return {"kind": "FONDO_PERDUTO", "origin": "TESTO", "rate_low": rg["low"], "rate_high": rg["high"], "categories": None, "cap_low": None, "cap_high": None,
                 "assumptions": [(f"Percentuale della fascia di spesa da {b['from']:,.0f} a {b['to']:,.0f} €" if b["from"] else f"Percentuale per programmi fino a {b['to']:,.0f} €").replace(",", ".")
                                 + ", come scrive il testo ufficiale."],
