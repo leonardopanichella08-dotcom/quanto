@@ -45,6 +45,19 @@ jobs:
       - run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
       - run: python -m pytest -ra
 
+  manuale-aggiornato:
+    name: Ogni modifica della logica sta nel manuale (da lì entra in dossier e riassunto)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - env:
+          PRIMA: ${{ github.event.before }}
+        run: bash .github/manuale_aggiornato.sh
+
   build-frontend:
     name: Frontend build
     runs-on: ubuntu-24.04

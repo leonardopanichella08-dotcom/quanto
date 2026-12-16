@@ -21,7 +21,7 @@ backend/app/core/            logica: matching (giudizio dei bandi), relevance (t
                              budget sì/no), catalog_meta (schede del catalogo), pipeline (studio di un bando), measures (agevolazioni sul lavoro),
                              allocation_engine (MILP), budget_basis + company_profile (spese dell'impresa), valuation, registry/merkle, fonte_c (documenti)
 backend/app/data/            catalogo curato, manuale_processi.md, PDF dei documenti
-backend/tests/               pytest (799 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
+backend/tests/               pytest (805 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
 frontend/src/App.jsx         navigazione e collegamenti tra pagine
 frontend/src/components/     una pagina per file: AllocationView, Agevolazioni, BudgetCanvas, Confronto, BandiLibrary, Landing (homepage)…
 frontend/src/lib/            api.js (tutte le chiamate), format.js, nav.js, idleReason.js
@@ -43,9 +43,9 @@ cd frontend && npm install
 npm run dev                                                          # http://localhost:5173, /api inoltrato a :8000
 npm run build                                                        # su Windows anche: node node_modules/vite/bin/vite.js build
 
-# documenti (dopo modifiche rilevanti, aggiornare il numero di test in docs/dossier/facts.json e docs/riassunto/build_riassunto.py)
-cd docs/dossier && python build_dossier.py
-cd docs/riassunto && python build_riassunto.py                       # poi copiare i due PDF in backend/app/data/docs/
+# documenti: il server li genera al momento (app/core/documents.py); questi comandi rifanno solo le copie salvate e la versione riservata
+backend/.venv/Scripts/python docs/dossier/build_dossier.py
+backend/.venv/Scripts/python docs/riassunto/build_riassunto.py
 ```
 Variabili d'ambiente: vedi `.env.example` (radice) e `backend/.env.example`. In locale nulla è obbligatorio tranne `QUANTO_PII_KEY` e `QUANTO_FILE_KEY`
 per caricare documenti. Utenti di prova locali: solo su localhost, mai in produzione.
@@ -79,7 +79,7 @@ per caricare documenti. Utenti di prova locali: solo su localhost, mai in produz
   da «Chiedi a QUANTO» (`lib/faqSearch.js`: confronto di parole, nessun modello).
 - **Codice**: Python con type hint e docstring che spiegano il *perché*; React a funzioni con hook; chiamate solo via `frontend/src/lib/api.js`.
 - Ogni correzione di logica porta un **test** in `backend/tests/` (i test raccontano il caso: `test_un_bando_di_un_comune_fuori_regione_non_si_propone…`).
-- Documentare i cambi di comportamento in `backend/app/data/manuale_processi.md` (sezione numerata) e, se rilevanti, in `docs/agenti/I_tre_agenti.md`.
+- Documentare **ogni** cambio di logica in `backend/app/data/manuale_processi.md` con un capitolo numerato «## N. Titolo (data)»: da lì entra da solo in dossier e riassunto, e il CI (`manuale-aggiornato`) fallisce se manca (modifiche senza effetti: `[senza manuale]` nel commit). Se rilevanti, anche in `docs/agenti/I_tre_agenti.md`.
 - Commit in italiano, frase che dice cosa cambia per l'utente; ultima riga `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Mai committare segreti, `.env`, chiavi, dati di clienti reali. I documenti di prova sono sintetici (`backend/scripts/make_sample_company.py`).
 

@@ -6,8 +6,9 @@ import { TUTORIALS } from '../data/tutorials'
 import { BookOpen } from 'lucide-react'
 import { PageHead } from './ui'
 import MerkleLab from './MerkleLab'
+import QuantoDocs from './QuantoDocs'
 
-const SECTIONS = [['video', 'Video'], ['percorso', 'Percorso rapido'], ['merkle', 'Merkle Root passo passo'], ['funzioni', 'Ogni funzione, con un esempio'], ['glossario', 'Glossario']]
+const SECTIONS = [['video', 'Video'], ['percorso', 'Percorso rapido'], ['merkle', 'Merkle Root passo passo'], ['funzioni', 'Ogni funzione, con un esempio'], ['glossario', 'Glossario'], ['documenti', 'Documenti']]
 
 function Quickstart() {
   const nav = useNav()
@@ -115,6 +116,7 @@ export default function Guida({ anchor }) {
       {section === 'merkle' && <MerkleLab />}
       {section === 'funzioni' && <Functions />}
       {section === 'glossario' && <Glossary />}
+      {section === 'documenti' && <QuantoDocs />}
     </div>
   )
 }

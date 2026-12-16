@@ -660,4 +660,13 @@ Per ora QUANTO è aperto a tutti e gratuito al 100%.
 Un testo ufficiale può scrivere percentuali con una fascia («40% per programmi fino a 200.000 €») e altre senza («50% delle spese»).
 - **Vale la fascia in cui cade la spesa**, anche se altre righe non hanno fascia. Se la spesa non cade in nessuna fascia valgono solo le righe senza fascia; se non ce ne sono, nessuna stima.
 - **Oltre l'ultima fascia** il contributo ha un tetto. Se c'è una sola frase «fino a X €», non si sa se X è il tetto della spesa o del contributo: la stima prudente usa il primo, quella massima il secondo, e QUANTO scrive che va controllato sul bando.
+- **Contributo di zero euro**: se il calcolo dà zero, in «Nuova impresa» non si mostra nessuna cifra.
 - **Messaggi**: «Non trovato» si usa solo se manca ciò che è stato chiesto. Un guasto del programma si presenta come «errore interno», con il nome del dato mancante.
+
+## 32. Riassunto e dossier sempre aggiornati (16 dicembre 2026)
+Il riassunto e il dossier non sono più file preparati a mano: QUANTO li genera quando qualcuno li scarica.
+- **Dove**: Guida → Documenti per tutti; Quartier Generale → Manuale per il titolare. È lo stesso documento.
+- **Cosa si aggiorna da solo**: la data, i numeri del sistema e del catalogo e i capitoli nuovi di questo manuale. Il dossier riporta il capitolo intero, il riassunto i titoli degli ultimi quattro.
+- **Cosa serve da una persona**: ogni modifica della logica va scritta qui. Se manca, il controllo su GitHub lo segnala con un errore.
+- **Se qualcosa non va**: si scarica l'ultima copia salvata e il nome del file lo dice («copia_salvata»).
+- **Cosa non c'è**: quanti studi, clienti e calcoli ha QUANTO non si scrive nei documenti, perché li leggono tutti.

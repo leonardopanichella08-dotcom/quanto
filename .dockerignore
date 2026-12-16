@@ -10,7 +10,11 @@
 **/*.log
 **/*.pyc
 backend/.localdb
-backend/tests
 frontend/dist
-docs
+# del testo dei documenti servono solo dossier e riassunto (app/core/documents.py)
+docs/*
+!docs/dossier
+!docs/riassunto
+**/docs/**/*.pdf
+!backend/app/data/docs/*.pdf
 documenti_di_prova

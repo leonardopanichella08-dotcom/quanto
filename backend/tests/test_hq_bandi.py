@@ -421,5 +421,5 @@ def test_hq_serves_the_summary_and_the_dossier_as_pdf():
     assert [f["key"] for f in listing] == ["riassunto", "dossier"]
     for f in listing:
         r = client.get(f"/api/v2/hq/files/{f['key']}.pdf", headers=hq_headers())
-        assert r.status_code == 200 and r.content.startswith(b"%PDF") and f["filename"] in r.headers["content-disposition"]
+        assert r.status_code == 200 and r.content.startswith(b"%PDF") and "copia_salvata" not in r.headers["content-disposition"]
     assert client.get("/api/v2/hq/files/altro.pdf", headers=hq_headers()).status_code == 404

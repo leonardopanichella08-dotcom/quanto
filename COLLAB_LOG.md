@@ -10,6 +10,10 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-16 · Riassunto e dossier si generano da soli, anche nella Guida
+- `core/documents.py` li costruisce al download da `docs/` + manuale + numeri vivi (solo catalogo e codice); rotte `/documents` (tutti) e `/hq/files` (titolare); font DejaVu nel repository. Manuale §32.
+- CI `manuale-aggiornato`: se cambia `backend/app/core` senza un capitolo nel manuale, errore (`[senza manuale]` nel commit per le modifiche senza effetti).
+
 ### 2026-12-15 — «Nuova impresa» non si ferma più (dato mancante: 'band')
 - Un testo ufficiale con percentuali con e senza fascia di spesa fermava tutta la ricerca: `benefit_extract.range_for` e `valuation.value_bando` corretti. Una sola fascia ora limita il contributo (prima 50% «fino a 100.000 €» su 1.000.000 € dava 500.000 €). Manuale §31.
 - `applications._guard`: 404 solo se manca il codice chiesto, il resto è 500 con il nome del dato. 5 test nuovi.

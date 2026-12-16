@@ -1,1 +1,15 @@
-{"tests": 723, "endpoints": 231, "migrations": 26, "tables": 44, "catalog_total": 785, "catalog_open": 573, "catalog_undated": 209, "bandi": 794, "studied": 6, "rules": 92, "requirements": 5399, "sources": 118, "files": 120, "db_mb": "112,7", "events": 396, "runs": 23, "documents": 128, "tests_note": "Suite completa verde in locale il 10 dicembre 2026 (723 su 723); la stessa suite gira a ogni pubblicazione su GitHub", "tests_short": "suite completa verde il 10/12"}
+{
+ "tests": 805,
+ "endpoints": 231,
+ "migrations": 26,
+ "tables": 44,
+ "catalog_total": 785,
+ "catalog_open": 573,
+ "catalog_undated": 209,
+ "bandi": 794,
+ "studied": 6,
+ "rules": 92,
+ "requirements": 5399,
+ "sources": 118,
+ "online_on": "4 ottobre 2026"
+}

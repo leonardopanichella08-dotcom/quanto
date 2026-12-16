@@ -19,18 +19,13 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, PageBreak, PageTemplate, Paragraph, Preformatted, Spacer, Table, TableStyle)
 
 from app.core.criteria_catalog import CRITERIA_TITLES  # noqa: E402
 
-WIN = Path("C:/Windows/Fonts")
-pdfmetrics.registerFont(TTFont("Body", str(WIN / "segoeui.ttf")))
-pdfmetrics.registerFont(TTFont("Body-B", str(WIN / "segoeuib.ttf")))
-pdfmetrics.registerFont(TTFont("Body-I", str(WIN / "segoeuii.ttf")))
-pdfmetrics.registerFont(TTFont("Mono", str(WIN / "consola.ttf")))
-pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-B", italic="Body-I", boldItalic="Body-B")
+from app.core import documents  # noqa: E402
+
+documents.register_fonts()
 
 INK, MUTE, BRAND, LINE = colors.HexColor("#15150f"), colors.HexColor("#5d5d52"), colors.HexColor("#8a7d00"), colors.HexColor("#d9d9cf")
 OK, WARN, TODO = colors.HexColor("#1b7a45"), colors.HexColor("#b36b00"), colors.HexColor("#a32a2a")
@@ -51,6 +46,7 @@ S = {
 BADGE = {"FATTO": OK, "PARZIALE": WARN, "DA FARE": TODO, "VISIONE": MUTE, "DECISIONE": BRAND}
 
 story: list = []
+FACTS: dict = {}                 # i numeri: li passa chi genera il documento
 
 
 def esc(t: str) -> str:
@@ -95,29 +91,72 @@ def page_decor(canv, doc):
     canv.saveState()
     canv.setFont("Body", 7.5)
     canv.setFillColor(MUTE)
-    canv.drawString(18 * mm, 10 * mm, "QUANTO v5.0 — Documento completo · 7 dicembre 2026")
+    canv.drawString(18 * mm, 10 * mm, f"QUANTO v5.0 — Documento completo · aggiornato al {FACTS.get('today', '')}")
     canv.drawRightString(A4[0] - 18 * mm, 10 * mm, f"pag. {doc.page}")
     canv.restoreState()
 
 
-from content import build  # noqa: E402  (il testo vive in content.py)
+def _content():
+    """Il testo vive in content.py, accanto a questo file."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("quanto_doc_content", Path(__file__).with_name("content.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
-def write(out: Path) -> None:
-    doc = BaseDocTemplate(str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm, title="QUANTO v5.0 — Documento completo",
+
+def recent_changes() -> None:
+    """I capitoli del manuale scritti dopo il testo di base: ogni modifica della logica entra nel dossier senza riscriverlo."""
+    for ch in documents.chapters(after=documents.BASE_CHAPTER):
+        H3(f"31.{ch['n']} {ch['title']}" + (f" ({ch['date']})" if ch["date"] else ""))
+        rows: list = []
+        for ln in [*ch["lines"], ""]:
+            ln = ln.strip()
+            if ln.startswith("|"):
+                cells = [x.strip() for x in ln.strip("|").split("|")]
+                if not all(set(x) <= set(":-") for x in cells):
+                    rows.append(cells)
+                continue
+            if rows:
+                T(rows, [170 / len(rows[0])] * len(rows[0]))
+                rows = []
+            if ln.startswith(("- ", "* ")):
+                B([ln[2:]])
+            elif ln:
+                P(ln.lstrip("#> "))
+
+
+def write(out, extra=None) -> None:
+    story.clear()
+    _content().build(_Self())
+    if extra:
+        extra.build(_Self())
+    doc = BaseDocTemplate(out if hasattr(out, "write") else str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm, title="QUANTO v5.0 — Documento completo",
                           author="QUANTO", subject="Un motore di dati, regole e calcolo per gli incentivi pubblici")
     doc.addPageTemplates([PageTemplate(id="p", frames=[Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")], onPage=page_decor)])
     doc.build(story)
-    print(out)
 
 
-if __name__ == "__main__":
-    build(sys.modules[__name__])
-    write(ROOT / "docs" / "dossier" / "QUANTO_v4_2_documento_completo.pdf")
+class _Self:
+    """Questo modulo visto come oggetto: il server lo carica senza registrarlo tra i moduli importati."""
+
+    def __getattr__(self, name):
+        return globals()[name]
+
+
+def render(out, facts: dict) -> None:
+    FACTS.update(facts)
+    write(out)
+
+
+if __name__ == "__main__":                        # copie salvate: servono solo se il server non riesce a generare il documento, e per la versione riservata
+    FACTS.update(documents.facts(live=False))
+    for path in (ROOT / "docs" / "dossier" / "QUANTO_v4_2_documento_completo.pdf", documents.FILES["dossier"]["saved"]):
+        write(path)
+        print(path)
     private = ROOT / "docs" / "riservato"
     if (private / "strategia.py").exists():
         sys.path.insert(0, str(private))
         import strategia
-        story.clear()
-        build(sys.modules[__name__])
-        strategia.build(sys.modules[__name__])
-        write(private / "QUANTO_dossier_v5_RISERVATO.pdf")
+        write(private / "QUANTO_dossier_v5_RISERVATO.pdf", strategia)
+        print(private / "QUANTO_dossier_v5_RISERVATO.pdf")

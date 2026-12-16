@@ -7,6 +7,7 @@ Uso:  python docs/riassunto/build_riassunto.py   (dalla radice del repository)
 """
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -15,19 +16,16 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import BaseDocTemplate, Flowable, Frame, KeepTogether, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import BaseDocTemplate, CondPageBreak, Flowable, Frame, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
 ROOT = Path(__file__).resolve().parents[2]
-WIN = Path("C:/Windows/Fonts")
-try:
-    pdfmetrics.registerFont(TTFont("Body", str(WIN / "segoeui.ttf")))
-    pdfmetrics.registerFont(TTFont("Body-B", str(WIN / "segoeuib.ttf")))
-    pdfmetrics.registerFont(TTFont("Body-I", str(WIN / "segoeuii.ttf")))
-    pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-B", italic="Body-I", boldItalic="Body-B")
-    F, FB, FI = "Body", "Body-B", "Body-I"
-except Exception:                                      # fuori da Windows: caratteri standard
-    F, FB, FI = "Helvetica", "Helvetica-Bold", "Helvetica-Oblique"
+sys.path.insert(0, str(ROOT / "backend"))
+
+from app.core import documents  # noqa: E402
+
+documents.register_fonts()
+F, FB, FI = "Body", "Body-B", "Body-I"
+FACTS: dict = {}                 # i numeri: li passa chi genera il documento
 
 INK = colors.HexColor("#1a1a17")
 MUTE = colors.HexColor("#5b5b52")
@@ -38,21 +36,21 @@ YEL_PALE = colors.HexColor("#fffbe0")
 PAPER = colors.HexColor("#faf9f4")
 
 S = {
-    "title": ParagraphStyle("title", fontName=FB, fontSize=30, leading=34, textColor=INK, spaceAfter=4),
-    "sub": ParagraphStyle("sub", fontName=F, fontSize=13.5, leading=19, textColor=MUTE, spaceAfter=14),
-    "h1": ParagraphStyle("h1", fontName=FB, fontSize=17, leading=21, textColor=INK, spaceBefore=4, spaceAfter=8, keepWithNext=1),
-    "h2": ParagraphStyle("h2", fontName=FB, fontSize=11.5, leading=15, textColor=INK, spaceBefore=8, spaceAfter=3, keepWithNext=1),
-    "p": ParagraphStyle("p", fontName=F, fontSize=10.4, leading=15, textColor=INK, spaceAfter=7, alignment=TA_LEFT),
-    "lead": ParagraphStyle("lead", fontName=F, fontSize=12.4, leading=18.5, textColor=INK, spaceAfter=10),
-    "small": ParagraphStyle("small", fontName=F, fontSize=8.8, leading=12.2, textColor=MUTE, spaceAfter=4),
-    "cell": ParagraphStyle("cell", fontName=F, fontSize=9.6, leading=13.4, textColor=INK),
-    "cellb": ParagraphStyle("cellb", fontName=FB, fontSize=9.6, leading=13.4, textColor=INK),
-    "card_t": ParagraphStyle("card_t", fontName=FB, fontSize=11, leading=14, textColor=INK, spaceAfter=3),
-    "card_p": ParagraphStyle("card_p", fontName=F, fontSize=9.4, leading=13, textColor=INK, spaceAfter=3),
-    "card_g": ParagraphStyle("card_g", fontName=FI, fontSize=9.2, leading=12.6, textColor=MUTE),
-    "num": ParagraphStyle("num", fontName=FB, fontSize=20, leading=22, textColor=INK),
-    "numl": ParagraphStyle("numl", fontName=F, fontSize=8.8, leading=11.5, textColor=MUTE),
-    "bullet": ParagraphStyle("bullet", fontName=F, fontSize=10.4, leading=14.6, textColor=INK, leftIndent=13, bulletIndent=2, spaceAfter=4),
+    "title": ParagraphStyle("title", fontName=FB, fontSize=28.50, leading=32.30, textColor=INK, spaceAfter=4),
+    "sub": ParagraphStyle("sub", fontName=F, fontSize=12.82, leading=18.05, textColor=MUTE, spaceAfter=14),
+    "h1": ParagraphStyle("h1", fontName=FB, fontSize=16.15, leading=19.95, textColor=INK, spaceBefore=4, spaceAfter=8, keepWithNext=1),
+    "h2": ParagraphStyle("h2", fontName=FB, fontSize=10.92, leading=14.25, textColor=INK, spaceBefore=8, spaceAfter=3, keepWithNext=1),
+    "p": ParagraphStyle("p", fontName=F, fontSize=9.88, leading=14.25, textColor=INK, spaceAfter=7, alignment=TA_LEFT),
+    "lead": ParagraphStyle("lead", fontName=F, fontSize=11.78, leading=17.57, textColor=INK, spaceAfter=10),
+    "small": ParagraphStyle("small", fontName=F, fontSize=8.36, leading=11.59, textColor=MUTE, spaceAfter=4),
+    "cell": ParagraphStyle("cell", fontName=F, fontSize=9.12, leading=12.73, textColor=INK),
+    "cellb": ParagraphStyle("cellb", fontName=FB, fontSize=9.12, leading=12.73, textColor=INK),
+    "card_t": ParagraphStyle("card_t", fontName=FB, fontSize=10.45, leading=13.30, textColor=INK, spaceAfter=3),
+    "card_p": ParagraphStyle("card_p", fontName=F, fontSize=8.93, leading=12.35, textColor=INK, spaceAfter=3),
+    "card_g": ParagraphStyle("card_g", fontName=FI, fontSize=8.74, leading=11.97, textColor=MUTE),
+    "num": ParagraphStyle("num", fontName=FB, fontSize=19.00, leading=20.90, textColor=INK),
+    "numl": ParagraphStyle("numl", fontName=F, fontSize=8.36, leading=10.92, textColor=MUTE),
+    "bullet": ParagraphStyle("bullet", fontName=F, fontSize=9.88, leading=13.87, textColor=INK, leftIndent=13, bulletIndent=2, spaceAfter=4),
 }
 story: list = []
 W = A4[0] - 40 * mm
@@ -92,10 +90,10 @@ class Flow(Flowable):
             for ln in _wrap(title, FB, 8.2, bw - 4 * mm):
                 c.drawString(x + 2 * mm, y, ln)
                 y -= 3.6 * mm
-            c.setFont(F, 7.2)
+            c.setFont(F, 6.8)
             c.setFillColor(MUTE)
             y -= 1 * mm
-            for ln in _wrap(text, F, 7.2, bw - 4 * mm)[:9]:
+            for ln in _wrap(text, F, 6.8, bw - 4 * mm)[:15]:
                 c.drawString(x + 2 * mm, y, ln)
                 y -= 3.1 * mm
             if i < n - 1:
@@ -183,12 +181,12 @@ def decor(c, doc):
     c.drawString(20 * mm, 11 * mm, "QUANTO")
     c.setFont(F, 8)
     c.setFillColor(MUTE)
-    c.drawString(34 * mm, 11 * mm, "Riassunto · 7 dicembre 2026")
+    c.drawString(34 * mm, 11 * mm, f"Riassunto · aggiornato al {FACTS['today']}")
     c.drawRightString(A4[0] - 20 * mm, 11 * mm, f"{doc.page}")
     c.restoreState()
 
 
-def build() -> Path:
+def build(out) -> None:
     # ------------------------------------------------------------------ 1. copertina e in breve
     SP(26)
     story.append(Paragraph("QUANTO", ParagraphStyle("brand", fontName=FB, fontSize=13, leading=16, textColor=MUTE, spaceAfter=10)))
@@ -212,8 +210,8 @@ def build() -> Path:
        "<b>Consulenti e boutique di finanza agevolata</b> che costruiscono budget e piani di allocazione e hanno bisogno di ripetibilità e di una fonte per ogni cifra.",
        "<b>Direttori finanziari e consulenti d'impresa</b> che pianificano più fondi insieme per l'azienda che seguono e vogliono sapere chi paga cosa lungo l'anno."])
     SP(4)
-    kpis([("60", "regole applicate a ogni voce di budget"), ("8", "bandi con un modello di calcolo curato a mano"), ("90", "fonti ufficiali dei bandi, controllate ogni notte"), ("723", "test automatici scritti per il sistema")])
-    story.append(PageBreak())
+    kpis([("60", "regole applicate a ogni voce di budget"), ("8", "bandi con un modello di calcolo curato a mano"), ("90", "fonti ufficiali dei bandi, controllate ogni notte"), (str(FACTS["tests"]), "test automatici scritti per il sistema")])
+    story.append(CondPageBreak(95 * mm))            # pagina nuova solo se ne resta poca: il testo cresce da solo e non deve lasciare pagine vuote
 
     # ------------------------------------------------------------------ 2. come lavora
     H1("Come lavora")
@@ -223,7 +221,7 @@ def build() -> Path:
                        ("Stima dell'anno", "Dall'ultimo bilancio si stimano spese e ricavi dell'anno da pianificare."),
                        ("Bandi adatti", "Per ogni bando: può partecipare? quanto vale in euro? cosa va adeguato?"),
                        ("Piano e potenziale", "Tutti i bandi insieme, senza doppioni: il massimo teorico e il piano voce per voce."),
-                       ("Budget e controllo", "Il budget costruito sull'azienda (persone, spese per voce, investimenti), controllato voce per voce con 60 regole e ricavato anche dall'allocazione, bando per bando."),
+                       ("Budget e controllo", "Il budget nasce dai dati dell'azienda e si controlla voce per voce con 60 regole."),
                        ("Impronta firmata", "Il risultato lascia un'impronta verificabile da chi controlla.")], W))
     SP(8)
     H2("In concreto")
@@ -241,7 +239,7 @@ def build() -> Path:
            "Si scrive nella chat cosa si vuole fare, o si sceglie un suggerimento: l'assistente esegue i passaggi, chiede solo i dati che mancano e spiega cos'è ogni dato, perché serve e dove si trova."]], [W / 2, W / 2], zebra=False)
     H2("Dove interviene il calcolo e dove no")
     P("Tutti i numeri sono calcolati con regole fisse e aritmetica esatta, mai stimati da un modello linguistico; le regole dei bandi si leggono dai testi ufficiali, ognuna legata alla frase da cui nasce.")
-    story.append(PageBreak())
+    story.append(CondPageBreak(95 * mm))            # pagina nuova solo se ne resta poca: il testo cresce da solo e non deve lasciare pagine vuote
 
     # ------------------------------------------------------------------ 3-4. gli strumenti
     H1("Gli strumenti")
@@ -256,7 +254,7 @@ def build() -> Path:
            ("Assistente guidato", "Una chat che esegue al posto dell'utente i passaggi in cui servono dati: cambia pagina, salva, calcola e, quando serve un valore, lo chiede spiegando cos'è e dove si trova.", "meno clic e nessuna dimenticanza, senza inventare nulla"),
            ("Manuale e guida", "Un manuale dei processi in parole semplici (con PDF), una guida in ogni pagina e la spiegazione dei 60 criteri con esempi.", "ogni funzione spiegata, con esempi veri"),
            ("Dietro le quinte", "Il team di QUANTO tiene aggiornati catalogo, regole dei bandi e tabelle ufficiali (contratti collettivi, aliquote) da un'area riservata, con la fonte di ogni valore.", "dati sempre aggiornati e verificabili alla fonte")])
-    story.append(PageBreak())
+    story.append(CondPageBreak(95 * mm))            # pagina nuova solo se ne resta poca: il testo cresce da solo e non deve lasciare pagine vuote
 
     # ------------------------------------------------------------------ 5. valore aggiunto
     H1("Il valore per uno studio")
@@ -278,7 +276,7 @@ def build() -> Path:
        "<b>Costo:</b> il lavoro è libero; i token servono per il piano (da 2 a 4,8), per consegnare un budget (da 1 a 2) e per un bando nuovo (3)."])
     SP(4)
     P("<b>Privacy.</b> I documenti del cliente sono cifrati; nomi, codici fiscali e IBAN diventano codici che non si possono invertire; i dati di ogni cliente sono separati dagli altri. I template di budget condivisi non contengono ragione sociale né partita IVA e si usano solo in gruppi di almeno tre.", "small")
-    story.append(PageBreak())
+    story.append(CondPageBreak(95 * mm))            # pagina nuova solo se ne resta poca: il testo cresce da solo e non deve lasciare pagine vuote
 
     # ------------------------------------------------------------------ 6. fiducia e limiti
     H1("Fiducia e limiti")
@@ -296,10 +294,12 @@ def build() -> Path:
     H2("A che punto è")
     P("Il motore, i 60 controlli, l'allocazione, il budget, il Confronto, il registro firmato e l'assistente sono realizzati e provati con test automatici. Non sono ancora state presentate pratiche reali tramite QUANTO: per questo non esiste una percentuale di successo e il documento non ne dichiara nessuna. "
       "L'aggiornamento di catalogo, regole e tabelle ufficiali è un lavoro continuo del team di QUANTO.")
+    H2("Le ultime novità")
+    B([f"<b>{ch['title']}</b>" + (f" ({ch['date']})" if ch["date"] else "") for ch in documents.chapters(after=documents.BASE_CHAPTER)[-4:]])
     H2("Dove va QUANTO")
     P("<b>Un motore, due mercati.</b> Quello che leggi qui è <b>QUANTO Professional</b>. Lo stesso motore potrà servire anche i fornitori che vendono alle imprese (<b>QUANTO Supply</b>, da validare). I dati che uno studio carica non alimentano quelle campagne. "
       "Per gli studi la direzione è chiara: ogni studio avrà il suo motore privato, che impara solo dai propri clienti e dai propri esiti.")
-    story.append(PageBreak())
+    story.append(CondPageBreak(95 * mm))            # pagina nuova solo se ne resta poca: il testo cresce da solo e non deve lasciare pagine vuote
 
     # ------------------------------------------------------------------ domande frequenti
     H1("Le domande che fa uno studio")
@@ -311,7 +311,7 @@ def build() -> Path:
                    ("Cosa non devo aspettarmi?", "Una candidatura già pronta da firmare, una previsione sull'esito del bando o un importo per un bando di cui nessuna fonte ufficiale dichiara la percentuale.")]:
         H2(q)
         P(ans)
-    story.append(PageBreak())
+    story.append(CondPageBreak(95 * mm))            # pagina nuova solo se ne resta poca: il testo cresce da solo e non deve lasciare pagine vuote
 
     # ------------------------------------------------------------------ 7. un caso
     H1("Un caso di prova")
@@ -329,13 +329,19 @@ def build() -> Path:
     bar()
     story.append(Paragraph("<b>QUANTO</b> · un motore di dati, regole e calcolo per gli incentivi pubblici · quanto-641224983400.europe-west1.run.app", S["small"]))
 
-    out = ROOT / "docs" / "riassunto" / "QUANTO_riassunto.pdf"
-    doc = BaseDocTemplate(str(out), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=20 * mm, title="QUANTO — Riassunto", author="QUANTO",
+    doc = BaseDocTemplate(out if hasattr(out, "write") else str(out), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=20 * mm, title="QUANTO — Riassunto", author="QUANTO",
                           subject="Cosa fa QUANTO, come lavora, strumenti e valore per gli studi")
     doc.addPageTemplates([PageTemplate(id="p", frames=[Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")], onPage=decor)])
     doc.build(story)
-    return out
 
 
-if __name__ == "__main__":
-    print(build())
+def render(out, facts: dict) -> None:
+    FACTS.update(facts)
+    story.clear()
+    build(out)
+
+
+if __name__ == "__main__":                        # copie salvate: servono solo se il server non riesce a generare il documento
+    for path in (ROOT / "docs" / "riassunto" / "QUANTO_riassunto.pdf", documents.FILES["riassunto"]["saved"]):
+        render(path, documents.facts(live=False))
+        print(path)
