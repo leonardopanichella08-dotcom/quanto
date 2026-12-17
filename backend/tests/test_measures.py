@@ -49,7 +49,7 @@ def test_the_best_exoneration_is_chosen_not_summed():
 
 def test_every_measure_has_a_source_and_a_verification_level():
     for m in measures.MEASURES:
-        assert m["source"]["label"] and m["verified"] in ("SECONDARIA", "DA_VERIFICARE")
+        assert m["source"]["label"] and m["verified"] in ("CIRCOLARE", "SECONDARIA", "DA_VERIFICARE")
         if m["verified"] == "DA_VERIFICARE":
             assert m.get("cap_month_eur") is None                                                       # niente importi mensili inventati dove non c'è una fonte letta
     out = measures.for_company(PROFILE, D)
@@ -156,3 +156,14 @@ def test_the_chosen_measures_are_saved_per_work_so_the_allocation_can_use_them()
 def test_a_conversion_of_an_existing_contract_is_flagged_so_it_is_never_offered_as_a_new_hire():
     items = {i["id"]: i for f in measures.for_company(PROFILE, D)["families"] for i in f["items"]}
     assert items["BONUS_STABILIZZAZIONE_2026"]["existing_contract"] is True and items["BONUS_GIOVANI_2026"]["existing_contract"] is False
+
+
+def test_la_decontribuzione_sud_vale_per_chi_era_gia_assunto_e_non_entra_nei_totali():
+    """Circolare INPS 32/2025: 20% nel 2026, fino a 125 € al mese, solo contratti a tempo indeterminato già in corso al 31 dicembre dell'anno prima, otto regioni, non più di 250 dipendenti."""
+    m = measures.BY_ID["DECONTRIBUZIONE_SUD"]
+    assert "125 €" in m["tagline"] and "31 dicembre 2025" in m["tagline"] and "non vale per chi si assume quest'anno" in m["contract"]
+    here = ev("DECONTRIBUZIONE_SUD")
+    assert here["status"] == "DA_VERIFICARE" and any("già assunte" in c["label"] for c in here["to_check"]) and any("de minimis" in c["label"] for c in here["to_check"])
+    assert ev("DECONTRIBUZIONE_SUD", region="Lombardia")["status"] == ev("DECONTRIBUZIONE_SUD", employees=300)["status"] == ev("DECONTRIBUZIONE_SUD", durc_regular=False)["status"] == "NON_APPLICABILE"
+    assert any("otto regioni" in c["label"] for c in ev("DECONTRIBUZIONE_SUD", region="Marche")["to_check"])
+    assert measures.value_per_hire(m, PROFILE) is None and all(x["id"] != "DECONTRIBUZIONE_SUD" for x in measures.best_for_hires(PROFILE, 2, D))

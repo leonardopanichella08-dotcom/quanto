@@ -120,3 +120,24 @@ def test_old_harvested_entries_with_a_bad_title_are_discarded_but_studied_ones_n
     with connect() as conn:
         st = {r["bando_id"]: r["extraction_status"] for r in conn.execute("SELECT bando_id, extraction_status FROM bandi").fetchall()}
     assert st == {"CAT-BAD-1": "REJECTED", "CAT-GOOD-1": "NOT_STARTED", "CAT-OLD-1": "NOT_STARTED", "CAT-STUDIED-1": "COMPLETED"}
+
+
+def test_un_bando_della_provincia_di_trento_non_vale_a_bolzano():
+    """Le due province autonome hanno bandi e regole proprie: la regione è la stessa, il territorio no. Prima contavano come uno solo."""
+    from app.core import catalog_meta, matching, relevance
+    from app.core.db import connect
+    assert relevance.only_province("Provincia autonoma di Trento: contributi alle PMI") == relevance.only_province("Contributi alle imprese trentine") == "TN"
+    assert relevance.only_province("Provincia autonoma di Bolzano - Alto Adige") == relevance.only_province("Südtirol: Förderung") == "BZ"
+    assert relevance.only_province("Regione Trentino-Alto Adige/Südtirol") is relevance.only_province("Camere di commercio di Trento e Bolzano") is relevance.only_province("Bando di Verona") is None
+    base = {"region": "Trentino-Alto Adige", "ateco_code": "25.11", "size": {"code": "SMALL", "is_sme": True}}
+    tn, bz = {**base, "province": "TN"}, {**base, "province": "BZ"}
+    bando = {"name": "Contributi agli investimenti delle PMI", "issuer": "Provincia autonoma di Trento"}
+    assert relevance.text_fails(bando["name"], bando["issuer"], "", tn) == [] and "la tua sede è in provincia di Bolzano" in relevance.text_fails(bando["name"], bando["issuer"], "", bz)[0]["detail"]
+    assert relevance.text_fails("Bando per le PMI", "Regione Trentino-Alto Adige", "", bz) == []
+    esito = {k: matching.relevance_checks("X", bando, p) for k, p in (("tn", tn), ("bz", bz), ("?", base))}
+    assert [esito[k][0][0]["result"] for k in ("tn", "bz", "?")] == ["OK", "FAIL", "UNKNOWN"] and esito["?"][1] == ["province"] and esito["tn"][1] == []
+    with connect() as conn:
+        conn.execute("INSERT INTO bandi (bando_id, name, issuer, source_url, catalog_status, extraction_status, deadline) VALUES (?,?,?,?,?,?,?)",
+                     ("CAT-TRENTO", bando["name"], bando["issuer"], "https://example.test/trento", "CATALOGED", "NOT_STARTED", "2099-12-31"))
+    visti = {k: {x["bando_id"]: x for x in catalog_meta.rank_for_profile(p, {"MACHINERY": 50000.0}, limit=5000)["items"]}.get("CAT-TRENTO") for k, p in (("tn", tn), ("bz", bz), ("?", base))}
+    assert visti["bz"] is None and "provincia" not in visti["tn"]["to_check"] and "provincia" in visti["?"]["to_check"]

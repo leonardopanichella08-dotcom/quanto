@@ -62,7 +62,7 @@ def confirm_bando(bando_id: str, http: Request) -> dict:
 def extract_rules(request: ExtractionRequest, background: BackgroundTasks, http: Request) -> dict:
     timer = events.Timer()
     if not request.source_text and not request.ai_passes:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Fornire source_text e/o ai_passes")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Carica il testo del bando da leggere")
     try:
         outcome = Ingestion.extract(request.bando_id, request.source_text, request.ai_passes, request.source_ref)
     except KeyError:

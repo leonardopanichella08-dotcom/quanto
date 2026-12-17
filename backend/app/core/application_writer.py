@@ -11,7 +11,7 @@ import zipfile
 from typing import Any, Dict, List, Optional
 from xml.sax.saxutils import escape
 
-from app.core import application_forms, clients, company_profile as cp, events
+from app.core import application_forms, clients, company_profile as cp, events, numeri
 from app.core.db import connect
 from app.core.new_business import SPEND, STATE as NEW_STATE, eur
 from app.core.relevance import _fold
@@ -202,9 +202,18 @@ def _nums(text: str) -> Dict[float, str]:
     return out
 
 
+def _without_words(text: str) -> str:
+    """Il testo senza i numeri scritti anche a parole: il «200» di «200 mila» non va riletto come duecento."""
+    for shown in sorted(numeri.a_parole(text, tutti=True).values(), key=len, reverse=True):
+        text = text.replace(shown, " ")
+    return text
+
+
 def unknown_numbers(text: str, sources: List[str]) -> List[str]:
-    known = _nums(" \n ".join(sources))
-    return [shown for value, shown in _nums(text).items() if value not in known]
+    """I numeri del testo che non stanno nei dati, in cifre o a parole: «duecentomila euro» vale quanto «200.000 €»."""
+    given, text = " \n ".join(sources), text or ""
+    known = {**_nums(_without_words(given)), **numeri.a_parole(given, tutti=True)}
+    return [shown for value, shown in {**_nums(_without_words(text)), **numeri.a_parole(text)}.items() if value not in known]
 
 
 def _sources(question: str, story: Dict[str, str], budget: Optional[Dict[str, Any]]) -> List[str]:

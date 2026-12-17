@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { api } from '../lib/api'
-import { fmtNum } from '../lib/format'
+import { fmtNum, quanti } from '../lib/format'
 import { Fold, Info } from './ui'
 import { publishGo, useNav } from '../lib/nav'
 
@@ -51,7 +51,7 @@ export default function PatternCompare({ validation, bando }) {
                   <td className={`text-right tabular-nums ${Math.abs(d) >= 10 ? 'text-amber-700 font-medium' : 'text-mute'}`}>{d > 0 ? '+' : ''}{fmtNum(d, 1)}</td></tr>
               })}</tbody>
             </table>
-            <p className="text-[11px] text-mute">Fiducia {rec.confidence.toLowerCase()} · {rec.real_templates} budget reali{rec.example_templates ? ` + ${rec.example_templates} esempi` : ''} · {rec.basis_label}. È una statistica sulla struttura della spesa, non una previsione di esito.</p>
+            <p className="text-[11px] text-mute">Fiducia {rec.confidence.toLowerCase()} · {rec.real_templates} budget reali{rec.example_templates ? ` + ${quanti(rec.example_templates, 'esempio', 'esempi')}` : ''} · {rec.basis_label}. È una statistica sulla struttura della spesa, non una previsione di esito.</p>
           </>
         )}
         <div className="flex flex-wrap items-center gap-3">

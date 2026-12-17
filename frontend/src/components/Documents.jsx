@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Download, Eye, FileUp, FlaskConical, Loader2, PackageOpen, Trash2, X } from 'lucide-react'
 import { api, download, fileToBase64 } from '../lib/api'
 import { createZip, uniqueName } from '../lib/zip'
+import { csvText } from '../lib/csv'
 import { SectionTitle } from './ui'
 import { flashTo } from '../lib/nav'
 import Guide from './Guide'
+import { quanti } from '../lib/format'
 
 const TYPES = { COMPANY_REGISTRY: 'Visura camerale', BALANCE_SHEET: 'Bilancio', PAYSLIP: 'Busta paga', F24: 'Modello F24', APPLICATION_DRAFT: 'Bozza di candidatura', OTHER: 'Altro documento aziendale' }
 const STATUS = {
@@ -22,9 +24,6 @@ export const FIELD_LABEL = {
 const CATS = { PERSONNEL: 'Personale', CAPITAL_ASSETS: 'Beni strumentali', CONSULTING: 'Consulenze', OVERHEAD: 'Spese generali', TRAINING: 'Formazione', OTHER: 'Altro (non agevolabile)' }
 // Si mostrano nella pagina solo PDF, immagini raster e testo semplice: mai HTML o SVG, che sul nostro dominio potrebbero eseguire codice.
 const VIEWABLE = /^(application\/pdf|text\/plain|image\/(png|jpeg|gif|webp))(;|$)/
-const BOM = String.fromCharCode(0xfeff)
-const CRLF = String.fromCharCode(13, 10)
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
 const pct = (c) => `${Math.round(c * 100)}%`
 const tone = (c, min) => (c >= min ? 'bg-emerald-500' : c >= 0.6 ? 'bg-amber-500' : 'bg-red-500')
 
@@ -36,7 +35,7 @@ const FACT_TITLE = {
   trial_balance_line: 'Bilancio di verifica (costi per conto)', xbrl_balance: 'Bilancio XBRL', rna_visura: 'Visura aiuti (RNA)', rna_aid: 'Aiuti nella visura RNA', shareholder: 'Libro soci',
   de_minimis_declared: 'Dichiarazione de minimis', tax_return: 'Dichiarazioni fiscali', bank_balance: 'Saldo del conto', quote: 'Preventivi dei fornitori',
 }
-const eurTxt = (n) => (n == null ? '—' : Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }))
+const eurTxt = (n) => (n == null ? '—' : Number(n).toLocaleString('it-IT', { useGrouping: 'always', style: 'currency', currency: 'EUR' }))
 const TYPE_LABEL = {}                                    // codice della voce di spesa → etichetta, caricata una volta
 function factRow(key, p) {
   const t = (c) => TYPE_LABEL[c] || (c ? c : 'da classificare')
@@ -44,7 +43,7 @@ function factRow(key, p) {
     case 'staff_member': return [`${p.role || 'Persona'}${p.ref ? ` (${p.ref})` : ''}`, `livello ${p.level} · ${(p.contract || '').toLowerCase()} · ${p.hours_week || '—'} ore`, eurTxt(p.ral_eur)]
     case 'asset_line': return [`${p.description}`, `${p.class} · acquisto ${p.purchase_year || '—'} · residuo ${eurTxt(p.net_eur)}`, eurTxt(p.cost_eur)]
     case 'dep_plan_line': return [p.description, Object.entries(p.plan || {}).filter(([, v]) => v).map(([y, v]) => `${y}: ${eurTxt(v)}`).join(' · ') || 'già ammortizzato', eurTxt(p.net_eur)]
-    case 'supplier_spend': return [`${p.year} · ${t(p.expense_type)}`, `${p.invoices} fatture`, eurTxt(p.amount_eur)]
+    case 'supplier_spend': return [`${p.year} · ${t(p.expense_type)}`, `${quanti(p.invoices, 'fattura', 'fatture')}`, eurTxt(p.amount_eur)]
     case 'aid_received': return [`${p.measure}`, `${p.granted} · ${p.entity} · ${p.regime}`, eurTxt(p.amount_eur)]
     case 'capex_plan': return [p.description, `anno ${p.year} · ${t(p.expense_type)}`, eurTxt(p.amount_eur)]
     case 'hiring_plan': return [`${p.role} (${p.position})`, `ingresso ${p.start} · livello ${p.level} · ${p.area}`, eurTxt(p.annual_cost_eur)]
@@ -249,7 +248,7 @@ export default function Documents({ onUsePayslip, onUseBalance, onUseDraft, onPr
         files.push({ name, data: new Uint8Array(await (await api.fcFile(d.id)).arrayBuffer()) })
         rows.push([folder, name.split('/').pop(), TYPES[d.doc_type], STATUS[d.status]?.[0] || d.status, d.created_at.slice(0, 10), d.size_bytes, d.sha256])
       }
-      files.push({ name: 'elenco_documenti.csv', data: new TextEncoder().encode(BOM + rows.map((r) => r.map(csvCell).join(';')).join(CRLF) + CRLF) })
+      files.push({ name: 'elenco_documenti.csv', data: new TextEncoder().encode(csvText(rows)) })
       download(createZip(files), `documenti-azienda-${new Date().toISOString().slice(0, 10)}.zip`)
     } catch (e) { setError(e.message) } finally { setWorking(null) }
   }
@@ -323,7 +322,7 @@ export default function Documents({ onUsePayslip, onUseBalance, onUseDraft, onPr
           <button className="btn" disabled={busy || (demo && demo.done < demo.total) || demo?.total === 0} onClick={loadDemo} title="Carica tutti i documenti di Meridiana Digital Solutions (organico, buste paga, bilanci, fogli Excel…); quelli con lo stesso nome già presenti vengono sostituiti con l'ultima versione">
             {demo && demo.done < demo.total ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FlaskConical className="w-3.5 h-3.5" />}Carica l’azienda di prova
           </button>
-          <span className="text-xs text-mute">{demo && demo.total === 0 ? 'Preparo l’elenco…' : demo && demo.done < demo.total ? `Carico ${demo.done + 1} di ${demo.total}: ${demo.name}` : demo ? (demo.auto ? `Aggiornata da sola all’ultima versione: ${demo.total} documenti nuovi o cambiati.` : `Fatto: ${demo.total} documenti aggiornati all’ultima versione.`) : 'Meridiana Digital Solutions: visura, bilanci, business plan, fogli Excel… sempre l’ultima versione.'}</span>
+          <span className="text-xs text-mute">{demo && demo.total === 0 ? 'Preparo l’elenco…' : demo && demo.done < demo.total ? `Carico ${demo.done + 1} di ${demo.total}: ${demo.name}` : demo ? (demo.auto ? `Aggiornata da sola all’ultima versione: ${quanti(demo.total, 'documento nuovo o cambiato', 'documenti nuovi o cambiati')}.` : `Fatto: ${quanti(demo.total, 'documento aggiornato', 'documenti aggiornati')} all’ultima versione.`) : 'Meridiana Digital Solutions: visura, bilanci, business plan, fogli Excel… sempre l’ultima versione.'}</span>
         </div>
       </div>
       <div id="doc-list" className="card p-5 space-y-2">
@@ -340,7 +339,7 @@ export default function Documents({ onUsePayslip, onUseBalance, onUseDraft, onPr
           <div id={`doc-${d.id}`} className={`flex flex-wrap items-center gap-2 text-xs p-2 rounded-xl border bg-field ${open === d.id ? 'border-brand/60' : 'border-line'}`}>
             <button onClick={() => (open === d.id ? setOpen(null) : openDoc(d.id))} aria-expanded={open === d.id} className="font-medium text-ink hover:underline text-left">{open === d.id ? '▾ ' : '▸ '}{TYPES[d.doc_type]} · {d.filename}</button>
             <span className={`px-1.5 py-0.5 rounded border ${STATUS[d.status][1]}`}>{STATUS[d.status][0]}</span>
-            <span className="text-mute">{d.fields} campi{d.to_review ? ` · ${d.to_review} da verificare` : ''} · {d.created_at.slice(0, 10)}</span>
+            <span className="text-mute">{quanti(d.fields, 'campo', 'campi')}{d.to_review ? ` · ${d.to_review} da verificare` : ''} · {d.created_at.slice(0, 10)}</span>
             <span className="ml-auto flex flex-wrap items-center gap-1.5">
               <button className="btn !py-1" disabled={working === `open-${d.id}`} onClick={() => openFile(d)} title="Guarda il file qui, senza scaricarlo">{working === `open-${d.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}Apri</button>
               <button className="btn !py-1" disabled={working === d.id} onClick={() => saveFile(d)} title="Scarica il file originale">{working === d.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}Scarica</button>

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { Term } from './Help'
+import { quanti } from '../lib/format'
 
 const DEFAULT_ROWS = ['Stipendio Rossi — 26.282,70 €', 'Server GPU — 12.000,00 €', 'Consulenza audit — 17.500,00 €', 'Affitto sede — 4.800,00 €']
 const MAX_ROWS = 12
@@ -177,7 +178,7 @@ export default function MerkleLab() {
           </>)}
           {cur.id === 'proof' && (<>
             <p>Come dimostrare che <strong className="text-ink">una riga</strong> è nel budget senza mostrare le altre? Basta dare a chi controlla i “vicini” lungo la strada verso la cima (in azzurro).</p>
-            <p className="text-xs text-ink-2">Chi controlla rifà le unioni una per una: se arriva alla stessa radice, la riga c’era. Servono solo <strong className="text-ink">{data?.proof?.steps.length ?? '…'}</strong> impronte invece di tutte le {rows.length} righe.</p>
+            <p className="text-xs text-ink-2">Chi controlla rifà le unioni una per una: se arriva alla stessa radice, la riga c’era. Servono solo <strong className="text-ink">{data?.proof?.steps.length ?? '…'}</strong> impronte invece di tutte le {quanti(rows.length, 'riga', 'righe')}.</p>
             <label className="text-xs text-ink-2 flex items-center gap-2">Riga da dimostrare
               <select value={pIdx} onChange={(e) => setProofIdx(Number(e.target.value))} className="field !w-auto max-w-full">
                 {rows.map((r, i) => <option key={i} value={i}>{i + 1}. {r.slice(0, 32)}</option>)}

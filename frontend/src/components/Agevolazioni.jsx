@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Plus, X } from 'lucide-react'
 import { api } from '../lib/api'
-import { fmtEur } from '../lib/format'
+import { fmtEur, quanti } from '../lib/format'
 import { Fold, Info } from './ui'
 import Guide from './Guide'
 import AgentBar from './AgentBar'
@@ -16,7 +16,7 @@ const STATUS = {
   SCADUTA: ['Scaduta', 'bg-ink/10 text-ink-2'],
   DOPO_LA_COSTITUZIONE: ['Dopo la costituzione', 'bg-sky-500/15 text-sky-700'],
 }
-const VERIFIED = { SECONDARIA: 'letta su fonti secondarie: conferma sul sito INPS', DA_VERIFICARE: 'parametri da leggere nel bando o nella circolare' }
+const VERIFIED = { CIRCOLARE: 'letta sulla circolare INPS', SECONDARIA: 'letta su fonti secondarie: conferma sul sito INPS', DA_VERIFICARE: 'parametri da leggere nel bando o nella circolare' }
 const itDate = (iso) => (iso && iso !== 'non indicata' ? iso.split('-').reverse().join('/') : null)
 const GENDER = [['', 'Sesso'], ['F', 'Donna'], ['M', 'Uomo']]
 const AGE = [['', 'Età'], ['UNDER35', 'Meno di 35 anni'], ['OVER35', '35 anni o più']]
@@ -249,13 +249,13 @@ export default function Agevolazioni({ clientId, onBudgetFrom }) {
   const need = [
     missingCompany && <span key="co" className="inline-flex flex-wrap items-center gap-2">Mancano dati dell’impresa (DURC, regione o dipendenti).<button className="btn !py-0.5 !text-[11px]" onClick={() => answer('durc_regular')}>Rispondi in un minuto</button></span>,
     incomplete > 0 && <span key="pp">Per {incomplete === 1 ? '1 persona manca' : `${incomplete} persone mancano`} {missingWhat || 'dei dati'}: finché non {incomplete === 1 ? 'li indichi non entra' : 'li indichi non entrano'} nel totale.</span>,
-    data.stale && <span key="st">Le regole sono state controllate il {itDate(data.verified_on)} ({data.verified_age_days} giorni fa): conferma sul sito INPS.</span>,
+    data.stale && <span key="st">Le regole sono state controllate il {itDate(data.verified_on)} ({quanti(data.verified_age_days, 'giorno', 'giorni')} fa): conferma sul sito INPS.</span>,
   ].filter(Boolean)
-  const place = `${c.region ? `${c.region}${c.zes ? ' (ZES unica)' : ''}` : 'regione non indicata'}, ${c.employees != null ? `${c.employees} dipendenti` : 'dipendenti non indicati'}`
+  const place = `${c.region ? `${c.region}${c.zes ? ' (ZES unica)' : ''}` : 'regione non indicata'}, ${c.employees != null ? quanti(c.employees, 'dipendente', 'dipendenti') : 'dipendenti non indicati'}`
   return (
     <div className="space-y-6">
       <AgentBar current="agevolazioni"
-        did={`Ho controllato ${total} agevolazioni per l’impresa: ${place}.`}
+        did={`Ho controllato ${quanti(total, 'agevolazione', 'agevolazioni')} per l’impresa: ${place}.`}
         found={`${sure === 1 ? '1 vale' : `${sure} valgono`} per questa impresa.${assign?.counted ? ` Per ${assign.counted === 1 ? '1 persona' : `${assign.counted} persone`} recuperi fino a ${fmtEur(assign.total_eur)}: ${assign.counted === 1 ? 'è già' : 'sono già'} nel totale dell’Allocazione.` : ''}${assign?.uncertain_max_eur > 0 ? ` Altri ${fmtEur(assign.uncertain_max_eur)} al massimo, se i dati mancanti lo confermano.` : ''}`}
         need={need.length ? <span className="space-y-1 block">{need.map((n, i) => <span key={i} className="block">{n}</span>)}</span> : null}
         next={{ label: 'Vai all’Allocazione', onClick: () => { allocationGo('misure'); nav.go('allocation') } }} />
@@ -264,7 +264,7 @@ export default function Agevolazioni({ clientId, onBudgetFrom }) {
       <Hires positions={positions} setPositions={edit} assign={assign} busy={busy} />
       {legacy.some((x) => !x.assigned) && !touched.current && <p className="text-[11px] text-ink-2">Hai anche agevolazioni scelte in precedenza: restano nell’Allocazione finché non indichi le persone qui sopra, poi le sostituisce la scelta per persona.</p>}
 
-      <Fold id="fold-agevolazioni" title="Tutte le agevolazioni" summary={`${total} misure in ${data.families.length} famiglie · ${sure} per te sì · ${data.counts.DA_VERIFICARE || 0} da verificare`} open={all} onToggle={() => setAll(!all)}>
+      <Fold id="fold-agevolazioni" title="Tutte le agevolazioni" summary={`${quanti(total, 'misura', 'misure')} in ${data.families.length} famiglie · ${sure} per te sì · ${data.counts.DA_VERIFICARE || 0} da verificare`} open={all} onToggle={() => setAll(!all)}>
         <div className="space-y-3 pt-3">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Famiglie di agevolazioni">
             {data.families.map((f) => {
@@ -284,7 +284,7 @@ export default function Agevolazioni({ clientId, onBudgetFrom }) {
           <button className="text-xs underline text-ink-2" onClick={() => nav.go('bandi')}>Cerca tra tutti i bandi</button>
         </div>
       </Fold>
-      <p className="text-[11px] text-mute leading-relaxed">Regole controllate il {itDate(data.verified_on)} ({data.verified_age_days === 0 ? 'oggi' : `${data.verified_age_days} giorni fa`}). {data.warning}</p>
+      <p className="text-[11px] text-mute leading-relaxed">Regole controllate il {itDate(data.verified_on)} ({data.verified_age_days === 0 ? 'oggi' : `${quanti(data.verified_age_days, 'giorno', 'giorni')} fa`}). {data.warning}</p>
     </div>
   )
 }

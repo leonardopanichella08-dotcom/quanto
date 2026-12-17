@@ -31,7 +31,7 @@ _FLAT = re.compile(
     re.I)
 # fascia di spesa scritta subito dopo la percentuale: «per programmi … importo massimo di 120.000 euro», «compreso tra 120.000 euro e 200.000 euro»
 _EUR = r"(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?\s*(?:euro|€)"
-_BETWEEN = re.compile(r"compres[oa] tra\s*" + _EUR + r"\s*e\s*" + _EUR, re.I)
+_BETWEEN = re.compile(r"compres[oaei] (?:tra|fra)\s*" + _EUR + r"\s*e\s*" + _EUR, re.I)
 _UPTO = re.compile(r"(?:importo massimo di|fino a|non superiore a|entro)\s*" + _EUR, re.I)
 
 
@@ -49,7 +49,7 @@ def spend_band(tail: str) -> Optional[Dict[str, float]]:
     return {"from": 0.0, "to": _eur(m.group(1))} if m else None
 
 
-_MONEY = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{3}){1,2})(?:,\d{2})?\s*$")
+_MONEY = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{3}){1,2})(?:,\d{2})?\s*(?:euro|€)?[.;]?\s*$", re.I)          # «150.000», «150.000,00 €», «150.000 euro.»
 
 
 def _pct(x: str) -> float:

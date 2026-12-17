@@ -1,8 +1,9 @@
 # Avanzamento di QUANTO
 
-Aggiornato: 14 dicembre 2026 · produzione su Google Cloud Run (vedi docs/CLOUD_RUN.md); Vercel in pausa fino al 12/01/2027
+Aggiornato: 16 dicembre 2026 · produzione su Google Cloud Run (vedi docs/CLOUD_RUN.md); Vercel in pausa fino al 12/01/2027
 
 ## Fatto
+- **Campagna di 1.000 prove** su 3.000 utenti simulati (16/12): `backend/tests/campagna/`, difetti corretti in accessi, registro, numeri, de minimis per settore, budget dal piano, sgravi, testi e cronologia del browser. Manuale §33-35.
 - **Motore**: 60 criteri deterministici sul budget, registro firmato (Ed25519 + Merkle), allocazione MILP con tetti, cumulo, de minimis.
 - **Documenti dell'impresa** (Fonte C): bilanci, dichiarazioni, visure, buste paga, F24, registro del personale, budget e piano investimenti; profilo con fonte di ogni dato.
 - **Catalogo** su tutto il catalogo aperto: lettura breve di ogni scheda, schede non lette lette subito a lotti (`POST /bandi/catalog/read-more`), affini contati e ordinati.
@@ -27,7 +28,6 @@ Aggiornato: 14 dicembre 2026 · produzione su Google Cloud Run (vedi docs/CLOUD_
 - Documenti: manuale dei processi (sezioni fino alla 20), dossier (48 pagine), riassunto (7 pagine), `docs/agenti/I_tre_agenti.md`.
 
 ## A metà
-- **CI rossa** nei test del backend almeno dal 10 novembre: causa da trovare.
 - «Pubblica per tutti» nel Confronto è già selezionato: prima dei clienti reali serve una scelta esplicita e l'accordo scritto.
 - Recensioni in homepage tolte: da rimettere solo con recensioni vere e concordate.
 - Elenco ISTAT dei comuni per collocare ogni Comune dal nome: proposto, serve l'OK del titolare al download del file.

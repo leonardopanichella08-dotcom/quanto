@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { idleReason } from '../lib/idleReason'
 import { CheckCircle2, CircleHelp, Loader2 } from 'lucide-react'
 import { fmtEur, fmtNum, CATEGORY_LABEL } from '../lib/format'
+import { scriviNumero } from '../lib/numero'
 import { Info } from './ui'
 
 const BASIS = {
@@ -11,7 +12,7 @@ const BASIS = {
   RNA: ['Verificato sul registro', 'impresa unica e visura aiuti dell’RNA verificate e recenti'],
 }
 
-/** Il tetto de minimis (300.000 € in tre anni): quali bandi lo toccano, quanto ne resta all'azienda (stima di QUANTO, con la sua base) e quanto ne usa il piano. */
+/** Il tetto de minimis (300.000 € in tre anni, meno per chi coltiva, alleva o pesca): quali bandi lo toccano, quanto ne resta all'azienda (stima di QUANTO, con la sua base) e quanto ne usa il piano. */
 function DeMinimisBox({ rows, dm, plan }) {
   const [open, setOpen] = useState(false)
   const est = dm?.estimate
@@ -30,7 +31,7 @@ function DeMinimisBox({ rows, dm, plan }) {
       </button>
       {open && (
         <div className="space-y-2 pt-2 border-t border-violet-500/20">
-          <p className="text-ink-2 leading-relaxed">Il de minimis è il tetto agli aiuti «piccoli»: 300.000 € in tre anni per impresa. Bandi del piano che ci rientrano: {rows.map((r) => r.name).join('; ')}.</p>
+          <p className="text-ink-2 leading-relaxed">Il de minimis è il tetto agli aiuti «piccoli»: {est.plafond_rule || '300.000 € in tre anni'}. Bandi del piano che ci rientrano: {rows.map((r) => r.name).join('; ')}.</p>
           <p className="text-ink-2 leading-relaxed">{manual ? 'Stai usando un valore scritto da te al posto della stima.' : est.note}</p>
           {est.verification && (
             <div className={`p-2.5 rounded-lg border space-y-1 ${est.verification.status === 'VERIFICATO' ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/30 bg-amber-500/5'}`}>
@@ -41,7 +42,7 @@ function DeMinimisBox({ rows, dm, plan }) {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn !py-1" onClick={dm.onDeclare}>Dichiara gli aiuti già ricevuti</button>
-            <label className="flex items-center gap-2 text-ink-2">o scrivi il residuo (€)<input type="text" inputMode="decimal" className="field !py-1 !w-32 text-right" value={dm.override} placeholder={String(est.residual_eur)} onChange={(e) => dm.setOverride(e.target.value)} aria-label="Residuo de minimis in euro" /></label>
+            <label className="flex items-center gap-2 text-ink-2">o scrivi il residuo (€)<input type="text" inputMode="decimal" className="field !py-1 !w-32 text-right" value={dm.override} placeholder={scriviNumero(est.residual_eur, 2)} onChange={(e) => dm.setOverride(e.target.value)} aria-label="Residuo de minimis in euro" /></label>
             {manual && <button className="btn !py-1" onClick={() => dm.setOverride('')}>Torna alla stima</button>}
             {dm.invalid && <span className="text-[11px] text-amber-700">Valore non valido: uso la stima.</span>}
           </div>

@@ -14,7 +14,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
+import psycopg
+
 from app.core.db import connect
+from app.core.export import csv_cell
 
 # insieme -> (gruppo, nome, colonna data principale, descrizione)
 DATASETS: Dict[str, tuple] = {
@@ -108,7 +111,10 @@ def build(req: Dict[str, Any], cols: Dict[str, Dict[str, str]]) -> tuple:
         if op == "contains":
             where.append(f'CAST("{c}" AS TEXT) ILIKE ?'); params.append(f"%{str(v)[:100]}%")
         elif op == "since_days":
-            days = int(v)
+            try:
+                days = int(v)
+            except (TypeError, ValueError):
+                raise QueryError("Il periodo si scrive come numero di giorni") from None
             if not 0 < days <= 3650:
                 raise QueryError("Il periodo va da 1 a 3650 giorni")
             where.append(f"{_date_expr(c)} >= now() - (? || ' days')::interval"); params.append(str(days))
@@ -137,7 +143,7 @@ def build(req: Dict[str, Any], cols: Dict[str, Dict[str, str]]) -> tuple:
                     raise QueryError("Raggruppamento per periodo non ammesso")
                 fmt = {"day": "YYYY-MM-DD", "week": "IYYY-\"W\"IW", "month": "YYYY-MM"}[bucket]
                 key = f"to_char({_date_expr(g)}, '{fmt}')"
-                order = "1"
+                order = "1 DESC"                                                    # i periodi più recenti: con il limite si perderebbero proprio loro (``run`` li rimette in ordine di tempo)
             else:
                 key = f'"{g}"'
                 order = "2 DESC"
@@ -161,14 +167,19 @@ def run(req: Dict[str, Any]) -> Dict[str, Any]:
         if not cols:
             raise QueryError("Insieme di dati non disponibile")
     sql, params, out_cols = build(req, cols)
-    with connect() as conn:
-        conn.execute("SET TRANSACTION READ ONLY")                       # primo comando della transazione: niente scritture possibili
-        rows = conn.execute(sql, tuple(params)).fetchall()
+    try:
+        with connect() as conn:
+            conn.execute("SET TRANSACTION READ ONLY")                   # primo comando della transazione: niente scritture possibili
+            rows = conn.execute(sql, tuple(params)).fetchall()
+    except (psycopg.DataError, psycopg.ProgrammingError):
+        raise QueryError("un valore dei filtri non va d'accordo con la colonna scelta (per esempio una parola su una colonna di numeri)") from None
     data = [{k: _plain(r[k]) for k in out_cols} for r in rows]
+    if req.get("bucket") and out_cols == ["gruppo", "valore"]:
+        data.reverse()
     chart = None
     if out_cols == ["gruppo", "valore"]:
         chart = "line" if req.get("bucket") else "bar"
-    return {"dataset": table, "label": DATASETS[table][1], "columns": out_cols, "rows": data, "chart": chart, "request": req}
+    return {"dataset": table, "label": DATASETS[table][1], "columns": out_cols, "rows": data, "chart": chart, "request": req, "truncated": len(data) >= max(1, min(int(req.get("limit") or 100), MAX_ROWS))}
 
 
 def to_csv(result: Dict[str, Any]) -> str:
@@ -176,5 +187,5 @@ def to_csv(result: Dict[str, Any]) -> str:
     w = csv.writer(buf, delimiter=";")
     w.writerow(result["columns"])
     for r in result["rows"]:
-        w.writerow([r.get(c, "") for c in result["columns"]])
+        w.writerow([csv_cell(r.get(c, "")) for c in result["columns"]])
     return buf.getvalue()

@@ -143,7 +143,7 @@ export const FAQ = [
       ['Come calcola un credito d’imposta come l’iperammortamento?', 'Come risparmio fiscale: maggiorazione per aliquota IRES applicata ai beni qualificati, con l’ipotesi dichiarata che l’impresa abbia un reddito imponibile capiente.'],
       ['Come si legge la modalità di accesso di un bando?', 'Dal tipo di aiuto e dalle frasi del testo, confrontate con la forma di agevolazione della scheda ufficiale e con il nome: progetto o investimento, credito automatico, garanzia, occupazione, spese commerciali, ristoro.'],
       ['Posso vedere i documenti che QUANTO ha letto?', 'Sì: la scheda del bando elenca regole, requisiti e fonti. I file originali sono conservati con la loro impronta.'],
-      ['Gli importi tengono conto del de minimis?', 'Sì: un bando è in de minimis solo se lo dice una fonte ufficiale, e il piano rispetta il residuo dei 300.000 € in tre anni dell’impresa unica.'],
+      ['Gli importi tengono conto del de minimis?', 'Sì: un bando è in de minimis solo se lo dice una fonte ufficiale, e il piano rispetta il residuo del tetto in tre anni dell’impresa unica: 300.000 € per quasi tutte, meno per chi coltiva, alleva o pesca.'],
     ],
   },
   {
@@ -178,7 +178,7 @@ export const FAQ = [
       ['Come nasce un progetto?', 'Dai documenti e dai bisogni dell’impresa: QUANTO propone idee di progetto (per esempio «Crescita prevista») con le spese che le compongono, ciascuna nuova, corrente o da quantificare.'],
       ['Che cos’è «Crescita prevista»?', 'Se i ricavi crescono come previsto, a parità di produttività servono persone e strumenti in più: QUANTO li calcola per reparto e ne fa un progetto finanziabile.'],
       ['Il piano usa sempre tutti i bandi adatti?', 'Di base sì, con «Tutti i bandi inclusi»; i bandi nuovi entrano da soli con l’etichetta «nuovo». Si può togliere un bando a mano, e il piano lo dice.'],
-      ['Che cos’è il de minimis nel piano?', 'Il residuo dei 300.000 € in tre anni dell’impresa unica. QUANTO lo stima dagli aiuti dichiarati e dalla visura RNA, e finché la verifica non è completa usa un margine di sicurezza.'],
+      ['Che cos’è il de minimis nel piano?', 'Il residuo del tetto in tre anni dell’impresa unica: 300.000 € per quasi tutte, meno per chi coltiva, alleva o pesca. QUANTO lo stima dagli aiuti dichiarati e dalla visura RNA, e finché la verifica non è completa usa un margine di sicurezza.'],
       ['QUANTO legge il Registro Nazionale degli Aiuti?', 'No, non direttamente: legge la visura aiuti caricata come documento e organizza la verifica dell’impresa unica, con le imprese collegate.'],
       ['Che cos’è «Valore reale e incassi»?', 'Un passo in cui lo studio indica per ogni bando probabilità di successo, costo di istruttoria e percentuale del consulente: QUANTO calcola il valore atteso, il netto e quando entrano i soldi mese per mese.'],
       ['QUANTO stima la probabilità di vincere?', 'No: la indica lo studio. Se non la indica, si vede solo il valore nominale. Dal Confronto può arrivare il tasso di ammissione dei budget simili, con almeno tre esiti noti.'],

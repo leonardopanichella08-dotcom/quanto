@@ -15,7 +15,7 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional
 
-from app.core import datacenter, llm
+from app.core import datacenter, llm, numeri
 
 SYSTEM = (
     "Sei il traduttore di domande del Quartier Generale di QUANTO. Ricevi il catalogo dei dati e una domanda in italiano. "
@@ -68,23 +68,26 @@ _RULES: List[tuple] = [
 
 def keyword_plan(question: str) -> Optional[Dict[str, Any]]:
     q = _fold(question)
-    for words, ds, group, bucket, title in _RULES:
-        if any(w in q for w in words):
-            plan: Dict[str, Any] = {"dataset": ds, "measure": "count", "title": title, "limit": 60}
-            if group:
-                plan["group_by"] = group
-                if bucket:
-                    plan["bucket"] = bucket
-            days = _days(q)
-            date_col = datacenter.DATASETS[ds][2]
-            if days and date_col:
-                plan["filters"] = [{"column": date_col, "op": "since_days", "value": days}]
-                plan["title"] += f", ultimi {days} giorni"
-            if any(w in q for w in ("elenco", "lista", "mostra", "quali", "chi ")) and not bucket:
-                plan = {"dataset": ds, "title": title.split(" per ")[0], "limit": 50, "filters": plan.get("filters", []),
-                        "order_by": date_col, "order": "desc"} if date_col else {"dataset": ds, "title": title.split(" per ")[0], "limit": 50}
-            return plan
-    return None
+    # vince la parola che compare per prima nella domanda («documenti lavorati» parla di documenti, non di lavori) e conta solo l'inizio di una parola: «requisito» non è «sito»
+    places = [(min((m.start() for w in words if (m := re.search(r"\b" + w, q))), default=None), k) for k, (words, *_rest) in enumerate(_RULES)]
+    first = min(((p, k) for p, k in places if p is not None), default=None)
+    if first is None:
+        return None
+    _words, ds, group, bucket, title = _RULES[first[1]]
+    plan: Dict[str, Any] = {"dataset": ds, "measure": "count", "title": title, "limit": 60}
+    if group:
+        plan["group_by"] = group
+        if bucket:
+            plan["bucket"] = bucket
+    days = _days(q)
+    date_col = datacenter.DATASETS[ds][2]
+    if days and date_col:
+        plan["filters"] = [{"column": date_col, "op": "since_days", "value": days}]
+        plan["title"] += ", ultime 24 ore" if days == 1 else f", ultimi {days} giorni"
+    if any(w in q for w in ("elenco", "lista", "mostra", "quali", "chi ")) and not bucket:
+        plan = {"dataset": ds, "title": title.split(" per ")[0], "limit": 50, "filters": plan.get("filters", []),
+                "order_by": date_col, "order": "desc"} if date_col else {"dataset": ds, "title": title.split(" per ")[0], "limit": 50}
+    return plan
 
 
 def _llm_plan(client, question: str, cat: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -96,19 +99,26 @@ def _llm_plan(client, question: str, cat: List[Dict[str, Any]]) -> Dict[str, Any
     return json.loads(m.group(0))
 
 
+def _it(v: Any) -> str:
+    return numeri.it(v, 0 if float(v).is_integer() else 2) if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
+
+
 def _sentence(res: Dict[str, Any], title: str) -> str:
     rows = res["rows"]
     if not rows:
         return f"{title}: nessun dato trovato."
     if res["columns"] == ["valore"]:
-        return f"{title}: {rows[0]['valore']}."
+        return f"{title}: {_it(rows[0]['valore'] or 0)}."
     if res["columns"] == ["gruppo", "valore"]:
         tot = sum(r["valore"] or 0 for r in rows)
         top = max(rows, key=lambda r: r["valore"] or 0)
+        name = "senza valore" if top["gruppo"] in (None, "") else top["gruppo"]
+        if (res.get("request") or {}).get("measure") not in (None, "count", "sum"):          # la somma di medie non è un dato
+            return f"{title}: il valore più alto è di «{name}» con {_it(top['valore'] or 0)}."
         if res.get("chart") == "line":
-            return f"{title}: {tot} in tutto su {len(rows)} periodi; il più alto è {top['gruppo']} con {top['valore']}."
-        return f"{title}: {tot} in tutto; il gruppo più grande è «{top['gruppo']}» con {top['valore']}."
-    return f"{title}: {len(rows)} righe."
+            return f"{title}: {_it(tot)} in tutto " + (f"negli ultimi {len(rows)} periodi" if res.get("truncated") else f"su {len(rows)} periodi") + f"; il più alto è {name} con {_it(top['valore'] or 0)}."
+        return f"{title}: {_it(tot)} in tutto" + (f" nei {len(rows)} gruppi più grandi" if res.get("truncated") else "") + f"; il gruppo più grande è «{name}» con {_it(top['valore'] or 0)}."
+    return f"{title}: {numeri.quanti(len(rows), 'riga', 'righe')}."
 
 
 def ask(question: str) -> Dict[str, Any]:

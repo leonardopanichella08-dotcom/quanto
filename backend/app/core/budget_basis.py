@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from app.core import numeri
 from app.core import company_facts, company_profile as cp, expense_types
 
 DEPRECIATION = "CAP_AMMORT"
@@ -57,7 +58,7 @@ def plan_for_year(owner: str, year: int, growth: Optional[Dict[str, float]] = No
             for code, group in by_t.items():
                 src = group[0]["_doc"]
                 rows.append(_row(code, cat, sum(g["amount_eur"] for g in group), "BUDGET", f"Budget {year} dell'azienda: {len(group)} {'conto' if len(group) == 1 else 'conti'}",
-                                 [{"document_id": src["id"], "filename": src["filename"], "where": f"{len(group)} righe"}]))
+                                 [{"document_id": src["id"], "filename": src["filename"], "where": numeri.quanti(len(group), "riga", "righe")}]))
             if fc_cat and cat != "CAPITAL_ASSETS":
                 own_total = sum(b["amount_eur"] for b in recurring)
                 compared.append({"category": cat, "label": cp.CATEGORY_LABEL[cat], "budget_eur": round(own_total, 2), "forecast_eur": fc_cat["forecast_eur"],
@@ -69,7 +70,7 @@ def plan_for_year(owner: str, year: int, growth: Optional[Dict[str, float]] = No
                 share = t["amount_eur"] / base if base else 0
                 g = fc_cat["growth_applied"]
                 rows.append(_row(t["code"], cat, fc_cat["forecast_eur"] * share, "PREVISIONE",
-                                 f"Bilancio {base_year}: {_eur(t['amount_eur'])} ({t['lines']} righe), {g * 100:+.1f}% annuo ({fc_cat['growth_origin_label'].lower()})",
+                                 f"Bilancio {base_year}: {_eur(t['amount_eur'])} ({numeri.quanti(t['lines'], 'riga', 'righe')}), {'+' if g >= 0 else ''}{numeri.cifra(g * 100, 1)}% annuo ({fc_cat['growth_origin_label'].lower()})",
                                  [fc_cat["base_source"]]))
         elif cat != "CAPITAL_ASSETS":
             missing.append(f"Nessuna spesa di {cp.CATEGORY_LABEL[cat].lower()} nei documenti.")
@@ -81,7 +82,7 @@ def plan_for_year(owner: str, year: int, growth: Optional[Dict[str, float]] = No
         g = cat_fc["CAPITAL_ASSETS"]["growth_applied"]
         for t in parts:
             rows.append(_row(t["code"], "CAPITAL_ASSETS", t["amount_eur"] * (1 + g) ** (year - base_year), "PREVISIONE",
-                             f"Bilancio {base_year}: {_eur(t['amount_eur'])} ({t['lines']} righe)", [cat_fc["CAPITAL_ASSETS"]["base_source"]]))
+                             f"Bilancio {base_year}: {_eur(t['amount_eur'])} ({numeri.quanti(t['lines'], 'riga', 'righe')})", [cat_fc["CAPITAL_ASSETS"]["base_source"]]))
     dep_base = sum(t["amount_eur"] for t in bd["types"] if t["code"] == DEPRECIATION)
     if capex:
         by_t = {}
@@ -90,7 +91,7 @@ def plan_for_year(owner: str, year: int, growth: Optional[Dict[str, float]] = No
         for code, group in by_t.items():
             src = group[0]["_doc"]
             rows.append(_row(code, "CAPITAL_ASSETS", sum(g["amount_eur"] for g in group), "PIANO_INVESTIMENTI", f"Acquisti previsti nel {year}: {', '.join(sorted({g['description'] for g in group}))}",
-                             [{"document_id": src["id"], "filename": src["filename"], "where": f"{len(group)} righe"}]))
+                             [{"document_id": src["id"], "filename": src["filename"], "where": numeri.quanti(len(group), "riga", "righe")}]))
     else:
         missing.append(f"Gli investimenti previsti per il {year} (acquisti di beni): nei documenti non c'è un piano degli investimenti. Senza, i beni strumentali del budget sono solo i costi ricorrenti (licenze, cloud).")
     if dep_base:

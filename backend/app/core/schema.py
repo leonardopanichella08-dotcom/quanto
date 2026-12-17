@@ -763,6 +763,24 @@ CREATE TABLE closed_bandi (
 ALTER TABLE closed_bandi ENABLE ROW LEVEL SECURITY;
 """
 
+# Il codice di un progetto lo sceglie lo studio («PRJ-2026-001»): due studi possono usare lo stesso. La registrazione è quindi per studio e lavoro, e qui si conserva
+# l'impronta del codice (per ritrovarla quando un revisore lo scrive) e quella dello studio. Le righe di prima restano come sono: il registro non si modifica.
+_REGISTRY_SCOPE = """
+ALTER TABLE anchors ADD COLUMN project_ref TEXT;
+ALTER TABLE anchors ADD COLUMN studio_ref TEXT;
+CREATE INDEX anchors_project_ref ON anchors (project_ref);
+"""
+
+# Quante iscrizioni arrivano dalla stessa rete nell'ultima ora. Non si salva l'indirizzo: solo un'impronta con chiave, e le righe più vecchie di un'ora si cancellano da sole.
+_SIGNUP_HITS = """
+CREATE TABLE signup_hits (
+    network TEXT NOT NULL,
+    at TEXT NOT NULL
+);
+CREATE INDEX signup_hits_network ON signup_hits (network, at);
+ALTER TABLE signup_hits ENABLE ROW LEVEL SECURITY;
+"""
+
 MIGRATIONS: List[Tuple[int, str, str]] = [
     (1, "init", _INIT),
     (2, "fonte_b", _FONTE_B),
@@ -792,4 +810,6 @@ MIGRATIONS: List[Tuple[int, str, str]] = [
     (26, "new_business", _NEW_BUSINESS),
     (27, "open_check", _OPEN_CHECK),
     (28, "open_signup", _OPEN_SIGNUP),
+    (29, "registry_scope", _REGISTRY_SCOPE),
+    (30, "signup_hits", _SIGNUP_HITS),
 ]

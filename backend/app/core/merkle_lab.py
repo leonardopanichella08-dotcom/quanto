@@ -55,7 +55,7 @@ def explain(rows: List[str], prove_index: Optional[int] = None) -> Dict[str, Any
 
     if prove_index is not None:
         if not 0 <= prove_index < len(rows):
-            raise ValueError("prove_index fuori intervallo")
+            raise ValueError("La riga da provare non esiste")
         # percorso dall'indice (non dall'hash: due righe identiche hanno la stessa foglia)
         proof, idx = [], prove_index
         for lvl in levels[:-1]:

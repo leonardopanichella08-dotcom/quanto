@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from app.core import events
+from app.core import events, numeri
 from app.core.db import connect
 
 SHARES = ("personnel_pct", "assets_pct", "consulting_pct", "overhead_pct", "training_pct", "communication_pct")
@@ -25,6 +25,9 @@ MIN_FOR_CLUSTERING = 6
 MAX_K = 6
 LABEL = {"personnel_pct": "OCCUPAZIONALE", "assets_pct": "TECNOLOGICA", "consulting_pct": "CONSULENZIALE", "training_pct": "FORMATIVA",
          "communication_pct": "COMUNICATIVA", "overhead_pct": "GESTIONALE"}
+SHARE_NAME = {"personnel_pct": "personale", "assets_pct": "beni strumentali", "consulting_pct": "consulenze", "overhead_pct": "spese generali", "training_pct": "formazione", "communication_pct": "comunicazione"}
+STYLE = {"OCCUPAZIONALE": "trainato dal personale", "TECNOLOGICA": "trainato dai beni strumentali", "CONSULENZIALE": "trainato dalle consulenze", "FORMATIVA": "trainato dalla formazione",
+         "COMUNICATIVA": "trainato dalla comunicazione", "GESTIONALE": "trainato dalle spese generali", "BILANCIATA": "bilanciato"}
 SYN = {"categoria": "bando_category", "fonte": "source", "anno": "year", "totale": "total_eur", "punteggio": "score", "indirizzo": "source_url"}
 
 
@@ -35,11 +38,8 @@ class PatternError(ValueError):
 
 
 def _num(v: Any) -> Optional[float]:
-    if v is None or str(v).strip() == "":
-        return None
-    t = str(v).strip().replace("%", "").replace("€", "").replace(" ", "")
-    t = t.replace(".", "").replace(",", ".") if "," in t else t
-    return float(t)
+    """Numero, importo o percentuale di una cella. «85.000» è un importo di ottantacinquemila euro, come in tutto QUANTO; «nan» non è un numero."""
+    return None if v is None else numeri.leggi(str(v).replace("%", ""))
 
 
 # ------------------------------------------------------------------------------------------------ importazione
@@ -84,7 +84,7 @@ def parse_budgets(filename: str, data: bytes) -> List[Dict[str, Any]]:
         except (ValueError, TypeError) as exc:
             errors.append({"line": i, "error": str(exc)})
     if errors:
-        raise PatternError(f"{len(errors)} righe non valide: nulla è stato salvato", errors)
+        raise PatternError(f"{numeri.quanti(len(errors), 'riga non valida', 'righe non valide')}: nulla è stato salvato", errors)
     return out
 
 
@@ -211,7 +211,7 @@ def match(category: str, draft: Dict[str, float], nearest: int = 8, cap_notes: O
     vec = vec / vec.sum()
     with connect() as conn:
         arch = conn.execute("SELECT * FROM pattern_archetypes WHERE bando_category=? ORDER BY label", (category,)).fetchall()
-        budgets = conn.execute("SELECT * FROM pattern_budgets WHERE bando_category=?", (category,)).fetchall()
+        budgets = conn.execute("SELECT * FROM pattern_budgets WHERE bando_category=? ORDER BY id", (category,)).fetchall()
     if not arch:
         known = [c["bando_category"] for c in categories()]
         raise PatternError(f"La banca dati non ha budget storici per la categoria «{category}». " +
@@ -237,7 +237,7 @@ def match(category: str, draft: Dict[str, float], nearest: int = 8, cap_notes: O
         "nearest_budgets": [{"source": r["source"], "source_url": r["source_url"], "year": r["year"], "score": float(r["score"]) if r["score"] is not None else None,
                              "similarity": round(_cos(vec, np.array([float(r[s]) for s in SHARES])), 3), "shares": {s: round(float(r[s]), 4) for s in SHARES}} for r in near],
         "data_points": len(budgets),
-        "recommendation": (f"Il budget proposto somiglia per {round(sim * 100, 1)}% all'archetipo «{best['label']}» ({best['members']} budget storici). "
-                           f"Principale scostamento: {main} {'+' if dev[main] > 0 else ''}{round(dev[main] * 100, 1)} punti percentuali rispetto alla media dell'archetipo. "
+        "recommendation": (f"Il budget proposto somiglia per il {numeri.it(sim * 100, 1)}% al gruppo «{STYLE[best['label'].split('_')[1]]}» ({numeri.quanti(best['members'], 'budget storico', 'budget storici')}). "
+                           f"Lo scostamento principale è su {SHARE_NAME[main]}: {'+' if dev[main] > 0 else ''}{numeri.it(dev[main] * 100, 1)} punti percentuali rispetto alla media del gruppo. "
                            "È un'indicazione statistica sulla struttura della spesa, non una previsione di esito."),
     }

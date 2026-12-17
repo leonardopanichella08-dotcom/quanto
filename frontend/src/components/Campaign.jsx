@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Loader2, Megaphone } from 'lucide-react'
 import { api } from '../lib/api'
 import { SectionTitle } from './ui'
+import { quanti } from '../lib/format'
 
 const STATUS = { NUOVA: 'Richiesta inviata', IN_CORSO: 'In corso', CHIUSA: 'Chiusa' }
 const DAYS = [15, 30, 60, 90]
@@ -21,14 +22,14 @@ export function CampaignCard({ me }) {
   return (
     <div className="card p-6 space-y-4 max-w-3xl">
       <div><SectionTitle icon={Megaphone}>Trova nuovi clienti</SectionTitle><p className="text-xs text-ink-2 mt-1">QUANTO può fare una campagna sui propri profili, con i recapiti del tuo studio e per un tempo definito.</p></div>
-      {open && <p className="text-sm text-ink"><strong>{STATUS[open.status]}.</strong> {open.audience}, {open.area}, {open.days} giorni.{open.status === 'NUOVA' && ' Ti contattiamo noi: senza il tuo accordo non parte nulla.'}</p>}
+      {open && <p className="text-sm text-ink"><strong>{STATUS[open.status]}.</strong> {open.audience}, {open.area}, {quanti(open.days, 'giorno', 'giorni')}.{open.status === 'NUOVA' && ' Ti contattiamo noi: senza il tuo accordo non parte nulla.'}</p>}
       {!open && !f && <button className="btn-primary" onClick={() => setF({ audience: '', area: '', days: 30, note: '' })}>Invia richiesta di campagna marketing tramite QUANTO</button>}
       {!open && f && (
         <form onSubmit={send} className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="space-y-1"><span className="label">A chi ti rivolgi</span><input className="field" required maxLength={300} value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })} placeholder="es. ristoranti, chi vuole aprire" /></label>
             <label className="space-y-1"><span className="label">In quale zona</span><input className="field" required maxLength={200} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="es. provincia di Bari" /></label>
-            <label className="space-y-1"><span className="label">Per quanto tempo</span><select className="field" value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })}>{DAYS.map((d) => <option key={d} value={d}>{d} giorni</option>)}</select></label>
+            <label className="space-y-1"><span className="label">Per quanto tempo</span><select className="field" value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })}>{DAYS.map((d) => <option key={d} value={d}>{quanti(d, 'giorno', 'giorni')}</option>)}</select></label>
             <label className="space-y-1"><span className="label">Note (facoltative)</span><input className="field" maxLength={1000} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
           </div>
           <p className="text-xs text-ink-2">Con la richiesta QUANTO riceve: {[me.studio_name || me.name, me.email, me.phone || 'telefono da aggiungere qui sopra'].join(' · ')}. Li pubblichiamo solo dopo il tuo accordo sulla campagna.</p>
@@ -55,7 +56,7 @@ export function CampaignRequests() {
       <h3 className="text-sm font-semibold text-ink">Campagne chieste dagli studi</h3>
       {list.map((x) => (
         <div key={x.id} className="card p-4 flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1 text-xs text-ink-2"><p className="text-sm font-medium text-ink">{x.studio_name}</p><p>{x.audience} · {x.area} · {x.days} giorni</p><p>{x.email} · {x.phone}</p>{x.note && <p>{x.note}</p>}</div>
+          <div className="min-w-0 flex-1 text-xs text-ink-2"><p className="text-sm font-medium text-ink">{x.studio_name}</p><p>{x.audience} · {x.area} · {quanti(x.days, 'giorno', 'giorni')}</p><p>{x.email} · {x.phone}</p>{x.note && <p>{x.note}</p>}</div>
           <select className="field !w-auto" aria-label={`Stato della richiesta di ${x.studio_name}`} value={x.status} onChange={(e) => set(x.id, e.target.value)}>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{k === 'NUOVA' ? 'Nuova' : l}</option>)}</select>
         </div>
       ))}

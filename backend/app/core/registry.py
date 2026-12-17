@@ -19,9 +19,11 @@ import hashlib
 import json
 import logging
 import os
+import threading
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import List, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
@@ -66,7 +68,18 @@ class ChainStatus:
 
 
 def project_key(project_id: str) -> str:
+    """L'impronta del codice di progetto: nel registro il codice non si legge, ma chi lo conosce lo può cercare."""
     return hashlib.sha256(f"QUANTO_PROJECT:{project_id}".encode("utf-8")).hexdigest()
+
+
+def studio_ref(scope: str) -> str:
+    return hashlib.sha256(f"QUANTO_STUDIO:{scope}".encode("utf-8")).hexdigest()
+
+
+def scoped_key(project_ref: str, studio: Optional[str]) -> str:
+    """La chiave della voce: codice di progetto **e** studio. Il codice da solo non basta, perché lo sceglie lo studio: il primo a registrare «PRJ-2026-001» lo toglieva a tutti.
+    Entra nell'impronta firmata della voce: cambiare nel database il codice o lo studio di una riga rompe la catena."""
+    return hashlib.sha256(f"QUANTO_PROJECT:{project_ref}:{studio}".encode("utf-8")).hexdigest() if studio else project_ref
 
 
 def _load_private_key() -> tuple[Ed25519PrivateKey, bool]:
@@ -122,19 +135,41 @@ def _row_to_attestation(row) -> Attestation:
                        row["entry_hash"], row["key_id"], row["public_key"], row["signature"])
 
 
+# Ultimo punto della catena già controllato da questo server: numero, impronta della voce, impronta di tutte le righe fino a lì, chiavi di fiducia, quando.
+# Sta in memoria e non nel database: chi potesse cambiare le righe del registro potrebbe cambiare anche un punto salvato lì.
+_CHECKPOINT: Dict[str, Any] = {}
+_CHECKPOINT_LOCK = threading.Lock()
+# Le righe fino al punto controllato, riassunte dal database in un'impronta sola: una virgola cambiata in una riga vecchia la cambia.
+_PREFIX_DIGEST = ("SELECT COUNT(*) AS n, md5(string_agg(concat_ws(chr(31), seq, project_key, merkle_root, registered_at, prev_hash, entry_hash, key_id, public_key, signature, "
+                  "coalesce(project_ref, chr(1)), coalesce(studio_ref, chr(1))), chr(30) ORDER BY seq)) AS d FROM anchors WHERE seq <= ?")
+
+
+def _full_every_s() -> float:
+    """Ogni quanto si rifà comunque il controllo completo, firme comprese (``QUANTO_REGISTRY_FULL_CHECK_S``, predefinito un'ora)."""
+    raw = (os.getenv("QUANTO_REGISTRY_FULL_CHECK_S") or "").strip()
+    return float(raw) if raw.replace(".", "", 1).isdigit() else 3600.0
+
+
 class Registry:
     @staticmethod
-    def register(project_id: str, merkle_root: str) -> Attestation:
+    def register(project_id: str, merkle_root: str, scope: Optional[str] = None) -> Attestation:
+        """Registra l'impronta. ``scope`` = studio e lavoro di chi registra: lo stesso codice usato da un altro studio è un altro progetto."""
         root = normalize_root(merkle_root)
         if len(root) != 64 or int(root, 16) == 0:
             raise ValueError("Merkle Root non valida: attesi 32 byte non nulli in esadecimale")
         key, is_dev = _load_private_key()
         pub = _public_hex(key)
         key_id = ("DEV-" if is_dev else "") + key_id_for(pub)
-        pkey = project_key(project_id)
+        ref = project_key(project_id)
+        studio = studio_ref(scope) if scope else None
+        pkey = scoped_key(ref, studio)
         with connect() as conn:
             conn.lock(REGISTRY_LOCK_KEY)          # una sola registrazione alla volta: la catena resta lineare anche con più istanze
             existing = conn.execute("SELECT merkle_root FROM anchors WHERE project_key = ?", (pkey,)).fetchone()
+            if existing is None and studio:       # le registrazioni di prima non dicono lo studio: si guarda nella cronologia chi l'aveva fatta
+                old = conn.execute("SELECT merkle_root FROM anchors WHERE project_key = ? AND studio_ref IS NULL", (ref,)).fetchone()
+                who = conn.execute("SELECT actor FROM events WHERE op='registry.register' AND status='OK' AND project_id=? ORDER BY id LIMIT 1", (project_id,)).fetchone() if old else None
+                existing = old if old and (who is None or who["actor"] == scope.split("#")[0]) else None
             if existing:
                 raise AlreadyRegisteredError(existing["merkle_root"], existing["merkle_root"] == root)
             head = conn.execute("SELECT seq, entry_hash FROM anchors ORDER BY seq DESC LIMIT 1").fetchone()
@@ -144,24 +179,61 @@ class Registry:
             entry_hash = _entry_hash(seq, pkey, root, at, prev, key_id)
             signature = key.sign(bytes.fromhex(entry_hash)).hex()
             conn.execute(
-                "INSERT INTO anchors (seq, project_key, merkle_root, registered_at, prev_hash, entry_hash, key_id, public_key, signature) "
-                "VALUES (?,?,?,?,?,?,?,?,?)", (seq, pkey, root, at, prev, entry_hash, key_id, pub, signature))
+                "INSERT INTO anchors (seq, project_key, merkle_root, registered_at, prev_hash, entry_hash, key_id, public_key, signature, project_ref, studio_ref) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)", (seq, pkey, root, at, prev, entry_hash, key_id, pub, signature, ref, studio))
         return Attestation(seq, pkey, root, at, prev, entry_hash, key_id, pub, signature)
 
     @staticmethod
-    def lookup(project_id: str) -> Optional[Attestation]:
+    def candidates(project_id: str, scope: Optional[str] = None) -> List[Attestation]:
+        """Le registrazioni con questo codice di progetto, anche di studi diversi. Prima quella di chi chiede, poi le altre in ordine di registrazione."""
+        ref = project_key(project_id)
+        mine = scoped_key(ref, studio_ref(scope)) if scope else ref
         with connect() as conn:
-            row = conn.execute("SELECT * FROM anchors WHERE project_key = ?", (project_key(project_id),)).fetchone()
-        return _row_to_attestation(row) if row else None
+            rows = conn.execute("SELECT * FROM anchors WHERE project_key = ? OR project_ref = ? ORDER BY (project_key = ?) DESC, seq", (ref, ref, mine)).fetchall()
+        return [_row_to_attestation(r) for r in rows]
 
     @staticmethod
-    def verify_chain() -> ChainStatus:
-        """Ricalcola l'intera catena: link, hash di voce e firme contro le chiavi pubbliche di fiducia."""
+    def find(project_id: str, merkle_root: Optional[str] = None, scope: Optional[str] = None) -> tuple[Optional[Attestation], int]:
+        """La registrazione da confrontare e quante ce ne sono con quel codice. Conta prima l'impronta presentata, poi lo studio che chiede, poi l'unica esistente.
+        Se ce n'è più d'una e nessuna corrisponde, non se ne sceglie una a caso: (None, quante)."""
+        found = Registry.candidates(project_id, scope)
+        if merkle_root:
+            root = normalize_root(merkle_root)
+            same = next((a for a in found if a.merkle_root == root), None)
+            if same:
+                return same, len(found)
+        ref = project_key(project_id)
+        if found and (len(found) == 1 or (scope and found[0].project_key == scoped_key(ref, studio_ref(scope)))):
+            return found[0], len(found)
+        return None, len(found)
+
+    @staticmethod
+    def lookup(project_id: str) -> Optional[Attestation]:
+        found = Registry.candidates(project_id)
+        return found[0] if found else None
+
+    @staticmethod
+    def verify_chain(full: bool = False) -> ChainStatus:
+        """Controlla la catena: link, hash di voce e firme contro le chiavi pubbliche di fiducia.
+
+        Rifare ogni firma a ogni Verifica costava qualche secondo ogni 10.000 registrazioni. Le righe già controllate qui si confrontano con un'impronta
+        calcolata dal database (millisecondi); firme e collegamenti si rifanno solo per le righe nuove. Se l'impronta non torna, se le chiavi di fiducia
+        sono cambiate o se è passata un'ora, si rifà tutto da capo e si trova la riga cambiata. ``full`` obbliga al controllo completo."""
         trusted = trusted_public_keys()
         prev, count = GENESIS_HASH, 0
+        with _CHECKPOINT_LOCK:
+            cp = dict(_CHECKPOINT)
+        fresh = cp and not full and cp["trusted"] == frozenset(trusted) and time.monotonic() - cp["at"] < _full_every_s()
         with connect() as conn:
-            rows = conn.execute("SELECT * FROM anchors ORDER BY seq ASC").fetchall()
-        for expected_seq, row in enumerate(rows, 1):
+            if fresh:
+                same = conn.execute(_PREFIX_DIGEST, (cp["seq"],)).fetchone()
+                fresh = same["n"] == cp["seq"] and same["d"] == cp["digest"]
+            if fresh:
+                prev, count = cp["head"], cp["seq"]
+                rows = conn.execute("SELECT * FROM anchors WHERE seq > ? ORDER BY seq ASC", (count,)).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM anchors ORDER BY seq ASC").fetchall()
+        for expected_seq, row in enumerate(rows, count + 1):
             a = _row_to_attestation(row)
             if a.seq != expected_seq:
                 return ChainStatus(False, count, prev, a.seq, "numerazione discontinua (voce mancante)")
@@ -169,11 +241,19 @@ class Registry:
                 return ChainStatus(False, count, prev, a.seq, "prev_hash non coincide con la voce precedente")
             if _entry_hash(a.seq, a.project_key, a.merkle_root, a.registered_at, a.prev_hash, a.key_id) != a.entry_hash:
                 return ChainStatus(False, count, prev, a.seq, "hash di voce non coincide con il contenuto")
+            if row["project_ref"] and scoped_key(row["project_ref"], row["studio_ref"]) != a.project_key:
+                return ChainStatus(False, count, prev, a.seq, "il codice di progetto non coincide con quello firmato")
             if a.public_key not in trusted:
                 return ChainStatus(False, count, prev, a.seq, "chiave di firma non tra quelle di fiducia")
             if not _verify_signature(a.public_key, a.entry_hash, a.signature):
                 return ChainStatus(False, count, prev, a.seq, "firma non valida")
             prev, count = a.entry_hash, count + 1
+        if count and (rows or not fresh):
+            with connect() as conn:
+                digest = conn.execute(_PREFIX_DIGEST, (count,)).fetchone()["d"]
+            with _CHECKPOINT_LOCK:
+                _CHECKPOINT.clear()
+                _CHECKPOINT.update(seq=count, head=prev, digest=digest, trusted=frozenset(trusted), at=cp["at"] if fresh else time.monotonic())
         return ChainStatus(True, count, prev)
 
     @staticmethod
@@ -189,7 +269,7 @@ def verify_attestation(att: dict, trusted: Optional[Set[str]] = None) -> bool:
         recomputed = _entry_hash(att["seq"], att["project_key"], att["merkle_root"], att["registered_at"], att["prev_hash"], att["key_id"])
         return (recomputed == att["entry_hash"] and att["public_key"].lower() in trusted
                 and _verify_signature(att["public_key"], att["entry_hash"], att["signature"]))
-    except (KeyError, TypeError):
+    except (KeyError, TypeError, AttributeError):                  # un'attestazione con campi vuoti o del tipo sbagliato non è valida: non è un errore del server
         return False
 
 

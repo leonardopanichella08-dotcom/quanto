@@ -17,7 +17,7 @@ router = APIRouter()
 
 class UploadBody(BaseModel):
     doc_type: str = Field(..., description="PAYSLIP | BALANCE_SHEET | F24 | APPLICATION_DRAFT | COMPANY_REGISTRY | OTHER")
-    filename: str = Field(..., max_length=200)
+    filename: str = Field(..., max_length=500)
     content_base64: str
 
 

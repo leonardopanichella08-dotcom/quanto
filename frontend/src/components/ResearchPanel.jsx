@@ -47,6 +47,7 @@ function Step({ n, state, title, children }) {
 }
 
 import TutorialVideo from './TutorialVideo'
+import { quanti } from '../lib/format'
 
 export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
   const [name, setName] = useState('')
@@ -212,7 +213,7 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
               <li key={m.bando_id} className="flex flex-wrap items-center gap-2 text-xs p-2 rounded-xl border border-line bg-field">
                 <span className="font-medium text-ink">{m.name}</span>
                 {m.issuer && <span className="text-mute">{m.issuer}</span>}
-                <span className="text-mute">{m.rules} regole · {m.requirements} requisiti · {m.sources} documenti</span>
+                <span className="text-mute">{quanti(m.rules, 'regola', 'regole')} · {quanti(m.requirements, 'requisito', 'requisiti')} · {quanti(m.sources, 'documento', 'documenti')}</span>
                 {m.cache_hit && <span className="px-1.5 rounded border text-[10px] text-emerald-700 border-emerald-500/30">regole già in memoria</span>}
                 {m.catalog_only && <span className="px-1.5 rounded border text-[10px] text-sky-700 border-sky-500/30">nel catalogo nazionale: regole da leggere</span>}
                 {m.deadline && m.deadline !== 'non indicata' && <span className="text-mute">scadenza {m.deadline}</span>}
@@ -228,7 +229,7 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
       {phase === 'cached' && confirmInfo && (
         <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 text-xs text-ink-2 space-y-2">
           <p className="flex items-center gap-1.5 text-emerald-700 font-medium"><CheckCircle2 className="w-4 h-4" />Le regole di questo bando sono già in memoria: le uso senza riscaricare nulla.</p>
-          <p>{confirmInfo.sources} documenti · già richiesto da {confirmInfo.requested_by_clients_count} {confirmInfo.requested_by_clients_count === 1 ? 'cliente' : 'clienti'}.</p>
+          <p>{quanti(confirmInfo.sources, 'documento', 'documenti')} · già richiesto da {confirmInfo.requested_by_clients_count} {confirmInfo.requested_by_clients_count === 1 ? 'cliente' : 'clienti'}.</p>
           <div className="flex flex-wrap items-center gap-2">
             {onUse && <button onClick={useNow} disabled={using || !confirmInfo.complete} className="btn-primary flex items-center gap-1.5">{using ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}Usa nel Budget</button>}
             <button onClick={() => { setForce(true); webSearch() }} className="btn">Aggiorna dal web</button>
@@ -265,7 +266,7 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
                   {d.status === 'run' ? <Loader2 className="w-3 h-3 animate-spin text-brand-ink shrink-0" /> : d.status === 'ok' ? <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" /> : <XCircle className="w-3 h-3 text-red-700 shrink-0" />}
                   <a href={d.url} target="_blank" rel="noreferrer" className="text-ink hover:underline truncate max-w-[60vw] md:max-w-md inline-flex items-center gap-1">{d.title || d.url}<ExternalLink className="w-3 h-3 shrink-0" /></a>
                   {d.tier && <span className={`px-1.5 rounded border text-[10px] ${TIER_STYLE[d.tier]}`}>{TIER_LABEL[d.tier]}</span>}
-                  {d.status === 'ok' && <span className="text-mute">{d.kind}{d.pages ? ` · ${d.pages} pag.` : ''} · {d.chars.toLocaleString('it-IT')} caratteri</span>}
+                  {d.status === 'ok' && <span className="text-mute">{d.kind}{d.pages ? ` · ${d.pages} pag.` : ''} · {d.chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri</span>}
                   {d.status === 'error' && <span className="text-red-700">{d.message}</span>}
                   {d.warnings?.map((w) => <span key={w} className="text-amber-700 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{w}</span>)}
                 </li>
@@ -276,7 +277,7 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
           <Step n={3} state={phase === 'analyze' ? 'run' : phase === 'done' ? 'done' : 'todo'} title="Leggo tutto e capisco cosa chiede il bando">
             {result && (
               <p><strong className="text-ink">{result.requirements_total}</strong> requisiti letti, <strong className="text-ink">{Object.keys(result.rules_published).length}</strong> regole numeriche
-                pubblicate, <strong className="text-ink">{result.legal_refs.length}</strong> atti di legge citati, da {result.sources} documenti.</p>
+                pubblicate, <strong className="text-ink">{result.legal_refs.length}</strong> atti di legge citati, da {quanti(result.sources, 'documento', 'documenti')}.</p>
             )}
             {result?.warning && <p className="text-amber-700 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />{result.warning}</p>}
             {result?.sources_report?.filter((x) => !x.requirements).map((x) => (

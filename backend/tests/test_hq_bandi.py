@@ -379,7 +379,7 @@ def test_import_reports_errors_per_row_and_keeps_valid_rows():
     wb.save(buf)
     body = client.post("/api/v2/budget/import", json={"filename": "voci.xlsx", "content_base64": b64(buf.getvalue())}).json()
     assert [i["item_id"] for i in body["items"]] == ["OK-1"] and body["items"][0]["amount_eur"] == 1500.5 and body["items"][0]["vat_recoverable"] is True
-    assert [e["row"] for e in body["errors"]] == [3, 4] and "category" in body["errors"][0]["message"] and "amount_eur" in body["errors"][1]["message"]
+    assert [e["row"] for e in body["errors"]] == [3, 4] and "Categoria" in body["errors"][0]["message"] and "amount_eur" not in body["errors"][1]["message"]
     assert body["ignored_columns"] == ["colonna_ignota"]
 
 

@@ -2,18 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { fmtTs } from '../../lib/format'
+import { csvText } from '../../lib/csv'
 import { Big, ChartTitle } from './charts'
 
 /* Iscritti (accesso libero, dicembre 2026): chi è entrato, come contattarlo, quanto usa QUANTO e quanti token ha messo da parte
    pubblicando budget nel Confronto. I token messi da parte varranno quando i token conteranno: oggi è tutto gratis. */
 
-const tok = (n) => Number(n || 0).toLocaleString('it-IT', { maximumFractionDigits: 1 })
+const tok = (n) => Number(n || 0).toLocaleString('it-IT', { useGrouping: 'always', maximumFractionDigits: 1 })
 
 const csv = (rows) => {
   const head = ['Nome', 'E-mail', 'Telefono', 'Studio', 'Iscritto il', 'Informativa accettata', 'Da dove', 'Dispositivo', 'Accessi', 'Operazioni', 'Clienti', 'Budget pubblicati', 'Token futuri', 'Ultima attività', 'Tutorial visto']
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const lines = rows.map((p) => [p.name, p.email, p.phone, p.studio, p.signed_up_at, p.privacy_accepted_at, p.source, p.device, p.logins, p.actions, p.clients, p.published, tok(p.future_tokens), p.last_seen_at, p.tutorial_seen ? 'sì' : 'no'].map(cell).join(';'))
-  return '﻿' + [head.map(cell).join(';'), ...lines].join('\n')
+  return csvText([head, ...rows.map((p) => [p.name, p.email, p.phone, p.studio, p.signed_up_at, p.privacy_accepted_at, p.source, p.device, p.logins, p.actions, p.clients, p.published, p.future_tokens, p.last_seen_at, p.tutorial_seen ? 'sì' : 'no'])])
 }
 
 export default function People() {

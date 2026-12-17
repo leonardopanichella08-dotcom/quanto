@@ -452,7 +452,7 @@ Sì: la scheda del bando elenca regole, requisiti e fonti. I file originali sono
 
 ### Gli importi tengono conto del de minimis?
 
-Sì: un bando è in de minimis solo se lo dice una fonte ufficiale, e il piano rispetta il residuo dei 300.000 € in tre anni dell’impresa unica.
+Sì: un bando è in de minimis solo se lo dice una fonte ufficiale, e il piano rispetta il residuo del tetto in tre anni dell’impresa unica: 300.000 € per quasi tutte, meno per chi coltiva, alleva o pesca.
 
 ## Agevolazioni sul lavoro e misure senza progetto
 
@@ -556,7 +556,7 @@ Di base sì, con «Tutti i bandi inclusi»; i bandi nuovi entrano da soli con l�
 
 ### Che cos’è il de minimis nel piano?
 
-Il residuo dei 300.000 € in tre anni dell’impresa unica. QUANTO lo stima dagli aiuti dichiarati e dalla visura RNA, e finché la verifica non è completa usa un margine di sicurezza.
+Il residuo del tetto in tre anni dell’impresa unica: 300.000 € per quasi tutte, meno per chi coltiva, alleva o pesca. QUANTO lo stima dagli aiuti dichiarati e dalla visura RNA, e finché la verifica non è completa usa un margine di sicurezza.
 
 ### QUANTO legge il Registro Nazionale degli Aiuti?
 

@@ -301,6 +301,7 @@ def export_data(user_id: int) -> Dict[str, Any]:
 def delete_account(user_id: int, password: str, confirm_email: str) -> Dict[str, int]:
     """Elimina l'account con tutti i suoi lavori e template. Serve la password e riscrivere l'e-mail; il titolare e l'ultimo manager non si eliminano da qui."""
     from app.core import clients
+    from app.core.fonte_c import service as fonte_c
     with connect() as conn:
         r = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
         if r is None:
@@ -318,11 +319,22 @@ def delete_account(user_id: int, password: str, confirm_email: str) -> Dict[str,
     for c in clients.list_clients(owner):
         clients.delete_client(owner, c["id"], c["name"], force=True)
         n_jobs += 1
+    # ciò che è stato fatto senza scegliere un cliente («Lo studio») sta sotto l'account stesso: documenti, profilo, bilanci, modello e scelte salvate
+    for d in fonte_c.list_documents(owner):
+        fonte_c.delete(d["id"], owner)
+    gone = f"account eliminato n. {user_id}"
     with connect() as conn:
+        for table in ("company_profiles", "company_financials", "forecast_templates"):
+            conn.execute(f"DELETE FROM {table} WHERE owner=?", (owner,))
+        conn.execute("DELETE FROM client_state WHERE scope=?", (owner,))
         n_tpl = conn.execute("DELETE FROM budget_templates WHERE owner=?", (owner,)).rowcount
         conn.execute("DELETE FROM clients WHERE owner=?", (owner,))
         conn.execute("DELETE FROM users WHERE id=?", (user_id,))
-    events.record("users.delete", f"Account {r['email']} eliminato", actor=owner, details={"jobs": n_jobs, "templates": n_tpl})
+        # il diario resta (serve a capire cosa è successo e quando), ma senza più l'e-mail: al suo posto un numero che non riporta alla persona
+        conn.execute("UPDATE events SET actor=replace(actor, ?, ?), summary=replace(summary, ?, ?), details=replace(details, ?, ?) WHERE strpos(actor, ?) > 0 OR strpos(summary, ?) > 0 OR strpos(details, ?) > 0",
+                     (r["email"], gone) * 3 + (r["email"],) * 3)
+        conn.execute("UPDATE token_ledger SET actor=replace(actor, ?, ?), note=replace(note, ?, ?) WHERE user_id=?", (r["email"], gone, r["email"], gone, user_id))
+    events.record("users.delete", f"{gone[:1].upper()}{gone[1:]}", actor=gone, details={"jobs": n_jobs, "templates": n_tpl})
     return {"jobs": n_jobs, "templates": n_tpl}
 
 

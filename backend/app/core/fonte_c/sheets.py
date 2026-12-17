@@ -18,7 +18,7 @@ import re
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from app.core import expense_types
+from app.core import expense_types, numeri
 from app.core.anonymizer import PrivacyAnonymizer
 from app.core.fonte_c import parsers
 
@@ -30,16 +30,10 @@ _MONTHS = {"GEN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAG": 5, "GIU": 6, "LUG": 7,
 
 
 def _num(v: Any) -> Optional[float]:
-    if isinstance(v, bool) or v is None:
+    """Il numero di una cella. Un CSV esportato da un gestionale scrive «12.000» per dodicimila: lo legge ``numeri``, come in tutto il resto di QUANTO."""
+    if isinstance(v, str) and v.startswith("="):
         return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    if isinstance(v, str) and not v.startswith("="):
-        try:
-            return float(v.replace(".", "").replace(",", ".")) if "," in v else float(v)
-        except ValueError:
-            return None
-    return None
+    return numeri.leggi_o_niente(v) if isinstance(v, (int, float, str)) else None
 
 
 def _txt(v: Any) -> str:

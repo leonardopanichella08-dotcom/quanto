@@ -211,3 +211,19 @@ def test_un_contributo_di_zero_euro_non_si_mostra_come_cifra():
          "estimate": {"kind": "FONDO_PERDUTO", "summable": True, "covered_eur": 0.0, "rate_pct": 50.0}}
     x = new_business._studied(r, 1.0)
     assert x["grant_eur"] is None and x["own_eur"] is None and x["rate_pct"] is None
+
+
+def test_i_numeri_scritti_a_parole_si_controllano_come_quelli_in_cifre():
+    """Nella bozza della Candidatura «duecentomila euro» sfuggiva al confronto con il budget, e «200 mila» veniva letto 200."""
+    from app.core import numeri
+    from app.core.application_writer import unknown_numbers
+    casi = {"duecentomila": 200_000, "ventunmila": 21_000, "centottantamila": 180_000, "centoottanta": 180, "trentatré": 33, "millecinquecento": 1_500, "un milione": 1_000_000, "1,2 milioni": 1_200_000,
+            "200 mila": 200_000, "due milioni e mezzo": 2_500_000, "due milioni e trecentomila": 2_300_000, "un milione 250 mila": 1_250_000, "mezzo milione": 500_000, "tre miliardi": 3e9}
+    for scritto, valore in casi.items():
+        assert numeri.a_parole(f"Servono {scritto} euro in tutto.") == {float(valore): scritto}, scritto
+    assert unknown_numbers("Il progetto costa duecentomila euro.", ["Totale 180.000,00 €"]) == ["duecentomila"]
+    assert unknown_numbers("Il progetto costa centottantamila euro, cioè 180 mila.", ["Totale 180.000,00 €"]) == []
+    assert unknown_numbers("Il progetto costa 180.000 €.", ["Spendiamo centottantamila euro"]) == []
+    assert unknown_numbers("Assumiamo tre persone.", ["Siamo in cinque"]) == ["tre"]
+    modi_di_dire = "Un progetto con tre obiettivi: al cento per cento italiano, mille idee e una sola squadra. Lei sei la nostra guida, primo fra tutti; i venti del cambiamento."
+    assert unknown_numbers(modi_di_dire.replace("i venti del", "il vento del"), []) == [] and numeri.a_parole("") == {}

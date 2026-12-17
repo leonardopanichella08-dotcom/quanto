@@ -115,7 +115,13 @@ def _buckets(conn: Conn, uid: int) -> Dict[str, float]:
 def _void(conn: Conn, ids: List[int]) -> None:
     """Annulla dei movimenti di spesa (l'operazione non è andata a buon fine): non contano più come pagati."""
     for i in ids:
-        conn.execute("UPDATE token_ledger SET op = op || '#annullato', dedupe = CASE WHEN dedupe IS NULL THEN NULL ELSE dedupe || '#annullato' END WHERE id=?", (i,))
+        conn.execute("UPDATE token_ledger SET op = op || '#annullato', dedupe = CASE WHEN dedupe IS NULL THEN NULL ELSE dedupe || '#annullato' || id END WHERE id=?", (i,))
+
+
+def _give_back(conn: Conn, uid: int, rows: List[Any], op: str, ref: str, note: str) -> None:
+    """Ogni token torna da dove era uscito: quelli del mese tornano tra quelli del mese (con il loro tetto), gli altri tra quelli che non scadono."""
+    for r in rows:
+        _insert(conn, uid, "REFUND", r["bucket"], -float(r["amount"]), op, ref, None, "system", note)
 
 
 def _ensure_grants(conn: Conn, uid: int, created_at: str) -> None:
@@ -124,8 +130,8 @@ def _ensure_grants(conn: Conn, uid: int, created_at: str) -> None:
     start = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
     y, m = start.year, start.month
     now = _now()
-    months = []
-    while (y, m) <= (now.year, now.month) and len(months) < 36:
+    months: List[str] = []
+    while (y, m) <= (now.year, now.month):                          # tutti i mesi fino a oggi; si accreditano gli ultimi 36 (fermarsi ai primi 36 lasciava senza token chi è iscritto da oltre tre anni)
         months.append(f"{y:04d}-{m:02d}")
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     for ym in months[-36:]:
@@ -196,9 +202,14 @@ def refund(user: Optional[Dict[str, Any]], op: str, cost: float, ref: str = "", 
         return
     with connect() as conn:
         conn.lock(8_100_000 + user["id"])
-        if release:
-            conn.execute("UPDATE token_ledger SET dedupe = dedupe || '#annullato' WHERE dedupe=?", (release,))
-        _insert(conn, user["id"], "REFUND", "EXTRA", cost, op, ref, dedupe, "system", note or "Operazione senza esito: token restituiti")
+        note = note or "Operazione senza esito: token restituiti"
+        paid = conn.execute("SELECT id, bucket, amount FROM token_ledger WHERE user_id=? AND kind='SPEND' AND dedupe IN (?,?)", (user["id"], release, f"{release}#2")).fetchall() if release else []
+        if release:                                              # anche la seconda parte dell'addebito («#2»): altrimenti al tentativo dopo quella parte non si pagherebbe
+            conn.execute("UPDATE token_ledger SET dedupe = dedupe || '#annullato' || id WHERE dedupe IN (?,?)", (release, f"{release}#2"))
+        if paid and abs(sum(float(r["amount"]) for r in paid) + cost) < 0.05:
+            _give_back(conn, user["id"], paid, op, ref, note)
+        else:
+            _insert(conn, user["id"], "REFUND", "EXTRA", cost, op, ref, dedupe, "system", note)
     events.record("tokens.refund", f"{cost} token restituiti ({note or op})", actor=f"user:{user['email']}", details={"op": op, "ref": ref})
 
 
@@ -266,10 +277,13 @@ def undo_metered(user: Optional[Dict[str, Any]], paid: Dict[str, Any]) -> None:
     """L'operazione non è riuscita: i token tornano e il pagamento non risulta."""
     if exempt(user) or not paid.get("charged"):
         return
+    note, op, ids = "Operazione non riuscita: token restituiti", paid.get("op", "deliver"), paid.get("ids") or []
     with connect() as conn:
         conn.lock(8_100_000 + user["id"])
-        _void(conn, paid.get("ids") or [])
-    refund(user, paid.get("op", "deliver"), paid["charged"], ref=paid["key"], note="Operazione non riuscita: token restituiti")
+        rows = [conn.execute("SELECT bucket, amount FROM token_ledger WHERE id=? AND user_id=?", (i, user["id"])).fetchone() for i in ids]
+        _void(conn, ids)
+        _give_back(conn, user["id"], [r for r in rows if r], op, paid["key"], note)
+    events.record("tokens.refund", f"{paid['charged']} token restituiti ({note})", actor=f"user:{user['email']}", details={"op": op, "ref": paid["key"]})
 
 
 def delivery_status(user: Optional[Dict[str, Any]], key: str, items: Optional[int] = None) -> Dict[str, Any]:

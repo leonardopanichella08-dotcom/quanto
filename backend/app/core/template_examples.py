@@ -28,6 +28,8 @@ from app.core.db import connect
 EXAMPLE_OWNER = "quanto:esempi"
 CATEGORY_OF = {"personnel_pct": "PERSONNEL", "assets_pct": "CAPITAL_ASSETS", "consulting_pct": "CONSULTING", "research_pct": "CONSULTING", "overhead_pct": "OVERHEAD",
                "training_pct": "TRAINING", "communication_pct": "OVERHEAD", "other_pct": "OTHER"}
+NAME = {"personnel_pct": "personale", "assets_pct": "beni strumentali", "consulting_pct": "consulenze", "research_pct": "ricerca e sviluppo", "overhead_pct": "spese generali",
+        "training_pct": "formazione", "communication_pct": "comunicazione", "other_pct": "altro"}
 OUTCOME_FOR = {"CONFORME": "AMMESSO", "RIDUZIONI": "PRESENTATO", "NON_CONFORME": "NON_AMMESSO"}
 
 # Per ogni bando curato: quante ripartizioni, per quali nicchie (divisioni ATECO e codici tipici), dimensione e regione, e come si distribuisce la spesa «normale» del progetto
@@ -61,6 +63,11 @@ def _rng(key: str) -> random.Random:
     return random.Random(int(hashlib.sha256(key.encode()).hexdigest()[:12], 16))
 
 
+def _pc(x: float, digits: int = 1) -> str:
+    """Una quota in percentuale, scritta all'italiana."""
+    return f"{x * 100:.{digits}f}%".replace(".", ",")
+
+
 def verify_shares(rules: Dict[str, Any], shares: Dict[str, float]) -> Dict[str, Any]:
     """Verifica una ripartizione con le regole di quota del bando. Restituisce l'esito e ogni controllo con il suo motivo."""
     checks: List[Dict[str, Any]] = []
@@ -76,23 +83,24 @@ def verify_shares(rules: Dict[str, Any], shares: Dict[str, float]) -> Dict[str, 
 
     if eligible:
         bad = {k: v for k, v in shares.items() if v > 0.0005 and CATEGORY_OF[k] not in eligible and not (CATEGORY_OF[k] == "OVERHEAD" and flat)}
-        add("categorie ammesse", not bad, ("tutte le quote sono in categorie ammesse" if not bad else "quote in categorie non ammesse: " + ", ".join(f"{k[:-4]} {v * 100:.1f}%" for k, v in bad.items())), "CATEGORIA")
+        add("categorie ammesse", not bad, ("tutte le quote sono in categorie ammesse" if not bad else "quote in categorie non ammesse: " + ", ".join(f"{NAME[k]} {_pc(v)}" for k, v in bad.items())), "CATEGORIA")
     cap = rules.get("max_consulting_percentage")
     if cap is not None:
         consulting = sum(v for k, v in shares.items() if CATEGORY_OF[k] == "CONSULTING")
-        add("tetto sulle consulenze", consulting <= float(cap) + 0.0005, f"consulenze {consulting * 100:.1f}% contro un tetto del {float(cap) * 100:.0f}%", "TETTO")
+        add("tetto sulle consulenze", consulting <= float(cap) + 0.0005, f"consulenze {_pc(consulting)} contro un tetto del {_pc(float(cap), 0)}", "TETTO")
     if flat is not None:
         have = sum(v for k, v in shares.items() if CATEGORY_OF[k] == "OVERHEAD")
         if rules.get("overhead_flat_base") == "PERSONNEL":                         # forfait calcolato sul solo personale
             want, base = float(flat) * shares.get("personnel_pct", 0.0), "sul personale"
         else:                                                                      # forfait sui costi diretti: spese generali = forfait / (1 + forfait) del totale
             want, base = float(flat) / (1 + float(flat)), "sui costi diretti"
-        add("spese generali a forfait", abs(have - want) <= 0.01, f"spese generali {have * 100:.1f}% contro il {want * 100:.1f}% che dà un forfait del {float(flat) * 100:.0f}% {base}", "TETTO")
-    for key, label, share_key in (("max_overhead_percentage", "tetto sulle spese generali", "overhead_pct"), ("max_communication_pct", "tetto sulla comunicazione", "communication_pct")):
+        add("spese generali a forfait", abs(have - want) <= 0.01, f"spese generali {_pc(have)} contro il {_pc(want)} che dà un forfait del {_pc(float(flat), 0)} {base}", "TETTO")
+    # la comunicazione sta dentro le spese generali, come nel controllo 36 del budget: il tetto sulle spese generali le conta insieme
+    for key, label, keys in (("max_overhead_percentage", "tetto sulle spese generali", [k for k, c in CATEGORY_OF.items() if c == "OVERHEAD"]), ("max_communication_pct", "tetto sulla comunicazione", ["communication_pct"])):
         v = rules.get(key)
         if v is not None:
-            have = shares.get(share_key, 0.0)
-            add(label, have <= float(v) + 0.0005, f"{have * 100:.1f}% contro un tetto del {float(v) * 100:.0f}%", "TETTO")
+            have = sum(shares.get(k, 0.0) for k in keys)
+            add(label, have <= float(v) + 0.0005, f"{_pc(have)} contro un tetto del {_pc(float(v), 0)}", "TETTO")
     if not checks:
         checks.append({"rule": "nessuna regola di quota", "ok": True, "detail": "il bando non dichiara tetti o categorie: nulla da verificare sulla struttura"})
     return {"outcome": outcome, "checks": checks}

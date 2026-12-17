@@ -5,7 +5,7 @@ from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.api.deps import actor_of, auditor_engine, require_auth
+from app.api.deps import actor_of, auditor_engine, require_auth, scope_of
 from app.api.endpoints.tokens import charge_delivery, undo_delivery
 from app.core import events, merkle_lab, webhooks
 from app.core.budget_service import cep_id_for
@@ -64,7 +64,7 @@ def merkle_lab_endpoint(request: MerkleLabRequest) -> dict:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
 
-@router.get("/public-key",summary="Chiave pubblica Ed25519 di firma (radice di fiducia: da fissare fuori banda)")
+@router.get("/public-key", summary="Chiave pubblica Ed25519 di firma (radice di fiducia: da fissare fuori banda)")
 def public_key() -> dict:
     return current_public_key()
 
@@ -76,7 +76,7 @@ def register_merkle_root(request: RegistrationRequest, background: BackgroundTas
     bando_id = events.bando_of_root(request.merkle_root)
     paid = charge_delivery(http, request.project_id, bando_id)                # 1 token a consegna, valido 30 giorni (già pagato se il budget è stato esportato)
     try:
-        att = Registry.register(request.project_id, request.merkle_root)
+        att = Registry.register(request.project_id, request.merkle_root, scope_of(http))
     except AlreadyRegisteredError as exc:
         undo_delivery(http, paid)                                              # niente di nuovo registrato: il token torna
         events.record("registry.register", "Registrazione respinta: progetto già registrato" + (" (stessa radice)" if exc.same_root else " con radice diversa"),
@@ -95,8 +95,10 @@ def register_merkle_root(request: RegistrationRequest, background: BackgroundTas
 
 
 @router.get("/attestation/{project_id}", response_model=RegistrationResponse, summary="Attestazione firmata di un progetto registrato")
-def get_attestation(project_id: str) -> RegistrationResponse:
-    att = Registry.lookup(project_id)
+def get_attestation(project_id: str, http: Request, merkle_root: Optional[str] = Query(default=None, pattern=ROOT_PATTERN)) -> RegistrationResponse:
+    att, found = Registry.find(project_id, merkle_root, scope_of(http))
+    if att is None and found:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Più studi hanno usato questo codice di progetto: indica anche l'impronta scritta sul documento")
     if att is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nessuna registrazione per questo progetto")
     return _response(project_id, att)
@@ -105,7 +107,7 @@ def get_attestation(project_id: str) -> RegistrationResponse:
 @router.get("/verify/{project_id}", response_model=AuditVerificationResponse, summary="Verifica una Merkle Root contro il registro (Auditor Portal)")
 def verify_root(project_id: str, http: Request, merkle_root: str = Query(..., pattern=ROOT_PATTERN)) -> AuditVerificationResponse:
     timer = events.Timer()
-    res = auditor_engine.verify_root(project_id, merkle_root)
+    res = auditor_engine.verify_root(project_id, merkle_root, scope_of(http))
     _log_verify("registry.verify_root", res, http, timer)
     return res
 
@@ -117,7 +119,7 @@ def verify_from_original_data(request: AuditRecomputeRequest, http: Request) -> 
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nessuna riga di costo da ricalcolare.")
     res = auditor_engine.verify_from_data(request.project_id, request.cost_items, request.grant_rules,
                                           entity_liquidity_eur=request.entity_liquidity_eur, baseline_totals=request.baseline_totals,
-                                          reference_date=request.reference_date)
+                                          reference_date=request.reference_date, scope=scope_of(http))
     _log_verify("registry.verify_recompute", res, http, timer)
     return res
 

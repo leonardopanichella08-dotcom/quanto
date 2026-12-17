@@ -8,7 +8,8 @@ RUN npm run build
 
 FROM python:3.12-slim AS base
 # QUANTO_STATIC_DIR: il backend serve anche il sito; QUANTO_TRUST_PROXY: l'IP vero è l'ultimo di X-Forwarded-For (bilanciatore di Google)
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 QUANTO_STATIC_DIR=/app/frontend/dist QUANTO_VERCEL_JSON=/app/vercel.json QUANTO_TRUST_PROXY=1
+# TZ: senza, il server sta sull'ora di Londra e tra mezzanotte e le due un bando che scade «oggi» risulta ancora aperto da ieri
+ENV TZ=Europe/Rome PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 QUANTO_STATIC_DIR=/app/frontend/dist QUANTO_VERCEL_JSON=/app/vercel.json QUANTO_TRUST_PROXY=1
 WORKDIR /app/backend
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt

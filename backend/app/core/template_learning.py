@@ -15,7 +15,7 @@ L'algoritmo non è un modello opaco: è statistica spiegabile e ripetibile (stes
 
 Ogni template si **pubblica per tutti** (entra, in forma anonima, nel motore collettivo e regala 0,5 token) oppure **resta nello studio** (alimenta solo il motore interno).
 Pubblicare è la scelta predefinita: il motore collettivo è il valore aggiunto di QUANTO e migliora con i budget di tutti. Lo studio sceglie con quale motore confrontarsi: il
-**collettivo** (i template pubblicati) o l'**interno** (tutti i suoi). Dei template altrui si usano solo gruppi di almeno ``MIN_FOREIGN``: sotto, nessuno può risalire a un cliente.
+**collettivo** (i template pubblicati) o l'**interno** (tutti i suoi). Dei template altrui si usano solo gruppi di almeno ``MIN_FOREIGN`` imprese diverse: così nessuno può risalire a un cliente.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from app.core import events, template_examples
+from app.core import events, numeri, template_examples
 from app.core.db import connect
 from app.core.pattern_bank import kmeans, silhouette
 
@@ -41,7 +41,7 @@ OUTCOME_WEIGHT_EXAMPLE = {k: v / 2 for k, v in OUTCOME_WEIGHT.items()}      # i 
 EXAMPLE_LABEL = {"AMMESSO": "Conforme alle regole", "PRESENTATO": "Conforme con riduzioni", "NON_AMMESSO": "Non conforme alle regole", "BOZZA": "Bozza"}
 EXAMPLES_FADE = 8            # in un gruppo con almeno 8 template reali gli esempi escono dal calcolo: contano i budget veri
 MIN_TEMPLATES = 3
-MIN_FOREIGN = 3             # dei template condivisi da altri si usa un gruppo solo se ne ha almeno tre: sotto, nessuno può risalire a un singolo cliente
+MIN_FOREIGN = 3             # dei template condivisi da altri si usa un gruppo solo se viene da almeno tre imprese diverse: così nessuno può risalire a un singolo cliente
 HIGH_MIN = 8
 CLUSTER_MIN = 6
 MAX_K = 4
@@ -101,6 +101,8 @@ def clean_shares(raw: Dict[str, Any]) -> Dict[str, float]:
             vals[k] = float(str(v).replace(",", ".")) if v not in (None, "") else 0.0
         except ValueError:
             raise TemplateError(f"Quota non valida: {SHARE_LABEL[k]}") from None
+        if not numeri.finito(vals[k]):                       # «nan» passa ogni confronto e, salvato una volta, renderebbe nan il consiglio di tutti gli studi
+            raise TemplateError(f"Quota non valida: {SHARE_LABEL[k]}")
     unknown = [k for k in raw if k not in SHARES]
     if unknown:
         raise TemplateError(f"Voce sconosciuta: {', '.join(sorted(unknown))}")
@@ -184,12 +186,18 @@ def _pool_hash(pool: List[Dict[str, Any]]) -> str:
     return hashlib.sha256("|".join(f"{t['id']}:{t['updated_at']}:{t['outcome']}" for t in pool).encode()).hexdigest()[:12]
 
 
+def _anonymous(owner: str, group: List[Dict[str, Any]]) -> bool:
+    """I budget degli altri, in questo gruppo, sono di nessuno (zero) o di almeno ``MIN_FOREIGN`` imprese diverse? Si contano le **imprese**, non i budget: tre bozze dello stesso
+    cliente sono ancora un cliente solo, e la loro media ne racconta il budget. Chi non indica il lavoro (uso diretto dell'API) conta come un'impresa sola per studio."""
+    n = len({(t["owner"], t.get("client_id")) for t in group if not _is_example(t) and t["owner"] != owner})
+    return n == 0 or n >= MIN_FOREIGN
+
+
 def _visible(owner: str, group: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """I tuoi template contano sempre; quelli condivisi da altri solo se, in quel gruppo, sono almeno ``MIN_FOREIGN``.
+    """I tuoi template contano sempre; quelli condivisi da altri solo se, in quel gruppo, vengono da almeno ``MIN_FOREIGN`` imprese diverse.
     Gli esempi (non sono di nessuno) entrano finché nel gruppo i template reali visibili sono meno di ``EXAMPLES_FADE``."""
     real = [t for t in group if not _is_example(t)]
-    foreign = [t for t in real if t["owner"] != owner]
-    shown = real if len(foreign) >= MIN_FOREIGN else [t for t in real if t["owner"] == owner]
+    shown = real if _anonymous(owner, real) else [t for t in real if t["owner"] == owner]
     return shown if len(shown) >= EXAMPLES_FADE else shown + [t for t in group if _is_example(t)]
 
 
@@ -246,9 +254,9 @@ def recommend(owner: str, ateco_code: Optional[str], bando_id: Optional[str], dr
         real_nb = sum(1 for t in groups["NICCHIA_E_BANDO"] if not _is_example(t))
         need = (HIGH_MIN - real_nb) if real_nb < HIGH_MIN else 0
         explanation.append(f"Fiducia {confidence.lower()}: il consiglio diventa preciso con {need or 'più'} template reali della stessa nicchia e dello stesso bando (oggi {real_nb}).")
-    styles = _styles(sel, w, x) if len(sel) >= CLUSTER_MIN else []
+    styles = _styles(owner, sel, w, x) if len(sel) >= CLUSTER_MIN else []
     out.update({"status": "OK", "basis": chosen, "basis_label": label, "templates_used": len(sel), "real_templates": n_real, "example_templates": n_examples, "wins": wins, "confidence": confidence,
-                "recommended": rec, "range": rng, "average_total_eur": _avg_total([t for t in sel if not _is_example(t)] or sel), "score_range": _score_range(sel), "styles": styles,
+                "recommended": rec, "range": rng, "average_total_eur": _avg_total(owner, [t for t in sel if not _is_example(t)] or sel), "score_range": _score_range(owner, sel), "styles": styles,
                 "explanation": explanation, "outcomes": {o: sum(1 for t in sel if t["outcome"] == o and not _is_example(t)) for o in OUTCOMES}})
     out["rules_check"] = rules_check(bando_id, rec)
     if draft:
@@ -342,25 +350,26 @@ def win_rate(owner: str, bando_id: str, ateco_code: Optional[str] = None) -> Opt
         return {"wins": won, "decided": won + lost}
 
     for basis, rows in (("stessa nicchia e stesso bando", [t for t in pool if division and t["ateco_division"] == division]), ("stesso bando", pool)):
-        st = stats(rows)
+        st = stats(_visible(owner, [t for t in rows if t["outcome"] in ("AMMESSO", "NON_AMMESSO")]))        # l'esito di un solo cliente altrui non si lascia intuire
         if st["decided"] >= MIN_TEMPLATES:
             return {**st, "rate_pct": round(100 * st["wins"] / st["decided"]), "basis": basis,
-                    "text": f"{st['wins']} ammessi su {st['decided']} budget con esito noto ({basis})."}
+                    "text": f"{numeri.quanti(st['wins'], 'ammesso', 'ammessi')} su {st['decided']} budget con esito noto ({basis})."}
     return None
 
 
-def _avg_total(sel: List[Dict[str, Any]]) -> Optional[float]:
-    v = [t["total_eur"] for t in sel if t["total_eur"]]
+def _avg_total(owner: str, sel: List[Dict[str, Any]]) -> Optional[float]:
+    v = [t["total_eur"] for t in _visible(owner, [t for t in sel if t["total_eur"]])]                 # se uno solo degli altri ha scritto l'importo, la «media» sarebbe il suo
     return round(sum(v) / len(v), 2) if v else None
 
 
-def _score_range(sel: List[Dict[str, Any]]) -> Optional[Dict[str, float]]:
-    v = [t["score"] for t in sel if t["score"] is not None]
+def _score_range(owner: str, sel: List[Dict[str, Any]]) -> Optional[Dict[str, float]]:
+    v = [t["score"] for t in _visible(owner, [t for t in sel if t["score"] is not None])]
     return {"min": min(v), "max": max(v), "n": len(v)} if v else None
 
 
-def _styles(sel: List[Dict[str, Any]], w: np.ndarray, x: np.ndarray) -> List[Dict[str, Any]]:
-    """Gruppi di budget simili (k-means, seme fisso). Per ognuno: quanti template, quanti ammessi, la ripartizione media."""
+def _styles(owner: str, sel: List[Dict[str, Any]], w: np.ndarray, x: np.ndarray) -> List[Dict[str, Any]]:
+    """Gruppi di budget simili (k-means, seme fisso). Per ognuno: quanti template, quanti ammessi (solo reali), la ripartizione media.
+    Un gruppo con i budget di una o due imprese altrui non si mostra: la sua media sarebbe il loro budget."""
     seed = int(hashlib.sha256(("|".join(str(t["id"]) for t in sel)).encode()).hexdigest()[:8], 16)
     best = None
     for k in range(2, min(MAX_K, len(sel) // 3) + 1):
@@ -374,11 +383,13 @@ def _styles(sel: List[Dict[str, Any]], w: np.ndarray, x: np.ndarray) -> List[Dic
     out = []
     for j in sorted(set(labels)):
         idx = [i for i, lb in enumerate(labels) if lb == j]
+        if not _anonymous(owner, [sel[i] for i in idx]):
+            continue
         cent = (x[idx] * w[idx][:, None]).sum(axis=0) / w[idx].sum()
         dom = SHARES[int(np.argmax(cent))]
         name = f"Stile «{SHARE_LABEL[dom].lower()}»"
         same = sum(1 for o in out if o["name"].split(" · ")[0] == name)                  # due gruppi con la stessa voce dominante: si distinguono (2.º, 3.º)
-        out.append({"name": name + (f" · {same + 1}º gruppo" if same else ""), "templates": len(idx), "wins": sum(1 for i in idx if sel[i]["outcome"] == "AMMESSO"),
+        out.append({"name": name + (f" · {same + 1}º gruppo" if same else ""), "templates": len(idx), "wins": _real_wins([sel[i] for i in idx]),
                     "shares": {k: round(float(cent[i]), 4) for i, k in enumerate(SHARES)}})
     return sorted(out, key=lambda s: (-s["wins"], -s["templates"], s["name"]))
 
@@ -403,8 +414,11 @@ def _validate_common(data: Dict[str, Any]) -> Dict[str, Any]:
     else:
         score = None
     total = data.get("total_eur")
-    total = float(total) if total not in (None, "") else None
-    if total is not None and not 0 < total < 1e10:
+    try:
+        total = numeri.leggi(total, 1e10)
+    except ValueError:
+        raise TemplateError("Importo totale non valido") from None
+    if total is not None and total <= 0:
         raise TemplateError("Importo totale non valido")
     return {"ateco_code": ateco, "ateco_division": niche["division"], "ateco_section": niche["section"], "outcome": outcome, "score": score, "total_eur": total,
             "company_size": (str(data.get("company_size") or "")[:20] or None), "region": (str(data.get("region") or "")[:40] or None),
@@ -449,9 +463,10 @@ def update_template(owner: str, template_id: int, data: Dict[str, Any], actor: O
               "region": cur["region"], "note": cur["note"], "shared": bool(cur["shared"]), **{k: v for k, v in data.items() if k in ("outcome", "score", "note", "total_eur", "shared")}}
     common = _validate_common(merged)
     shares = clean_shares(data["shares"]) if data.get("shares") else cur["shares"]
+    distance = round(_distance(shares, cur["recommended"]), 4) if cur["recommended"] else cur["distance"]          # cambiate le quote cambia anche quanto il budget era vicino al consiglio
     with connect() as conn:
-        conn.execute("UPDATE budget_templates SET outcome=?, score=?, note=?, shared=?, total_eur=?, shares=?, updated_at=? WHERE id=?",
-                     (common["outcome"], common["score"], common["note"], common["shared"], common["total_eur"], json.dumps(shares), events.now_iso(), template_id))
+        conn.execute("UPDATE budget_templates SET outcome=?, score=?, note=?, shared=?, total_eur=?, shares=?, distance=?, updated_at=? WHERE id=?",
+                     (common["outcome"], common["score"], common["note"], common["shared"], common["total_eur"], json.dumps(shares), distance, events.now_iso(), template_id))
         row = conn.execute("SELECT * FROM budget_templates WHERE id=?", (template_id,)).fetchone()
     events.record("template.update", f"Template {template_id} aggiornato: {OUTCOME_LABEL[common['outcome']]}", actor=actor or owner, bando_id=cur["bando_id"], details={"template_id": template_id})
     return _row(row)

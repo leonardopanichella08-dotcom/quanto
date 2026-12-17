@@ -163,7 +163,7 @@ function Bento() {
 // ------------------------------------------------------------------------------------------------ immagine di sfondo (24/11: sostituisce il video); il telefono scarica la versione piccola
 function BgImage({ className, eager = false }) {
   return <img className={className} src="/landing/apertura.webp" srcSet="/landing/apertura-1080.webp 1080w, /landing/apertura.webp 1920w" sizes="100vw"
-    alt="" aria-hidden="true" loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'auto'} decoding="async" />
+    alt="" aria-hidden="true" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : 'auto'} decoding="async" />
 }
 
 // ------------------------------------------------------------------------------------------------ i quattro verbi in una riga: una capsula gialla scivola da uno all'altro, la frase cambia sotto
@@ -487,7 +487,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
       {menu && <div className="nav-scrim" onClick={() => setMenu(false)} aria-hidden="true" />}
 
       <header className="hero moon" id="top">
-        <img className="moon-img" src="/landing/luna-agenti.webp" srcSet="/landing/luna-agenti-1080.webp 1080w, /landing/luna-agenti.webp 1672w" sizes="100vw" width="1672" height="941" alt="I cinque agenti di QUANTO sulla luna" fetchPriority="high" />
+        <img className="moon-img" src="/landing/luna-agenti.webp" srcSet="/landing/luna-agenti-1080.webp 1080w, /landing/luna-agenti.webp 1672w" sizes="100vw" width="1672" height="941" alt="I cinque agenti di QUANTO sulla luna" fetchpriority="high" />
         <div className="wrap hero-inner">
           <h1>{lines(['Trasformiamo gli incentivi pubblici', 'in opportunità per le imprese.'])}</h1>
           <p className="hero-sub after">Un motore di dati, regole e calcolo. Oggi per gli studi di commercialisti.</p>

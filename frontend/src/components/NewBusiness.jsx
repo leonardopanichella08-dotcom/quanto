@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Download, ExternalLink, Loader2, PenLine, Pencil } from 'lucide-react'
 import { api, download } from '../lib/api'
-import { fmtEur } from '../lib/format'
+import { fmtEur, quanti } from '../lib/format'
+import NumberInput from './NumberInput'
 import { Fold } from './ui'
 import Steps from './Steps'
 
@@ -106,7 +107,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       <>
         {opts.spend.map((s) => (
           <label key={s.key} className="flex items-center gap-3 text-sm text-ink"><span className="flex-1">{s.label}</span>
-            <input className="field !w-32 text-right tabular-nums" type="number" min="0" placeholder="0 €" aria-label={`${s.label}, in euro`} value={a.spend[s.key] ?? ''} onChange={(e) => set('spend', { ...a.spend, [s.key]: e.target.value })} /></label>
+            <NumberInput className="field !w-32 text-right tabular-nums" min="0" placeholder="0 €" aria-label={`${s.label}, in euro`} value={a.spend[s.key] ?? ''} onChange={(e) => set('spend', { ...a.spend, [s.key]: e.target.value })} /></label>
         ))}
         <p className="flex justify-between border-t border-line pt-3 text-base font-semibold text-ink"><span>Totale</span><span className="tabular-nums">{fmtEur(total)}</span></p>
       </>) },
@@ -138,8 +139,8 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       <div className="card p-6 flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold text-ink">{client?.name}</h3>
-          <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT')} misure controllate{result.total_eur ? ` per una spesa di ${fmtEur(result.total_eur).replace(',00', '')}` : ', senza importi'}.</p>
-          {result.checked && <p className="text-xs text-ink-2 mt-1">Ultimo controllo: ho riaperto ora {result.checked.of === 1 && result.checked.pages === 1 ? 'la pagina ufficiale della misura proposta' : `le pagine ufficiali di ${result.checked.pages} misure su ${result.checked.of}`}{result.checked.closed ? `; ${result.checked.closed === 1 ? 'una era chiusa ed è stata tolta' : `${result.checked.closed} erano chiuse e sono state tolte`}` : ''}.</p>}
+          <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT', { useGrouping: 'always' })} misure controllate{result.total_eur ? ` per una spesa di ${fmtEur(result.total_eur).replace(',00', '')}` : ', senza importi'}.</p>
+          {result.checked && <p className="text-xs text-ink-2 mt-1">Ultimo controllo: ho riaperto ora {result.checked.of === 1 && result.checked.pages === 1 ? 'la pagina ufficiale della misura proposta' : `le pagine ufficiali di ${quanti(result.checked.pages, 'misura', 'misure')} su ${result.checked.of}`}{result.checked.closed ? `; ${result.checked.closed === 1 ? 'una era chiusa ed è stata tolta' : `${result.checked.closed} erano chiuse e sono state tolte`}` : ''}.</p>}
         </div>
         <button className="btn" onClick={() => { setResult(null) }}><Pencil className="w-3.5 h-3.5" />Cambia le risposte</button>
         {result.items.length > 0 && <><button className="btn-primary" onClick={pdf} disabled={!!busy}>{busy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Pagina per il cliente</button>
@@ -198,7 +199,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
           <ul className="space-y-2">{result.elsewhere.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} />)}</ul>
         </section>
       )}
-      <Fold id="nuova-esclusi" title="Esclusi" summary={`${result.excluded_count.toLocaleString('it-IT')} misure non adatte${result.unread ? ` · ${result.unread.toLocaleString('it-IT')} schede ancora da leggere` : ''}`} open={open} onToggle={() => setOpen(!open)}>
+      <Fold id="nuova-esclusi" title="Esclusi" summary={`${result.excluded_count.toLocaleString('it-IT', { useGrouping: 'always' })} misure non adatte${result.unread ? ` · ${result.unread.toLocaleString('it-IT', { useGrouping: 'always' })} schede ancora da leggere` : ''}`} open={open} onToggle={() => setOpen(!open)}>
         <ul className="space-y-2 pt-2">{result.excluded.map((x) => <li key={x.name} className="text-xs text-ink-2"><strong className="text-ink">{x.name}.</strong> {x.reason}</li>)}</ul>
       </Fold>
     </div>

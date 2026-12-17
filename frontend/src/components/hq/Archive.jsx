@@ -45,7 +45,7 @@ function TextViewer({ id, source, onClose }) {
       {error && <p className="text-xs text-red-700">{error}</p>}
       {!data && !error && <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" />Carico…</p>}
       {data && (<>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Cerca nel testo (${data.chars.toLocaleString('it-IT')} caratteri)`} aria-label="Cerca nel testo" className="field" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Cerca nel testo (${data.chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri)`} aria-label="Cerca nel testo" className="field" />
         {excerpts ? (
           <div className="space-y-2 max-h-96 overflow-y-auto">
             <p className="text-[11px] text-mute">{excerpts.length} passaggi con “{q.trim()}”</p>
@@ -79,7 +79,7 @@ function Documents({ id, sources, onChanged }) {
               {s.tier ? <span className={`px-1.5 py-0.5 rounded border text-[11px] ${TIER_STYLE[s.tier]}`}>{s.tier === 'UFFICIALE' ? 'ufficiale' : 'secondaria'}</span> : <span className="px-1.5 py-0.5 rounded border border-line-strong text-[11px] text-ink-2">caricato a mano</span>}
               {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline inline-flex items-center gap-1 text-xs truncate max-w-full">{s.name}<ExternalLink className="w-3 h-3 shrink-0" /></a> : <span className="text-xs">{s.name}</span>}
             </div>
-            <p className="text-[11px] text-mute">{s.content_type || '—'}{s.pages ? ` · ${s.pages} pag.` : ''} · {s.chars.toLocaleString('it-IT')} caratteri{s.analysis?.lang ? ` · lingua ${s.analysis.lang}` : ''} · {s.analysis ? `${s.analysis.requirements} requisiti` : 'non ancora letto'} · {fmtTs(s.ts)}</p>
+            <p className="text-[11px] text-mute">{s.content_type || '—'}{s.pages ? ` · ${s.pages} pag.` : ''} · {s.chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri{s.analysis?.lang ? ` · lingua ${s.analysis.lang}` : ''} · {s.analysis ? `${s.analysis.requirements} requisiti` : 'non ancora letto'} · {fmtTs(s.ts)}</p>
             {issues.map((w) => <p key={w} className="text-[11px] text-amber-700 flex items-start gap-1"><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{w}</p>)}
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setOpen(open === s.sha256 ? null : s.sha256)} className="btn !py-1"><FileText className="w-3 h-3" />{open === s.sha256 ? 'Chiudi testo' : 'Leggi il testo'}</button>

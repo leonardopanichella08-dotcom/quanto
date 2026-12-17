@@ -24,14 +24,22 @@ def _money(s: str) -> float:
     return float(s.replace(".", "").replace(",", "."))
 
 
+def _day(year: int, month: int, day: int) -> Optional[str]:
+    """Una data che non esiste («31/02/2026», un giorno letto male) vale «non c'è»: prima faceva scartare l'intero documento."""
+    try:
+        return date(year, month, day).isoformat()
+    except ValueError:
+        return None
+
+
 def _dmy(s: str) -> Optional[str]:
     m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
-    return date(int(m.group(3)), int(m.group(2)), int(m.group(1))).isoformat() if m else None
+    return _day(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
 
 
 def _long_date(day: str, month: str, year: str) -> Optional[str]:
     mth = _MONTHS.get(parsers.norm(month))
-    return date(int(year), mth, int(day)).isoformat() if mth else None
+    return _day(int(year), mth, int(day)) if mth else None
 
 
 def _fact(key: str, payload: Dict[str, Any], page: int, snippet: str) -> Field:
@@ -47,7 +55,7 @@ def read(text: str) -> List[Field]:
         issued = re.search(r"Data emissione\s+(\d{2}/\d{2}/\d{4})", text)
         expires = re.search(r"Scadenza validit\S*\s+(\d{2}/\d{2}/\d{4})", text)
         proto = re.search(r"Numero protocollo\s+(\S+)", text)
-        if outcome and expires:
+        if outcome and expires and _dmy(expires.group(1)):
             out.append(_fact("durc", {"outcome": outcome, "issued": _dmy(issued.group(1)) if issued else None, "expires": _dmy(expires.group(1)), "protocol": proto.group(1) if proto else None}, 1,
                              f"DURC {outcome}, scade il {expires.group(1)}"))
     if "CONTRATTO DI LOCAZIONE" in n:
@@ -73,9 +81,9 @@ def read(text: str) -> List[Field]:
 
 # ------------------------------------------------------------------------------------------------ gli altri documenti
 _AMOUNT = r"(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)"
-_ROW_AID = re.compile(r"^(\d{2}/\d{2}/\d{4})\s+(.+?)\s+(de minimis|esenzione[^0-9]*|credito d.imposta[^0-9]*|riduzione del premio|altro)\s+" + _EUR + r"\s+(COR-\d+|-)\s*$", re.I)
+_ROW_AID = re.compile(r"^(\d{2}/\d{2}/\d{4})\s+(.+?)\s+(de minimis|esenzione[^0-9]*|credito d.imposta[^0-9]*|riduzione del premio|altro)\s+" + _EUR + r"\s+(COR-?\s?\d+|\d{5,}|-)\s*$", re.I)          # il codice COR del registro è un numero: alcune stampe lo scrivono senza «COR-»
 _ROW_DECL = re.compile(r"^(\d{2}/\d{2}/\d{4})\s+(.+?)\s+De minimis\s+" + _EUR + r"(?:\s+(.*))?$", re.I)
-_ROW_SHARE = re.compile(r"^([A-Z][A-Z' .]+?)\s+([A-Z0-9]{16}|\d{11})\s+(\d{1,3})%\s+" + _EUR + r"\s+(\d{2}/\d{2}/\d{4})")
+_ROW_SHARE = re.compile(r"^([A-Z][A-Z' .]+?)\s+([A-Z0-9]{16}|\d{11})\s+(\d{1,3}(?:[.,]\d{1,4})?)\s?%\s+" + _EUR + r"\s+(\d{2}/\d{2}/\d{4})")
 
 
 def _amount(s: str) -> float:
@@ -94,11 +102,11 @@ def _more(text: str, n: str, flat: str, out: List[Field]) -> None:
         cf = re.search(r"Codice fiscale\s+(\d{11}|[A-Z0-9]{16})", text)
         when = re.search(r"Data della visura\s+(\d{2}/\d{2}/\d{4})", text)
         den = re.search(r"Denominazione\s+(.+)", text)
-        if cf and when:
+        if cf and when and _dmy(when.group(1)):
             out.append(_fact("rna_visura", {"cf": cf.group(1), "denomination": (den.group(1).strip()[:120] if den else None), "checked_at": _dmy(when.group(1))}, 1, f"visura aiuti del {when.group(1)}"))
             for k, ln in enumerate(lines):
                 m = _ROW_AID.match(ln)
-                if m:
+                if m and _dmy(m.group(1)):
                     regime = "de minimis" if m.group(3).lower().startswith("de minimis") else "altro"
                     measure = m.group(2).strip()
                     nxt = lines[k + 1] if k + 1 < len(lines) else ""
@@ -114,7 +122,7 @@ def _more(text: str, n: str, flat: str, out: List[Field]) -> None:
                 continue
             ident = m.group(2)
             person = len(ident) == 16
-            payload = {"kind": "persona" if person else "impresa", "percent": int(m.group(3)), "nominal_eur": _money(m.group(4)), "since": _dmy(m.group(5))}
+            payload = {"kind": "persona" if person else "impresa", "percent": float(m.group(3).replace(",", ".")), "nominal_eur": _money(m.group(4)), "since": _dmy(m.group(5))}
             if person:
                 payload["token"] = PrivacyAnonymizer.generate_opaque_token(ident)
             else:
@@ -125,9 +133,10 @@ def _more(text: str, n: str, flat: str, out: List[Field]) -> None:
         aids, seen = [], set()
         for ln in lines:
             m = _ROW_DECL.match(ln)
-            if m and (m.group(1), m.group(3)) not in seen:
-                seen.add((m.group(1), m.group(3)))
-                cor = re.search(r"COR-\d+", m.group(4) or "")
+            cor = re.search(r"COR-?\s?\d+|\b\d{5,}\b", (m.group(4) or "") if m else "")
+            key = (m.group(1), m.group(3), cor.group(0) if cor else m.group(2)) if m else None          # due aiuti con la stessa data e lo stesso importo restano due se COR o misura sono diversi
+            if m and _dmy(m.group(1)) and key not in seen:
+                seen.add(key)
                 aids.append({"granted": _dmy(m.group(1)), "measure": m.group(2).strip()[:200], "amount_eur": _money(m.group(3)), "cor": cor.group(0) if cor else None})
         total = _after(r"TOTALE AIUTI NEL TRIENNIO", flat) or _after(r"TOTALE AIUTI NEL", flat)
         signed = re.search(r"Luogo e data:\s*[A-Za-z' ]+,\s*(\d{2}/\d{2}/\d{4})", text)
@@ -156,7 +165,7 @@ def _more(text: str, n: str, flat: str, out: List[Field]) -> None:
     # --- estratto conto bancario
     if "ESTRATTO CONTO BANCARIO" in n:
         bal = re.search(r"Saldo finale al\s+(\d{2}/\d{2}/\d{4})\s+" + _EUR, flat)
-        if bal:
+        if bal and _dmy(bal.group(1)):
             out.append(_fact("bank_balance", {"on": _dmy(bal.group(1)), "balance_eur": _money(bal.group(2))}, 1, f"saldo del conto al {bal.group(1)}"))
     # --- preventivo di un fornitore
     if "PREVENTIVO" in n and "TOTALE IMPONIBILE" in n:

@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Plus, 
 import { api } from '../lib/api'
 import TutorialVideo from './TutorialVideo'
 import { fmtEur } from '../lib/format'
+import NumberInput from './NumberInput'
 
 const STATE = {
   VERIFICATO: ['Verificato sul registro', 'border-emerald-500/30 text-emerald-700 bg-emerald-500/5'],
@@ -46,7 +47,7 @@ export default function AidsPanel() {
       {open && (
         <div className="px-4 pb-4 space-y-4 text-xs">
           <TutorialVideo id="T11" />
-          <p className="text-ink-2 leading-relaxed">Il de minimis (300.000 € in tre anni) vale per l’<strong className="text-ink">impresa unica</strong>: l’azienda più quelle che le sono collegate. QUANTO non può leggere il Registro Nazionale degli Aiuti (RNA) da solo: serve la <strong className="text-ink">visura aiuti</strong> ufficiale, scaricata dall’impresa o da un suo delegato. Qui si riportano le concessioni e si confrontano con i documenti; finché la verifica non è completa e recente (30 giorni) il piano usa un residuo ridotto di un margine di sicurezza.</p>
+          <p className="text-ink-2 leading-relaxed">Il de minimis ({st?.plafond_rule || '300.000 € in tre anni'}) vale per l’<strong className="text-ink">impresa unica</strong>: l’azienda più quelle che le sono collegate. QUANTO non può leggere il Registro Nazionale degli Aiuti (RNA) da solo: serve la <strong className="text-ink">visura aiuti</strong> ufficiale, scaricata dall’impresa o da un suo delegato. Qui si riportano le concessioni e si confrontano con i documenti; finché la verifica non è completa e recente (30 giorni) il piano usa un residuo ridotto di un margine di sicurezza.</p>
           {error && <p className="text-red-700">{error}</p>}
           {!st && !error && <p className="text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Carico…</p>}
           {st && (
@@ -111,7 +112,7 @@ export default function AidsPanel() {
                               <td><input className="field !py-1 !w-36" value={r.entity} onChange={(e) => setRow(c.cf, i, 'entity', e.target.value)} /></td>
                               <td><input className="field !py-1 !w-44" value={r.measure} onChange={(e) => setRow(c.cf, i, 'measure', e.target.value)} /></td>
                               <td><select className="field !py-1 !w-28" value={r.regime} onChange={(e) => setRow(c.cf, i, 'regime', e.target.value)}><option>de minimis</option><option>altro</option></select></td>
-                              <td><input type="number" min="0" step="0.01" className="field !py-1 !w-28 text-right" value={r.amount_eur} onChange={(e) => setRow(c.cf, i, 'amount_eur', e.target.value)} /></td>
+                              <td><NumberInput keepInvalid min="0" className="field !py-1 !w-28 text-right" aria-label="Importo della concessione in euro" value={r.amount_eur} onChange={(e) => setRow(c.cf, i, 'amount_eur', e.target.value)} /></td>
                               <td className="pl-2"><input className="field !py-1 !w-32 font-mono" value={r.cor || ''} onChange={(e) => setRow(c.cf, i, 'cor', e.target.value)} /></td>
                               <td><button className="btn !py-1" onClick={() => setDrafts({ ...drafts, [c.cf]: { ...d, rows: d.rows.filter((_, j) => j !== i) } })} aria-label="Togli la riga"><Trash2 className="w-3 h-3" /></button></td></tr>))}</tbody></table></div>
                       )}

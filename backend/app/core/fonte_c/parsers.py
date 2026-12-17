@@ -54,19 +54,28 @@ def norm(text: str) -> str:
     return re.sub(r"\s+", " ", t.replace("'", "")).strip().upper()          # senza apostrofi: «DELL'ESERCIZIO» e «DELL’ESERCIZIO» sono la stessa etichetta
 
 
-def parse_amount(text: str) -> Optional[Decimal]:
-    m = _AMOUNT.search(text or "")
-    if not m:
-        return None
+def _signed(text: str, m: "re.Match[str]", group: int = 0) -> Optional[Decimal]:
+    """Il valore con il suo segno. In un bilancio un importo tra parentesi è negativo: «(45.200,00)» è una perdita, non un utile."""
+    shown = m.group(group)
     try:
-        return Decimal(m.group(0).replace(".", "").replace(",", "."))
+        value = Decimal(shown.strip("() ").replace(".", "").replace(",", "."))
     except InvalidOperation:
         return None
+    start, end = m.span(group)
+    bracketed = (text[:start].rstrip()[-1:] == "(" and text[end:].lstrip()[:1] == ")") or shown.startswith("(")
+    return -abs(value) if bracketed else value
+
+
+def parse_amount(text: str) -> Optional[Decimal]:
+    m = _AMOUNT.search(text or "")
+    return _signed(text, m) if m else None
 
 
 # Un bilancio redatto in unità di euro non ha i centesimi: «1) ricavi delle vendite e delle prestazioni 1.583.200 1.327.900» (esercizio e confronto).
 # Si legge come importo il primo dei numeri che chiudono la riga, mai un anno («2025 2024») né un numero dentro il testo.
-_UNITS_TAIL = re.compile(r"(?<![\w.,/])(-?\d{1,3}(?:\.\d{3})+|-?\d{1,3})(?=(?:\s+-?\d{1,3}(?:\.\d{3})*)*\s*$)")
+# Tra parentesi un importo è negativo «(45.200)»; una o due cifre tra parentesi sono invece il richiamo a una nota «(1)» e non si leggono.
+_UNIT_NUM = r"(?:\(\s*(?:\d{3}|\d{1,3}(?:\.\d{3})+)\s*\)|-?\d{1,3}(?:\.\d{3})*)"
+_UNITS_TAIL = re.compile(rf"(?<![\w.,/(])({_UNIT_NUM})(?=(?:\s+{_UNIT_NUM})*\s*$)")
 
 
 def amount_units(text: str) -> Optional[Decimal]:
@@ -74,20 +83,17 @@ def amount_units(text: str) -> Optional[Decimal]:
     a = parse_amount(text)
     if a is not None:
         return a
-    m = _UNITS_TAIL.search((text or "").rstrip())
-    if not m:
-        return None
-    try:
-        return Decimal(m.group(1).replace(".", "")).quantize(Decimal("0.01"))
-    except InvalidOperation:
-        return None
+    line = (text or "").rstrip()
+    m = _UNITS_TAIL.search(line)
+    value = _signed(line, m, 1) if m else None
+    return value.quantize(Decimal("0.01")) if value is not None else None
 
 
 def strip_amounts(text: str) -> str:
     """La riga senza gli importi (con o senza centesimi): resta la descrizione."""
     if parse_amount(text) is not None:
-        return _AMOUNT.sub("", text)
-    return re.sub(r"(?<![\w.,/])(?:-?\d{1,3}(?:\.\d{3})*\s*)+$", "", (text or "").rstrip())
+        return re.sub(r"\(\s*\)", "", _AMOUNT.sub("", text))          # via anche le parentesi rimaste vuote di «(45.200,00)»
+    return re.sub(rf"(?<![\w.,/(])(?:{_UNIT_NUM}\s*)+$", "", (text or "").rstrip())
 
 
 def _scrub(text: str) -> str:
@@ -272,7 +278,14 @@ def _total_costs(lines: List[dict]) -> Optional[Decimal]:
 
 
 def _block_sum(block: List["Field"]) -> Decimal:
-    return sum((Decimal(json.loads(f.value)["amount_eur"]) for f in block), Decimal(0))
+    rows = [json.loads(f.value) for f in block]
+    return sum((-Decimal(r["amount_eur"]) if r.get("reduces") else Decimal(r["amount_eur"]) for r in rows), Decimal(0))
+
+
+def _cost_payload(desc: str, amt: Decimal, cat: Optional[str]) -> str:
+    """Una riga di costo. Un importo tra parentesi (variazione delle rimanenze, storni) riduce i costi: conta con il suo segno nella quadratura e non è una spesa da agevolare."""
+    row = {"description": desc, "amount_eur": str(abs(amt)), "category": "OTHER" if amt < 0 else cat}
+    return json.dumps({**row, "reduces": True} if amt < 0 else row, ensure_ascii=False)
 
 
 def _parse_balance_costs(lines: List[dict]) -> List[Field]:
@@ -336,14 +349,14 @@ def _parse_balance_costs(lines: List[dict]) -> List[Field]:
         if in_costs is None and cat is None:
             continue                                        # senza sezione dei costi riconoscibile: una riga senza categoria di costo non è da verificare
         pattern = 0.98 if in_costs else 0.80               # fuori da una sezione «Costi della produzione» la riga potrebbe non essere un costo
-        conf = round(pattern * (cat_conf if cat else 0.0) * ln["conf_min"], 4)
-        f = Field("expense_line", json.dumps({"description": desc, "amount_eur": str(abs(amt)), "category": cat}, ensure_ascii=False), conf, ln["page"], _scrub(ln["text"]))
+        conf = round(pattern * (0.95 if amt < 0 else cat_conf if cat else 0.0) * ln["conf_min"], 4)
+        f = Field("expense_line", _cost_payload(desc, amt, cat), conf, ln["page"], _scrub(ln["text"]))
         cur.append(f)
         if numbered:
             close_agg()
-            agg = {"field": f, "amount": abs(amt), "sum": Decimal(0), "n": 0}
+            agg = {"field": f, "amount": amt, "sum": Decimal(0), "n": 0}
         elif agg is not None:
-            agg["sum"] += abs(amt)
+            agg["sum"] += amt
             agg["n"] += 1
     close_block()
     chosen: List[Field] = []
@@ -357,7 +370,8 @@ def _parse_balance_costs(lines: List[dict]) -> List[Field]:
 # I valori che descrivono l'impresa (non le singole righe di costo): servono a costruire il profilo aziendale.
 BALANCE_SPECS = [
     ("revenue_eur", ["RICAVI DELLE VENDITE E DELLE PRESTAZIONI", "RICAVI DELLE VENDITE E PRESTAZIONI", "RICAVI DELLE VENDITE"], "amountu"),
-    ("net_result_eur", ["UTILE (PERDITA) DELLESERCIZIO", "UTILE/PERDITA DELLESERCIZIO", "UTILE (PERDITA) DELL ESERCIZIO", "UTILE DELLESERCIZIO", "PERDITA DELLESERCIZIO", "RISULTATO DELLESERCIZIO"], "amountu"),
+    ("net_result_eur", ["UTILE (PERDITA) DELLESERCIZIO", "UTILE (PERDITE) DELLESERCIZIO", "UTILE/PERDITA DELLESERCIZIO", "UTILE O PERDITA DELLESERCIZIO", "UTILE (PERDITA) DELL ESERCIZIO", "UTILE DELLESERCIZIO",
+                        "PERDITA DELLESERCIZIO", "RISULTATO DELLESERCIZIO"], "amountu"),
     ("total_costs_eur", ["TOTALE COSTI DELLA PRODUZIONE"], "amountu"),
     ("employees_avg", ["NUMERO MEDIO DEI DIPENDENTI", "NUMERO MEDIO DI DIPENDENTI", "NUMERO MEDIO DIPENDENTI", "ORGANICO MEDIO", "OCCUPATI MEDI"], "count"),
 ]
@@ -393,12 +407,28 @@ def _parse_de_minimis_aid(lines: List[dict]) -> Optional[Field]:
     return None
 
 
+_LOSS_LABEL = re.compile(r"(?<!UTILE O )(?<!UTILE/)\bPERDITA DELL\s?ESERCIZIO")
+_FREE_DASH = re.compile(r"ESERCIZIO\s*[:.]?\s*[-–−]\s+\d")
+
+
+def _result_sign(f: Field) -> Field:
+    """Il segno del risultato d'esercizio. «Perdita dell'esercizio 45.200» non ha il meno ma è una perdita; un trattino staccato («- 45.200») può essere il segno o solo
+    un separatore: lo decide una persona, perché leggere una perdita come utile cambia tutto ciò che viene dopo."""
+    n = norm(f.snippet)
+    if _LOSS_LABEL.search(n) and not f.value.startswith("-") and Decimal(f.value) > 0:
+        f.value = f"-{f.value}"
+    elif _FREE_DASH.search(n) and not f.value.startswith("-"):
+        f.conf = min(f.conf, 0.55)
+        f.snippet = (f.snippet + " | il trattino prima dell'importo può essere un segno meno: è una perdita?")[:200]
+    return f
+
+
 def parse_balance(lines: List[dict]) -> List[Field]:
     out = _parse_balance_costs(lines)
     for key, labels, kind in BALANCE_SPECS:
         f = _find(lines, labels, kind, key)
         if f is not None:
-            out.append(f)
+            out.append(_result_sign(f) if key == "net_result_eur" else f)
     aid = _parse_de_minimis_aid(lines)
     if aid is not None:
         out.append(aid)
@@ -527,8 +557,8 @@ def parse_application_draft(lines: List[dict]) -> List[Field]:
         if len(desc) < 4 or re.search(r"\bTOTALE\b", norm(desc)):
             continue
         cat, cat_conf = classify_cost(desc)
-        conf = round(base * (cat_conf if cat else 0.0) * ln["conf_min"], 4)
-        cur.append(Field("expense_line", json.dumps({"description": desc, "amount_eur": str(abs(amt)), "category": cat}, ensure_ascii=False), conf, ln["page"], _scrub(ln["text"])))
+        conf = round(base * (0.95 if amt < 0 else cat_conf if cat else 0.0) * ln["conf_min"], 4)
+        cur.append(Field("expense_line", _cost_payload(desc, amt, cat), conf, ln["page"], _scrub(ln["text"])))
     if cur:
         blocks.append((cur, None))
     if not blocks:

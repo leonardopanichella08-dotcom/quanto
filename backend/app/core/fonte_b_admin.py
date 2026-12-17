@@ -14,10 +14,10 @@ import hashlib
 import io
 import re
 from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.core import events
+from app.core import events, numeri
 from app.core.db import Conn, connect
 from app.core.fonte_b import KNOWN_PARAMS
 
@@ -92,14 +92,12 @@ def _decimal(value: Any, what: str, pct: bool = False, positive: bool = False) -
         text = str(value).strip().replace("€", "").replace(" ", "")
     has_pct = text.endswith("%")
     text = text.rstrip("%")
-    if "," in text and "." in text:
-        text = text.replace(".", "").replace(",", ".")
-    else:
-        text = text.replace(",", ".")
     try:
-        n = Decimal(text)
-    except InvalidOperation:
+        n = numeri.decimale(value if isinstance(value, (int, float)) else text)          # «1.720» ore e «5.000» € valgono come in Italia: non 1,72 e non 5
+    except ValueError:
         raise ValueError(f"{what}: «{value}» non è un numero") from None
+    if n is None:
+        raise ValueError(f"{what}: «{value}» non è un numero")
     if pct:
         if has_pct:
             n = n / 100
@@ -161,7 +159,7 @@ def parse_rows(kind: str, filename: str, data: bytes) -> List[Dict[str, Any]]:
         except ValueError as exc:
             errors.append({"line": line, "error": str(exc)})
     if errors:
-        raise FonteBFileError(f"{len(errors)} righe non valide: nulla è stato salvato", errors)
+        raise FonteBFileError(f"{numeri.quanti(len(errors), 'riga non valida', 'righe non valide')}: nulla è stato salvato", errors)
     return out
 
 

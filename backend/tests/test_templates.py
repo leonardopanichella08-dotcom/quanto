@@ -23,8 +23,13 @@ def seed_bandi():
     Ingestion.catalog(OTHER, "Altro bando", "Ente", None, None)
 
 
-def post(ateco="01.11", bando=BANDO, outcome="BOZZA", sh=None, **extra):
-    return client.post("/api/v2/templates", json={"ateco_code": ateco, "bando_id": bando, "shares": sh or shares(), "outcome": outcome, **extra})
+def post(ateco="01.11", bando=BANDO, outcome="BOZZA", sh=None, headers=None, **extra):
+    return client.post("/api/v2/templates", json={"ateco_code": ateco, "bando_id": bando, "shares": sh or shares(), "outcome": outcome, **extra}, headers=headers or {})
+
+
+def job(name):
+    """Il lavoro di un cliente dello studio: i budget si pubblicano da lì."""
+    return {"X-Client-Id": str(client.post("/api/v2/clients", json={"name": name}).json()["id"])}
 
 
 def test_ateco_gives_the_niche_and_the_section():
@@ -115,8 +120,8 @@ def test_a_draft_budget_is_compared_with_the_recommendation():
 
 def test_every_template_feeds_the_collective_engine_and_the_internal_engine_uses_only_the_studio():
     seed_bandi()
-    for _ in range(3):
-        post()
+    for k in range(3):
+        post(headers=job(f"Cliente {k}"))
     post(sh=shares(consulting_pct=0.5, assets_pct=0.0, personnel_pct=0.17))                      # dello studio, molto diverso dagli altri
     # un altro studio con il motore collettivo vede il consiglio costruito su tutti; con quello interno non ha nulla
     other = tl.recommend("altro-utente", "01.11", BANDO)
@@ -165,11 +170,36 @@ def test_styles_appear_only_with_enough_clearly_separated_templates():
 
 def test_other_peoples_shared_templates_are_used_only_in_groups_of_three_or_more():
     seed_bandi()
-    post(); post()                                    # solo due condivisi: un secondo professionista non deve poterli distinguere
+    first, second = job("Cliente 1"), job("Cliente 2")
+    post(headers=first); post(headers=second)         # solo due imprese: un secondo professionista non deve poterle distinguere
+    post(headers=first); post(headers=first)          # quattro budget, ma sempre di due imprese: la media racconterebbe loro
     assert tl.recommend("altro-utente", "01.11", BANDO)["status"] == "NO_DATA"
     assert tl.niche_map("altro-utente") == []
     assert len(tl.niche_map("anonymous", "INTERNO")[0]["bandi"]) == 1                                     # lo studio che li ha scritti li vede sempre
-    post()                                                       # con il terzo il gruppo è anonimo abbastanza
+    post(headers=job("Cliente 3"))                               # con la terza impresa il gruppo è anonimo abbastanza
     assert tl.recommend("altro-utente", "01.11", BANDO)["status"] == "OK"
-    assert tl.niche_map("altro-utente")[0]["templates"] == 3
+    assert tl.niche_map("altro-utente")[0]["templates"] == 5
     assert len(tl.niche_map("anonymous")[0]["bandi"]) == 1                  # chi li ha scritti li vede sempre tutti
+
+
+def test_a_lone_total_score_or_style_of_someone_else_is_never_shown():
+    """La media di un solo importo è quell'importo: se tra gli altri lo ha scritto un'impresa sola non si mostra. Lo stesso per il punteggio e per gli stili."""
+    seed_bandi()
+    for k in range(5):
+        post(headers=job(f"Cliente {k}"), **({"total_eur": 123_456, "score": 77} if k == 0 else {}))
+    post(headers=job("Cliente diverso"), sh=shares(personnel_pct=0.80, assets_pct=0.02, consulting_pct=0.02, research_pct=0.02, overhead_pct=0.05, training_pct=0.05, communication_pct=0.04), outcome="AMMESSO")
+    rec = tl.recommend("altro-utente", "01.11", BANDO)
+    assert rec["status"] == "OK" and rec["average_total_eur"] is None and rec["score_range"] is None
+    assert all(abs(s["shares"]["personnel_pct"] - 0.80) > 0.05 for s in rec["styles"])
+    mine = tl.recommend("anonymous", "01.11", BANDO)                                                     # chi li ha scritti li vede
+    assert mine["average_total_eur"] == 123_456 and mine["score_range"]["max"] == 77 and any(s["templates"] == 1 for s in mine["styles"])
+
+
+def test_changing_the_shares_changes_the_distance_from_the_advice():
+    seed_bandi()
+    for _ in range(3):
+        post()
+    t = post().json()
+    assert t["distance"] == 0
+    far = client.patch(f"/api/v2/templates/{t['id']}", json={"shares": shares(assets_pct=0.05, personnel_pct=0.50)}).json()
+    assert far["distance"] == pytest.approx(0.40, abs=0.001)

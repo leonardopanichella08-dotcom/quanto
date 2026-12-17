@@ -47,6 +47,16 @@ def _dec(x: float, digits: int = 1) -> str:
     return t.replace(".", ",")
 
 
+def _people(x: float) -> str:
+    """«1 persona», «2,5 persone»."""
+    return f"{_dec(x)} {'persona' if _dec(x) == '1' else 'persone'}"
+
+
+def _trend(pct: float) -> str:
+    """La variazione dei ricavi a parole: un calo del 30% non è «stabile» e non si scrive «+-30%»."""
+    return f"in crescita del {_dec(pct)}%" if pct > 0 else (f"in calo del {_dec(abs(pct))}%" if pct < 0 else "stabili")
+
+
 def dept_of(role: Optional[str]) -> Optional[str]:
     t = f" {re.sub(r'[^A-Z0-9& ]', ' ', str(role or '').upper())} "
     for code, spec in DEPARTMENTS.items():
@@ -100,7 +110,7 @@ def summary_of(out: Dict[str, Any]) -> str:
     if out.get("growth_pct") is None:
         return "Mancano i ricavi dell'ultimo esercizio: senza non posso dire di cosa ha bisogno l'impresa per crescere."
     if not needs:
-        return cap_words(f"Con ricavi {'in crescita del ' + _dec(out['growth_pct']) + '%' if out['growth_pct'] > 0 else 'stabili'} l'impresa non ha bisogno di persone o strumenti in più.")
+        return cap_words(f"Con ricavi {_trend(out['growth_pct'])} l'impresa non ha bisogno di persone o strumenti in più.")
     parts = []
     people = out.get("people")
     if people and people["total"]:
@@ -114,7 +124,7 @@ def summary_of(out: Dict[str, Any]) -> str:
     assets = next((n for n in needs if n["kind"] == "STRUMENTI"), None)
     if assets:
         parts.append(f"strumenti per circa {_eur(assets['amount_eur'])}")
-    head = f"Per sostenere la crescita del {_dec(out['growth_pct'])}% servono " + " e ".join(parts) + "."
+    head = (f"Per sostenere la crescita del {_dec(out['growth_pct'])}% servono " if out["growth_pct"] > 0 else f"Con ricavi {_trend(out['growth_pct'])}, secondo lo studio servono ") + " e ".join(parts) + "."
     tail = []
     if people and people.get("planned"):
         tail.append(f"{people['planned']} assunzioni sono già in programma.")
@@ -164,8 +174,9 @@ def growth_needs(owner: str, year: Optional[int] = None, split: Optional[Dict[st
         per_head = r0 / employees
         required = r1 / per_head
         gap = required - employees - planned
-        basis = (f"Nel {base_year} i ricavi sono {_eur(r0)} con {_dec(employees)} persone: {_eur(per_head)} a persona. Nel {year} i ricavi previsti sono {_eur(r1)} (+{_dec(out['growth_pct'])}%): "
-                 f"a parità di produttività servono {_dec(required)} persone. Ce ne sono {_dec(employees)}" + (f" e {planned} sono già nel piano delle assunzioni" if planned else "") + ".")
+        there = "Ce n'è 1" if _dec(employees) == "1" else f"Ce ne sono {_dec(employees)}"
+        basis = (f"Nel {base_year} i ricavi sono {_eur(r0)} con {_people(employees)}: {_eur(per_head)} a persona. Nel {year} i ricavi previsti sono {_eur(r1)} ({_trend(out['growth_pct'])}): "
+                 f"a parità di produttività servono {_people(required)}. {there}" + (f" e {planned} sono già nel piano delle assunzioni" if planned else "") + ".")
         if split:
             people_total = sum(split.values())
         elif out["growth_pct"] > 0 and gap >= MIN_PEOPLE_GAP:
@@ -187,8 +198,8 @@ def growth_needs(owner: str, year: Optional[int] = None, split: Optional[Dict[st
         out["people"] = {"total": people_total, "departments": dept_rows, "departments_basis": dbasis if dept_rows else None, "ask_departments": not dept_rows, "planned": planned,
                          "unit_cost_eur": round(cost, 2) if cost else None}
         if cost:
-            txt = (basis + f" Ne mancano circa {people_total}, a un costo medio di {_eur(cost)} l'anno ciascuna (personale {_eur(personnel)} ÷ {_dec(employees)} persone)." if not split else
-                   f"Lo studio ha indicato {people_total} {'persona' if people_total == 1 else 'persone'} in più, a un costo medio di {_eur(cost)} l'anno ciascuna (personale {_eur(personnel)} ÷ {_dec(employees)} persone).")
+            txt = (basis + f" Ne mancano circa {people_total}, a un costo medio di {_eur(cost)} l'anno ciascuna (personale {_eur(personnel)} ÷ {_people(employees)})." if not split else
+                   f"Lo studio ha indicato {people_total} {'persona' if people_total == 1 else 'persone'} in più, a un costo medio di {_eur(cost)} l'anno ciascuna (personale {_eur(personnel)} ÷ {_people(employees)}).")
             out["needs"].append({"kind": "PERSONE", "label": f"{people_total} {'persona' if people_total == 1 else 'persone'} in più", "quantity": people_total, "unit_cost_eur": round(cost, 2),
                                  "amount_eur": round(people_total * cost, 2), "category": "PERSONNEL", "basis": txt, "departments": dept_rows})
         else:
@@ -216,8 +227,15 @@ def growth_needs(owner: str, year: Optional[int] = None, split: Optional[Dict[st
         else:
             out["assets_message"] = basis_a + " Non servono strumenti in più."
     out["total_eur"] = round(sum(n["amount_eur"] for n in out["needs"]), 2)
-    out["message"] = out.get("message") or (("Per sostenere la crescita prevista servono: " + "; ".join(n["label"] for n in out["needs"]) + f". In tutto circa {_eur(out['total_eur'])} l'anno.") if out["needs"]
-                                           else "Con la crescita prevista l'azienda non ha bisogno di persone o strumenti in più.")
+    if out["needs"]:                                         # il costo delle persone torna ogni anno, quello degli strumenti si paga una volta: sommarli «all'anno» gonfia il fabbisogno degli anni dopo
+        tools = round(sum(n["amount_eur"] for n in out["needs"] if n["kind"] == "STRUMENTI"), 2)
+        people_cost = round(out["total_eur"] - tools, 2)
+        how = f"circa {_eur(people_cost)} l'anno per le persone" if people_cost else ""
+        how += (" e " if how and tools else "") + (f"circa {_eur(tools)} una volta sola per gli strumenti" if tools else "")
+        lead = "Per sostenere la crescita prevista servono: " if out["growth_pct"] > 0 else "La previsione non vede crescita; lo studio ha indicato comunque: "
+        out["message"] = lead + "; ".join(n["label"] for n in out["needs"]) + f". In tutto {how}."
+    else:
+        out["message"] = out.get("message") or "Con la crescita prevista l'azienda non ha bisogno di persone o strumenti in più."
     out["summary"] = summary_of(out)
     out["summary_words"] = len(out["summary"].split())
 

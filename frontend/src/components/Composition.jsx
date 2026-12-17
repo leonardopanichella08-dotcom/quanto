@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, CircleHelp, ExternalLink } from 'lucide-react'
-import { fmtEur, fmtNum, su } from '../lib/format'
+import { fmtEur, fmtNum, su, quanti } from '../lib/format'
 import { Note } from './ui'
 import { idleReason } from '../lib/idleReason'
 
@@ -29,14 +29,14 @@ export function BandoWhy({ r, plan }) {
         {e?.kind_label && <p><span className="font-medium text-ink">Tipo di aiuto:</span> {e.kind_label}</p>}
         {r.mode && <p><span className="font-medium text-ink">Come si accede:</span> {r.mode.needs_project ? 'a progetto' : r.mode.label} · si calcola {su(r.mode.base)}</p>}
         {e && <p><span className="font-medium text-ink">Percentuale applicata:</span> {fmtNum(e.rate_pct, 0)}%{e.rate_high_pct > e.rate_pct ? ` (fino al ${fmtNum(e.rate_high_pct, 0)}% con le maggiorazioni)` : ''} delle spese ammissibili{e.cap_eur ? `, tetto ${fmtEur(e.cap_eur)}` : ''}</p>}
-        {r.de_minimis?.applies && <p><span className="font-medium text-ink">De minimis:</span> conta contro il tetto di 300.000 € in tre anni.</p>}
+        {r.de_minimis?.applies && <p><span className="font-medium text-ink">De minimis:</span> conta nel tetto degli aiuti «piccoli» in tre anni: 300.000 € per quasi tutte le imprese, meno per agricoltura e pesca.</p>}
       </div>
       {lines.length > 0 && (
         <div className="overflow-x-auto">
           <p className="label">Che cosa paga nel piano</p>
           <table className="w-full min-w-[360px]"><thead><tr className="text-left text-mute"><th className="font-medium py-1">Spesa</th><th className="font-medium text-right">Importo</th><th className="font-medium text-right">Coperto</th><th className="font-medium text-right">%</th></tr></thead>
             <tbody>{lines.slice(0, 8).map(({ l, c }) => <tr key={l.item_id} className="border-t border-line"><td className="py-1 pr-2">{l.label || l.category}</td><td className="text-right tabular-nums">{fmtEur(l.gross_amount_eur)}</td><td className="text-right tabular-nums text-emerald-700">{fmtEur(c.covered_amount_eur)}</td><td className="text-right tabular-nums">{fmtNum(c.coverage_percentage, 0)}%</td></tr>)}</tbody></table>
-          {lines.length > 8 && <p className="text-[11px] text-mute mt-1">…e altre {lines.length - 8} voci.</p>}
+          {lines.length > 8 && <p className="text-[11px] text-mute mt-1">…e altre {quanti(lines.length - 8, 'voce', 'voci')}.</p>}
         </div>
       )}
       {e?.assumptions?.length > 0 && <div>{e.assumptions.map((a, i) => <p key={i}>• {a}</p>)}</div>}

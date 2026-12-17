@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowUp, Check, Eye, Loader2, Minus, Square, X } from 'l
 import { TASKS, TASK_ORDER } from './tasks'
 import TutorialVideo from '../components/TutorialVideo'
 import { api } from '../lib/api'
+import { leggiNumero, scriviNumero } from '../lib/numero'
 
 /** L'assistente guidato: una chat. Si scrive cosa si vuole fare (o si sceglie un suggerimento) e l'assistente prende in mano i passaggi in cui l'utente dovrebbe
  *  inserire dati o muoversi nell'app: li esegue lui (cambia pagina, salva, calcola) e, quando gli serve un valore, lo chiede nella chat spiegando in parole semplici
@@ -139,7 +140,7 @@ export function AssistantProvider({ bridge, enabled, children }) {
     const said = values == null ? 'Salto questo passaggio' : fields.length === 0 ? 'Sì' : fields.map((f) => {
       const v = values[f.key]
       if (v === undefined) return null
-      const shown = f.kind === 'select' ? (f.options.find((o) => o.value === v)?.label ?? v) : f.kind === 'yesno' ? (v ? 'Sì' : 'No') : f.kind === 'money' ? `${Number(v).toLocaleString('it-IT')} €` : f.kind === 'percent' ? `${v}%` : String(v)
+      const shown = f.kind === 'select' ? (f.options.find((o) => o.value === v)?.label ?? v) : f.kind === 'yesno' ? (v ? 'Sì' : 'No') : f.kind === 'money' ? `${Number(v).toLocaleString('it-IT', { useGrouping: 'always' })} €` : f.kind === 'percent' ? `${v}%` : String(v)
       return `${f.label}: ${shown}`
     }).filter(Boolean).join(' · ') || 'Lascio vuoto'
     updRun(w.my, (r) => ({ ...r, prompt: null, busy: true, answers: [...r.answers, said] }))
@@ -381,9 +382,9 @@ function Prompt({ prompt, onSubmit }) {
       const empty = raw === '' || raw === undefined
       if (empty) { if (!f.optional) { setErr(`Manca: ${f.label}.`); return } continue }
       if (NUMERIC.has(f.kind)) {
-        const n = Number(String(raw).replace(',', '.'))
-        if (!Number.isFinite(n) || n < (f.min ?? 0)) { setErr(`${f.label}: scrivi un numero${f.min != null ? ` da ${f.min} in su` : ' non negativo'}.`); return }
-        if (f.max != null && n > f.max) { setErr(`${f.label}: al massimo ${f.max}.`); return }
+        const n = leggiNumero(raw)
+        if (n === null || Number.isNaN(n) || n < (f.min ?? 0)) { setErr(`${f.label}: scrivi un numero${f.min != null ? ` da ${f.min} in su` : ' non negativo'}.`); return }
+        if (f.max != null && n > f.max) { setErr(`${f.label}: al massimo ${scriviNumero(f.max)}.`); return }
         out[f.key] = n
       } else if (f.kind === 'yesno') out[f.key] = raw === 'yes'
       else out[f.key] = String(raw).trim()

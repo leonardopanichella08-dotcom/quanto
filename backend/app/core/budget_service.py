@@ -6,8 +6,9 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
+from app.core import numeri
 from app.core import llm as llm_module
-from app.core.deterministic_engine import DeterministicEngine
+from app.core.deterministic_engine import DeterministicEngine, engine_version
 from app.core.merkle_tree import MerkleTreeEngine
 from app.core.renderer import LLMClient, budget_context, render_with_grounding, static_budget_summary
 from app.models.schemas import (
@@ -37,11 +38,12 @@ def validate_budget(request: BudgetValidationRequest, llm: Optional[LLMClient] =
     levels = MerkleTreeEngine.build_levels(leaf_hashes)
     root = "0x" + MerkleTreeEngine.compute_merkle_root(leaf_hashes)
     stages.append(PipelineStage(key="MERKLE", label="Albero di Merkle e Merkle Root", duration_ms=round((time.perf_counter() - t) * 1000, 3),
-                                detail=f"{len(leaf_hashes)} foglie · {len(levels)} livelli · radice {root[:14]}…"))
+                                detail=f"{numeri.quanti(len(leaf_hashes), 'foglia', 'foglie')} · {numeri.quanti(len(levels), 'livello', 'livelli')} · radice {root[:14]}…"))
 
     requested = _sum(i.original_cost_eur for i in items)
     approved = _sum(i.computed_cost_eur for i in items)
-    blocked = any(i.status in (ItemValidationStatus.REJECTED, ItemValidationStatus.MISSING_DOCUMENTS) for i in items)
+    # un budget in cui non resta ammesso nemmeno un euro non è «valido», anche se nessuna voce è stata respinta (per esempio sole consulenze con un tetto del 20%)
+    blocked = approved <= 0 or any(i.status in (ItemValidationStatus.REJECTED, ItemValidationStatus.MISSING_DOCUMENTS) for i in items)
     score = DeterministicEngine.conformity_score(items, checks)
 
     t = time.perf_counter()
@@ -64,6 +66,6 @@ def validate_budget(request: BudgetValidationRequest, llm: Optional[LLMClient] =
         project_id=request.project_id, bando_id=request.grant_rules.bando_id,
         status="REJECTED_WITH_ERRORS" if blocked else "VALIDATED", conformity_score=score,
         total_requested_eur=float(requested), total_approved_eur=float(approved), total_rejected_eur=float(requested - approved),
-        items=items, budget_checks=checks, trace=trace, reference_date=ref_date, merkle_root=root, cep_id=cep_id_for(root),
+        items=items, budget_checks=checks, trace=trace, reference_date=ref_date, engine_version=engine_version(), merkle_root=root, cep_id=cep_id_for(root),
         llm_explanation_summary=text, explanation_source=source,
     )

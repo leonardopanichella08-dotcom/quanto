@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, FileUp, Landmark, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import NumberInput from '../NumberInput'
 import { api, fileToBase64 } from '../../lib/api'
 import { SectionTitle } from '../ui'
 
@@ -65,7 +66,7 @@ export function FundsAdmin({ bandoId, bandoName }) {
         <p className="text-xs text-ink-2 leading-relaxed">Si ricava dalle regole <b>pubblicate</b> di «{bandoName}»: categorie ammesse, percentuale di contributo, finestra di ammissibilità, fondi non cumulabili, tetti di consulenze e spese generali. Quello che il bando non dice — la <b>dotazione massima</b> e il regime <b>de minimis</b> — lo indichi tu; se lasci vuoto non c’è tetto.</p>
         <div className="grid md:grid-cols-3 gap-3 text-xs">
           <label className="space-y-1"><span className="label">Anno fiscale</span><input type="number" className="field" value={form.fiscal_year} onChange={(e) => setForm({ ...form, fiscal_year: e.target.value })} /></label>
-          <label className="space-y-1"><span className="label">Dotazione massima (€)</span><input type="number" className="field" value={form.max_total_eur} onChange={(e) => setForm({ ...form, max_total_eur: e.target.value })} /></label>
+          <label className="space-y-1"><span className="label">Dotazione massima (€)</span><NumberInput min="0" value={form.max_total_eur} onChange={(e) => setForm({ ...form, max_total_eur: e.target.value })} /></label>
           <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand" checked={form.de_minimis} onChange={(e) => setForm({ ...form, de_minimis: e.target.checked })} />de minimis</label>
         </div>
         <button className="btn-primary" disabled={busy} onClick={derive}>{busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Crea la linea</button>
@@ -77,7 +78,7 @@ export function FundsAdmin({ bandoId, bandoName }) {
         {funds.map((f) => (
           <div key={f.fund_id} className="p-3 rounded-xl border border-line bg-field text-xs flex flex-wrap items-center gap-2">
             <span className="font-medium text-ink">{f.name}</span>
-            <span className="text-ink-2">copertura {Math.round(f.coverage_pct * 100)}% · mesi {f.active_from_month}-{f.active_to_month}{f.max_total_eur ? ` · dotazione ${f.max_total_eur.toLocaleString('it-IT')} €` : ' · nessun tetto'}{f.de_minimis ? ' · de minimis' : ''}</span>
+            <span className="text-ink-2">copertura {Math.round(f.coverage_pct * 100)}% · mesi {f.active_from_month}-{f.active_to_month}{f.max_total_eur ? ` · dotazione ${f.max_total_eur.toLocaleString('it-IT', { useGrouping: 'always' })} €` : ' · nessun tetto'}{f.de_minimis ? ' · de minimis' : ''}</span>
             <span className="text-mute">{f.allowed_categories.join(', ')}</span>
             <button className="btn !py-1 ml-auto" onClick={async () => { await api.deleteFund(f.fund_id); load() }}><Trash2 className="w-3 h-3" />Elimina</button>
           </div>

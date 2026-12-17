@@ -39,6 +39,7 @@ from app.models.allocation import (
     AllocationLine, AllocationOptimizationRequest, AllocationResponse, FundCoverage, FundingLine,
     FundUsage, MonthlyPlanEntry, OptimizationTarget,
 )
+from app.core.numeri import it
 from app.models.schemas import CostCategory
 
 logger = logging.getLogger(__name__)
@@ -444,9 +445,9 @@ class AllocationOptimizerEngine:
         items_covered = sum(1 for line in plan if line.covered_amount_eur > 0)
         resid = None if req.de_minimis_residual_eur is None else _eur(_cents(req.de_minimis_residual_eur) - dm_used)
         summary = (
-            f"Esercizio {req.fiscal_year}: spesa lorda {_eur(gross_cents)} €, coperta da fondi pubblici {_eur(cov_cents)} € "
-            f"({pct(cov_cents, gross_cents)}%), spesa netta a carico dell'ente {_eur(gross_cents - cov_cents)} €. "
-            f"Fondi coinvolti: {len(involved)}; voci con copertura: {items_covered} su {len(plan)}."
+            f"Anno {req.fiscal_year}: spesa di {it(_eur(gross_cents))} €, coperta dai bandi per {it(_eur(cov_cents))} € "
+            f"({it(pct(cov_cents, gross_cents))}%); restano a carico dell'impresa {it(_eur(gross_cents - cov_cents))} €. "
+            f"Bandi usati: {len(involved)}; voci coperte: {items_covered} su {len(plan)}."
         )
         if not optimal:
             summary += " Il piano rispetta tutti i limiti, ma non è dimostrato che sia il migliore possibile."

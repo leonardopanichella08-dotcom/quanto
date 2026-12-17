@@ -13,7 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
-from app.core import funding_modes, analysis, bandi, events, research, valuation
+from app.core import funding_modes, analysis, bandi, events, numeri, research, valuation
 from app.core.analysis import distinctive_tokens, is_about  # noqa: F401 - la stessa regola vale al download e all'analisi
 from app.core.ingestion import Ingestion
 
@@ -87,7 +87,7 @@ def assess(bando_id: str, fetched_ok: int, failed: List[Dict[str, str]]) -> Dict
     if not official:
         gaps.append("Nessun documento ufficiale letto: servono il decreto, l'avviso o il regolamento dell'ente.")
     elif official_chars < COMPLETE_MIN_OFFICIAL_CHARS:
-        gaps.append(f"I documenti ufficiali letti sono brevi ({official_chars:,} caratteri): probabilmente solo una pagina informativa, non il regolamento.".replace(",", "."))
+        gaps.append(f"I documenti ufficiali letti sono brevi ({numeri.it(official_chars, 0)} caratteri): probabilmente solo una pagina informativa, non il regolamento.")
     if reqs and share < COMPLETE_MIN_CLASSIFIED:
         gaps.append(f"Solo il {round(share * 100)}% dei requisiti è collegato a un tema noto: il resto va rivisto da una persona.")
     if not rules:
@@ -224,7 +224,7 @@ def study_state(bando_id: str, detail: Optional[Dict[str, Any]] = None) -> Dict[
         if access.get("budget") is False:
             lines.append(f"{article} non chiede un budget di spese" + (f": si calcola {funding_modes.su(access['base'])}." if access.get("base") else "."))
         elif rules:
-            lines.append(f"Lette {len(rules)} regole numeriche: il budget si controlla con queste regole.")
+            lines.append(f"{'Letta 1 regola numerica' if len(rules) == 1 else 'Lette ' + str(len(rules)) + ' regole numeriche'}: il budget si controlla con queste regole.")
         else:
             lines.append(f"Ho letto {len(official) or 'i'} documenti ufficiali: non scrivono regole numeriche (tetti, percentuali, categorie), quindi il budget non si può controllare con le regole del bando. Non è un difetto dello studio: sono i documenti pubblici a non dirle.")
         lines.append("La percentuale di agevolazione è scritta nei documenti: il valore in euro si calcola." if has_rate else

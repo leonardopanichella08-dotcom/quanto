@@ -4,7 +4,7 @@ import Guide from './Guide'
 import { Hint } from './Help'
 import { useNav } from '../lib/nav'
 import CriteriaHeatmap, { HEATMAP_CELL as CELL, HEATMAP_OUTCOME_LABEL as OUTCOME_LABEL } from './CriteriaHeatmap'
-import { fmtEur, fmtPct } from '../lib/format'
+import { fmtEur, fmtPct, quanti } from '../lib/format'
 
 const ORDER = ['LINE_CRITERIA', 'FTE', 'SHARE_CAPS', 'BUDGET_CHECKS', 'HASH', 'MERKLE', 'EXPLAIN']
 const TAIL = ['BUDGET_CHECKS', 'HASH', 'MERKLE', 'EXPLAIN']
@@ -215,7 +215,7 @@ export default function AlgorithmLab({ validation, title, criteriaTitles = {} })
 
       <div className="card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="label inline-flex items-center gap-1.5">2 · Mappa dei 60 controlli (una riga per voce) <Hint id="lab_mappa" /></span>
-          <span className="text-xs text-mute">{items.length} voci · 60 controlli</span></div>
+          <span className="text-xs text-mute">{quanti(items.length, 'voce', 'voci')} · 60 controlli</span></div>
         <CriteriaHeatmap items={items} byKey={byKey} notEval={notEval} budgetChecks={validation.budget_checks || []} cursor={cursor} stepsLen={ordered.length} selected={selected} onSelect={setSelected} titles={titles} statusDot={STATUS_DOT} />
         <div className="flex flex-wrap gap-3 text-[11px] text-ink-2">
           {Object.entries(CELL).map(([k, c]) => <span key={k}><span className="inline-block w-2.5 h-2.5 rounded-sm mr-1" style={{ background: c }} />{OUTCOME_LABEL[k]}</span>)}

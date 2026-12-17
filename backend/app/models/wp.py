@@ -5,6 +5,7 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.numeri import Numero
 from app.models.schemas import CostCategory
 
 
@@ -15,11 +16,11 @@ class WorkPackage(BaseModel):
 
     wp_id: str = Field(..., min_length=1, max_length=32, pattern=r"^[A-Za-z0-9._\- ]+$")
     name: str = Field(default="", max_length=120)
-    min_share_pct: Optional[float] = Field(default=None, ge=0, le=1, description="Quota minima del totale ammesso (0,10 = 10%)")
-    target_share_pct: Optional[float] = Field(default=None, ge=0, le=1, description="Quota desiderata: il piano si avvicina il più possibile")
-    max_share_pct: Optional[float] = Field(default=None, ge=0, le=1, description="Quota massima del totale ammesso")
+    min_share_pct: Optional[Numero] = Field(default=None, ge=0, le=1, description="Quota minima del totale ammesso (0,10 = 10%)")
+    target_share_pct: Optional[Numero] = Field(default=None, ge=0, le=1, description="Quota desiderata: il piano si avvicina il più possibile")
+    max_share_pct: Optional[Numero] = Field(default=None, ge=0, le=1, description="Quota massima del totale ammesso")
     allowed_categories: Optional[List[CostCategory]] = Field(default=None, description="Categorie di spesa che il WP può contenere (None = tutte)")
-    category_max_share: Dict[CostCategory, float] = Field(default_factory=dict, description="Tetto per categoria sul totale del WP (es. consulenze al 20% del WP)")
+    category_max_share: Dict[CostCategory, Numero] = Field(default_factory=dict, description="Tetto per categoria sul totale del WP (es. consulenze al 20% del WP)")
 
     @field_validator("category_max_share")
     @classmethod
@@ -43,7 +44,7 @@ class WPItem(BaseModel):
 
     item_id: str = Field(..., min_length=1, max_length=64)
     category: CostCategory
-    amount_eur: float = Field(..., gt=0, description="Importo AMMESSO dal motore (non quello richiesto)")
+    amount_eur: Numero = Field(..., ge=0.01, description="Importo AMMESSO dal motore (non quello richiesto)")
     description: str = Field(default="", max_length=200)
     pinned_wp: Optional[str] = Field(default=None, max_length=32, description="Se l'utente ha già deciso il WP di questa voce")
 
@@ -60,10 +61,10 @@ class WPRequest(BaseModel):
     def _consistent(self) -> "WPRequest":
         ids = [w.wp_id for w in self.work_packages]
         if len(ids) != len(set(ids)):
-            raise ValueError("wp_id duplicati")
+            raise ValueError("Due pacchetti di lavoro hanno lo stesso codice")
         item_ids = [i.item_id for i in self.items]
         if len(item_ids) != len(set(item_ids)):
-            raise ValueError("item_id duplicati")
+            raise ValueError("Due voci hanno lo stesso codice")
         for it in self.items:
             if it.pinned_wp is not None and it.pinned_wp not in ids:
                 raise ValueError(f"La voce {it.item_id} è assegnata a un WP che non esiste: {it.pinned_wp}")

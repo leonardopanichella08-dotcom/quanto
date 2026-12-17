@@ -71,10 +71,10 @@ export default function CatalogHQ() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Stat label="Voci del catalogo" value={stats ? stats.total.toLocaleString('it-IT') : '…'} note="bandi e incentivi nazionali e locali" />
-        <Stat label="Schede lette" value={stats ? stats.described.toLocaleString('it-IT') : '…'} note={stats?.last_read_at ? `ultima lettura ${fmtTs(stats.last_read_at)}` : 'nessuna ancora'} />
-        <Stat label="Da leggere" value={stats ? stats.to_describe.toLocaleString('it-IT') : '…'} note="le legge il lavoro notturno, o il pulsante qui sotto" />
-        <Stat label="Con scadenza futura" value={stats ? stats.open_dated.toLocaleString('it-IT') : '…'} note={stats ? `${stats.undated} senza data` : ''} />
+        <Stat label="Voci del catalogo" value={stats ? stats.total.toLocaleString('it-IT', { useGrouping: 'always' }) : '…'} note="bandi e incentivi nazionali e locali" />
+        <Stat label="Schede lette" value={stats ? stats.described.toLocaleString('it-IT', { useGrouping: 'always' }) : '…'} note={stats?.last_read_at ? `ultima lettura ${fmtTs(stats.last_read_at)}` : 'nessuna ancora'} />
+        <Stat label="Da leggere" value={stats ? stats.to_describe.toLocaleString('it-IT', { useGrouping: 'always' }) : '…'} note="le legge il lavoro notturno, o il pulsante qui sotto" />
+        <Stat label="Con scadenza futura" value={stats ? stats.open_dated.toLocaleString('it-IT', { useGrouping: 'always' }) : '…'} note={stats ? `${stats.undated} senza data` : ''} />
         <Stat label="Già studiati" value={stats ? stats.studied : '…'} note="regole e requisiti letti" />
       </div>
 
@@ -128,7 +128,7 @@ export default function CatalogHQ() {
       {data && data.pages > 1 && (
         <div className="flex items-center justify-center gap-3 text-xs text-ink-2">
           <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="btn !p-1.5" aria-label="Pagina precedente"><ChevronLeft className="w-3.5 h-3.5" /></button>
-          <span>pagina {page} di {data.pages.toLocaleString('it-IT')} · {data.total.toLocaleString('it-IT')} voci</span>
+          <span>pagina {page} di {data.pages.toLocaleString('it-IT', { useGrouping: 'always' })} · {data.total.toLocaleString('it-IT', { useGrouping: 'always' })} voci</span>
           <button onClick={() => setPage((p) => Math.min(data.pages, p + 1))} disabled={page >= data.pages} className="btn !p-1.5" aria-label="Pagina successiva"><ChevronRight className="w-3.5 h-3.5" /></button>
         </div>
       )}

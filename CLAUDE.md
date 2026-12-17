@@ -21,10 +21,10 @@ backend/app/core/            logica: matching (giudizio dei bandi), relevance (t
                              budget sì/no), catalog_meta (schede del catalogo), pipeline (studio di un bando), measures (agevolazioni sul lavoro),
                              allocation_engine (MILP), budget_basis + company_profile (spese dell'impresa), valuation, registry/merkle, fonte_c (documenti)
 backend/app/data/            catalogo curato, manuale_processi.md, PDF dei documenti
-backend/tests/               pytest (805 test), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
+backend/tests/               pytest (823 test ordinari + 1.000 della campagna in tests/campagna), conftest con Postgres incorporato o QUANTO_TEST_DATABASE_URL
 frontend/src/App.jsx         navigazione e collegamenti tra pagine
 frontend/src/components/     una pagina per file: AllocationView, Agevolazioni, BudgetCanvas, Confronto, BandiLibrary, Landing (homepage)…
-frontend/src/lib/            api.js (tutte le chiamate), format.js, nav.js, idleReason.js
+frontend/src/lib/            api.js (tutte le chiamate), format.js, numero.js, csv.js, address.js, nav.js, idleReason.js
 docs/                        dossier e riassunto (PDF generati da script Python), agenti/I_tre_agenti.md
 ```
 
@@ -78,13 +78,16 @@ per caricare documenti. Utenti di prova locali: solo su localhost, mai in produz
   `frontend/src/data/faq.js`, servite come `public/faq.md` (rigenerato a ogni build, non collegato dall'interfaccia, per motori di ricerca e AI) e interrogabili
   da «Chiedi a QUANTO» (`lib/faqSearch.js`: confronto di parole, nessun modello).
 - **Codice**: Python con type hint e docstring che spiegano il *perché*; React a funzioni con hook; chiamate solo via `frontend/src/lib/api.js`.
+- **Numeri**: si leggono solo con `core/numeri.py` (nei corpi delle richieste il tipo `Numero`) e `frontend/src/lib/numero.js`: «85.000» = ottantacinquemila. Importi nelle pagine con `components/NumberInput.jsx`, mai `type="number"`. Frasi: `numeri.it`, `numeri.cifra`, `numeri.quanti` e `quanti` di `lib/format.js` («1 bando», «3 bandi»). `fmt` del motore entra nelle impronte: non si tocca. CSV con `export.csv_cell` / `lib/csv.js`.
+- **Indirizzi**: ogni pagina ha `?tab=…` (`lib/address.js`); una pagina nuova va aggiunta a `PAGES`. Le pagine grandi si caricano a parte con `lazyPage` (`components/LazyPage.jsx`): il primo caricamento resta sotto i 500 KB.
+- **Identificativi in una richiesta** (bilancio, documento, modello): si cercano sempre insieme allo studio e al lavoro (`scope_of`), altrimenti «non trovato».
 - Ogni correzione di logica porta un **test** in `backend/tests/` (i test raccontano il caso: `test_un_bando_di_un_comune_fuori_regione_non_si_propone…`).
 - Documentare **ogni** cambio di logica in `backend/app/data/manuale_processi.md` con un capitolo numerato «## N. Titolo (data)»: da lì entra da solo in dossier e riassunto, e il CI (`manuale-aggiornato`) fallisce se manca (modifiche senza effetti: `[senza manuale]` nel commit). Se rilevanti, anche in `docs/agenti/I_tre_agenti.md`.
 - Commit in italiano, frase che dice cosa cambia per l'utente; ultima riga `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Mai committare segreti, `.env`, chiavi, dati di clienti reali. I documenti di prova sono sintetici (`backend/scripts/make_sample_company.py`).
 
 ## Trappole note
-- La suite completa dura ~25 minuti: non lanciarla insieme al backend locale; spegnere Postgres locale con `pg_ctl ... stop -m fast`.
+- La suite ordinaria (`--ignore=tests/campagna`) dura ~25-40 minuti, la campagna ~20: non lanciarle insieme al backend locale; spegnere Postgres locale con `pg_ctl ... stop -m fast`.
 - Su Windows gli heredoc bash con apostrofi si rompono: per patch lunghe scrivere uno script Python con il tool Write.
 - GSAP + React StrictMode: usare `fromTo` con valori finali espliciti, non `from` (in sviluppo l'effetto parte due volte).
 - Accessi (12/12): oggi l'accesso è libero (`QUANTO_OPEN_SIGNUP`, predefinito «1»; migrazione 28): chi si registra entra subito come USER, con informativa accettata e telefono facoltativo; HQ → Accessi → «Iscritti» mostra chi entra e cosa fa. Con `QUANTO_OPEN_SIGNUP=0` torna il vecchio percorso: account NON attivo e richiesta (`core/access.py`, migrazione 24), il titolare approva con il livello e QUANTO prepara l'e-mail (non la invia). Tutorial al primo ingresso: `components/Tutorial.jsx`. Il Quartier Generale è solo del titolare (`QUANTO_OWNER_EMAIL`): nessun livello lo apre. Nell'oggetto `api` del frontend non ripetere i nomi delle chiavi (`register` era doppio e la seconda cancellava la prima).

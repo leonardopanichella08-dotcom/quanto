@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Loader2, Minus, Plus, X } from 'lucide-react'
 import { api } from '../lib/api'
+import { quanti } from '../lib/format'
 
 const KIND = { WELCOME: 'Benvenuto', MONTHLY: 'Token del mese', SPEND: 'Speso', REFUND: 'Restituiti', GRANT: 'Regalo', TOPUP: 'Ricarica' }
 const eur = (n) => Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, useGrouping: 'always' })
 /** I token hanno al massimo un decimale: 2,4 · 25 · 0,5 */
-export const fmtTok = (n) => Number(n).toLocaleString('it-IT', { maximumFractionDigits: 1 })
+export const fmtTok = (n) => Number(n).toLocaleString('it-IT', { useGrouping: 'always', maximumFractionDigits: 1 })
 
 /** Il saldo dei token si rilegge quando succede qualcosa che lo cambia (consegna, studio, ricarica) e quando si torna sulla pagina. */
 export function useTokens() {
@@ -130,7 +131,7 @@ export function CostConfirm({ c, onConfirm, busy }) {
       </div>
       <ul className="text-xs text-ink-2 space-y-1">
         <li className="flex justify-between gap-4"><span>Base</span><span className="tabular-nums">{fmtTok(b.base)}</span></li>
-        <li className="flex justify-between gap-4"><span>Bilancio: {b.balance_lines} righe di spesa analizzate</span><span className="tabular-nums">+ {fmtTok(b.balance_tokens)}</span></li>
+        <li className="flex justify-between gap-4"><span>Bilancio: {quanti(b.balance_lines, 'riga', 'righe')} di spesa analizzate</span><span className="tabular-nums">+ {fmtTok(b.balance_tokens)}</span></li>
         <li className="flex justify-between gap-4"><span>Bandi nel piano: {b.bandi.length} {b.bandi.length === 1 ? 'bando' : 'bandi'}, secondo quanto sono corposi</span><span className="tabular-nums">+ {fmtTok(b.bandi_tokens)}</span></li>
         <li className="flex justify-between gap-4 pt-1.5 border-t border-line font-medium text-ink"><span>Totale (da {fmtTok(b.min)} a {fmtTok(b.max)})</span><span className="tabular-nums">{fmtTok(c.cost)}</span></li>
       </ul>

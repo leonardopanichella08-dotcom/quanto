@@ -36,7 +36,7 @@ export default function DocumentFacts({ version = 0 }) {
           {tab === 'spese' && expenses && (
             <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left text-mute"><th className="py-1 font-medium">Voce di spesa nel bilancio {expenses.year}</th><th className="font-medium">Categoria</th><th className="font-medium text-right">Righe</th><th className="font-medium text-right">Importo</th></tr></thead>
               <tbody>{expenses.types.map((t) => <tr key={t.code} className="border-t border-line"><td className="py-1 text-ink-2">{t.label}</td><td className="text-mute">{CATEGORY_LABEL[t.category] || t.category}</td><td className="text-right tabular-nums">{t.lines}</td><td className="text-right tabular-nums">{fmtEur(t.amount_eur)}</td></tr>)}</tbody></table>
-              {expenses.pending_lines > 0 && <p className="text-[11px] text-amber-700 mt-1">{expenses.pending_lines} righe sono ancora da verificare e non sono incluse.</p>}</div>
+              {expenses.pending_lines > 0 && <p className="text-[11px] text-amber-700 mt-1">{expenses.pending_lines === 1 ? '1 riga è ancora da verificare e non è inclusa.' : `${expenses.pending_lines} righe sono ancora da verificare e non sono incluse.`}</p>}</div>
           )}
           {tab === 'organico' && staff && (
             staff.people.length === 0 ? <p className="text-xs text-mute">Nessuna persona letta: carica il registro del personale (Excel) o le buste paga.</p> : (

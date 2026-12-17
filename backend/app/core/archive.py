@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from app.core import bandi, db, events
 from app.core.db import connect
+from app.core.export import csv_cell
 from app.core.ingestion import Ingestion, normalize_value
 
 PROTECTED_TABLES = {"anchors"}
@@ -229,5 +230,5 @@ def db_export_csv(table: str, full: bool = True) -> str:
     w = csv.writer(out)
     w.writerow(["_rowid"] + list(rows[0].keys()))
     for r in rows:
-        w.writerow([db.encode_rowid(pk, r)] + [f"[{len(v)} byte]" if isinstance(v, (bytes, bytearray, memoryview)) else v for v in r.values()])
+        w.writerow([db.encode_rowid(pk, r)] + [f"[{len(v)} byte]" if isinstance(v, (bytes, bytearray, memoryview)) else csv_cell(v) for v in r.values()])
     return out.getvalue()

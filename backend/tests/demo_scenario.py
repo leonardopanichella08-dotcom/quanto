@@ -23,7 +23,7 @@ SANDBOX_RULES: Dict[str, Any] = {
     "requires_new_asset": True, "requires_iot": True, "min_energy_saving_pct": 0.03, "max_price_deviation_pct": 0.10,
     "max_installation_pct": 0.10, "requires_dnsh": True, "appraisal_threshold_eur": 50000.0, "min_durability_months": 36,
     "requires_eu_origin": True, "excluded_asset_natures": ["REAL_ESTATE"], "require_independent_supplier": True,
-    "allowed_ateco_prefixes": ["62", "70", "71", "72", "28", "33"], "subcontracting_allowed": False,
+    "supplier_ateco_prefixes": ["62", "70", "71", "72", "28", "33"], "subcontracting_allowed": False,
     "guarantee_costs_eligible": True, "max_audit_cost_eur": 5000.0, "overtime_allowed": False, "payroll_tolerance_pct": 0.01,
     "eligibility_start": "2026-01-01", "eligibility_end": "2027-12-31", "non_cumulable_funding_ids": ["FSE-PLUS"],
     "max_aid_intensity_pct": 0.80, "contribution_rate_pct": 0.50, "de_minimis_residual_eur": 500000.0, "requires_cup": True,

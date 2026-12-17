@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import actor_of
 from app.api.endpoints.tokens import charge_delivery, undo_delivery
-from app.core import bandi, events, webhooks, wp_allocation
+from app.core import bandi, events, numeri, webhooks, wp_allocation
 from app.core.budget_io import parse_import, template_xlsx
 from app.core.budget_service import validate_budget
 from app.core.criteria_catalog import BUDGET_LEVEL, CRITERIA_TITLES
@@ -59,7 +59,7 @@ def validate_project_budget(request: BudgetValidationRequest, background: Backgr
             by_status[i.status.value] = by_status.get(i.status.value, 0) + 1
         events.record(
             "budget.validate",
-            f"{len(result.items)} voci · ammesso {result.total_approved_eur:,.2f} € su {result.total_requested_eur:,.2f} € · score {result.conformity_score}/100",
+            f"{numeri.quanti(len(result.items), 'voce', 'voci')} · ammesso {numeri.it(result.total_approved_eur)} € su {numeri.it(result.total_requested_eur)} € · punteggio {result.conformity_score}/100",
             project_id=request.project_id, bando_id=request.grant_rules.bando_id, actor=actor_of(http), duration_ms=timer.ms, run_id=run_id,
             details={"status": result.status, "conformity_score": result.conformity_score, "total_requested_eur": result.total_requested_eur,
                      "total_approved_eur": result.total_approved_eur, "by_status": by_status, "merkle_root": result.merkle_root, "cep_id": result.cep_id,
@@ -133,7 +133,7 @@ def import_items(body: ImportRequest, http: Request) -> dict:
     timer = events.Timer()
     try:
         data = base64.b64decode(body.content_base64, validate=True)
-    except binascii.Error:
+    except (binascii.Error, ValueError):                 # ValueError: un carattere accentato o un'emoji al posto del file codificato
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Contenuto base64 non valido") from None
     try:
         parsed = parse_import(body.filename, data)
@@ -166,7 +166,7 @@ def wp_plan(body: WPRequest, http: Request) -> dict:
         logger.exception("Ripartizione WP fallita")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Il calcolo della ripartizione non è riuscito")
     events.record("budget.wp_plan", f"Ripartizione in {len(body.work_packages)} WP di {len(body.items)} voci: {out['status']}"
-                  + (f", {out['total_eur']:,.2f} € ripartiti" if out["status"] in ("OPTIMAL", "BEST_FOUND") else ""),
+                  + (f", {numeri.it(out['total_eur'])} € ripartiti" if out["status"] in ("OPTIMAL", "BEST_FOUND") else ""),
                   status="OK" if out["status"] in ("OPTIMAL", "BEST_FOUND") else "WARN", actor=actor_of(http), project_id=body.project_id,
                   details={"status": out["status"], "work_packages": [w.wp_id for w in body.work_packages], "allow_split": body.allow_split})
     return out

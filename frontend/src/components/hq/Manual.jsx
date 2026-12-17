@@ -93,7 +93,7 @@ export default function Manual() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs text-ink-2">Versione {doc.version} · {doc.sections.length} capitoli · {doc.characters.toLocaleString('it-IT')} caratteri. Lo stesso testo si scarica in PDF.</span>
+        <span className="text-xs text-ink-2">Versione {doc.version} · {doc.sections.length} capitoli · {doc.characters.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri. Lo stesso testo si scarica in PDF.</span>
         <button className="btn-primary ml-auto" onClick={saveManual} disabled={busy}>{busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Scarica il PDF</button>
       </div>
       <QuantoDocs />

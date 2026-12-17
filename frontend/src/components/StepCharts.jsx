@@ -1,6 +1,6 @@
 import React from 'react'
 import { useWords } from '../lib/words'
-import { fmtEur, fmtNum, CATEGORY_LABEL } from '../lib/format'
+import { fmtEur, fmtNum, CATEGORY_LABEL, quanti } from '../lib/format'
 
 /** Piccoli grafici per le intestazioni dei passi dell'allocazione: usano solo numeri già calcolati (profilo, stima, piano), nessun calcolo nuovo. */
 
@@ -80,7 +80,7 @@ export function BandiChart({ match }) {
   return (
     <div className="space-y-2">
       <Stack parts={[{ v: s.ADATTO, c: GREEN, l: 'Adatti' }, { v: s.DA_VERIFICARE, c: AMBER, l: 'Da verificare' }, { v: s.NON_ADATTO, c: RED, l: 'Non adatti' }]} />
-      <Legend items={[[GREEN, `${s.ADATTO} adatti`], [AMBER, `${s.DA_VERIFICARE} da verificare`], [RED, `${s.NON_ADATTO} non adatti`]]} />
+      <Legend items={[[GREEN, `${quanti(s.ADATTO, 'adatto', 'adatti')}`], [AMBER, `${s.DA_VERIFICARE} da verificare`], [RED, `${s.NON_ADATTO} non adatti`]]} />
       {top.length > 0 && <div className="space-y-1 pt-1">{top.map((r) => <Hbar key={r.bando_id} label={r.mode?.needs_project ? `${r.name} · a progetto` : r.name} value={r.estimate.covered_eur} max={max} color={r.mode?.needs_project ? VIOLET : GREEN} right={fmtEur(r.estimate.covered_eur)} />)}</div>}
       {anyProject && <Legend items={[[GREEN, 'si sommano in «Tutti insieme»'], [VIOLET, 'a progetto: si calcolano in «Progetti»']]} />}
     </div>
@@ -100,8 +100,8 @@ export function PotentialChart({ plan, nameOf, dm }) {
       {used.length > 0 && <div className="space-y-1 pt-1">{used.map((u) => <Hbar key={u.fund_id} label={nameOf?.(u.fund_id) || u.fund_id} value={u.used_eur} max={max} color={SKY} right={fmtEur(u.used_eur)} />)}</div>}
       {est && plan.de_minimis_residual_eur != null && (
         <div className="pt-1 space-y-1">
-          <div className="text-[11px] text-ink-2">Tetto de minimis (300.000 €)</div>
-          <Stack height={10} parts={[{ v: est.received_eur, c: GREY, l: 'Già ricevuto', money: true }, { v: plan.de_minimis_used_eur, c: VIOLET, l: 'Usato dal piano', money: true }, { v: Math.max(0, 300000 - est.received_eur - plan.de_minimis_used_eur), c: 'transparent', l: 'Libero', money: true }]} />
+          <div className="text-[11px] text-ink-2">Tetto de minimis ({fmtEur(est.plafond_eur ?? 300000)})</div>
+          <Stack height={10} parts={[{ v: est.received_eur, c: GREY, l: 'Già ricevuto', money: true }, { v: plan.de_minimis_used_eur, c: VIOLET, l: 'Usato dal piano', money: true }, { v: Math.max(0, (est.plafond_eur ?? 300000) - est.received_eur - plan.de_minimis_used_eur), c: 'transparent', l: 'Libero', money: true }]} />
           <Legend items={[[GREY, `già ricevuto ${fmtEur(est.received_eur)}`], [VIOLET, `piano ${fmtEur(plan.de_minimis_used_eur)}`]]} />
         </div>
       )}

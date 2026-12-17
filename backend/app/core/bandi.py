@@ -21,7 +21,7 @@ RULE_CRITERIA: Dict[str, List[int]] = {
     "excluded_asset_natures": [16], "requires_eu_origin": [16], "equipment_depreciation_only": [17, 18], "requires_new_asset": [19],
     "requires_iot": [20], "min_energy_saving_pct": [21], "max_price_deviation_pct": [22], "max_installation_pct": [23],
     "vat_never_eligible": [54], "max_immaterial_pct": [26], "requires_dnsh": [28], "appraisal_threshold_eur": [30],
-    "min_durability_months": [58], "require_independent_supplier": [32], "allowed_ateco_prefixes": [34], "subcontracting_allowed": [35],
+    "min_durability_months": [58], "require_independent_supplier": [32], "allowed_ateco_prefixes": [], "supplier_ateco_prefixes": [34], "subcontracting_allowed": [35],
     "overhead_flat_rate_pct": [36], "overhead_flat_base": [36], "max_communication_pct": [37], "guarantee_costs_eligible": [38],
     "max_audit_cost_eur": [39], "eligibility_start": [46], "eligibility_end": [46], "non_cumulable_funding_ids": [47],
     "max_aid_intensity_pct": [48], "contribution_rate_pct": [48, 49], "de_minimis_residual_eur": [49], "requires_cup": [50],

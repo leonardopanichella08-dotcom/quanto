@@ -4,6 +4,7 @@ import { Info } from './ui'
 import { ChevronDown, ChevronRight, Loader2, RotateCcw, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { fmtEur, fmtNum } from '../lib/format'
+import NumberInput from './NumberInput'
 
 const ORIGIN_TONE = {
   USER_INPUT: 'border-brand/60 bg-brand/10 text-brand-ink',
@@ -33,7 +34,7 @@ function ForecastRow({ r, overrides, setOverride, showWhy, base }) {
         <td className="text-right tabular-nums">{fmtEur(r.baseline_eur)}</td>
         <td className="text-right pl-3">
           <span className="inline-flex items-center gap-1">
-            <input type="number" step="0.5" className="field !w-24 !py-1 text-right" aria-label={`Variazione annua ${r.label}`} value={value} onChange={(e) => setOverride(r.category, e.target.value)} />
+            <NumberInput className="field !w-24 !py-1 text-right" aria-label={`Variazione annua ${r.label}`} value={value} onChange={(e) => setOverride(r.category, e.target.value)} />
             <span className="text-mute">%</span>
             {mine !== undefined && <button className="text-mute hover:text-ink" title="Torna alla percentuale proposta" aria-label="Annulla la modifica" onClick={() => setOverride(r.category, undefined)}><RotateCcw className="w-3 h-3" /></button>}
           </span>
@@ -105,7 +106,7 @@ function TemplateEditor({ forecast, onSaved }) {
           <div className="grid sm:grid-cols-3 gap-3">
             {KEYS.map(([k, l]) => (
               <label key={k} className="space-y-1"><span className="label">{l} · % annua</span>
-                <input type="number" step="0.5" className="field" placeholder={`vuoto = dalle ${w.docs}`} value={draft[k] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} /></label>
+                <NumberInput placeholder={`vuoto = dalle ${w.docs}`} value={draft[k] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} /></label>
             ))}
           </div>
           <div className="grid sm:grid-cols-2 gap-3">

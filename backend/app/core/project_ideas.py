@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from app.core import bandi, budget_basis, company_facts, expense_types, funding_modes, growth_needs, project_types
+from app.core import bandi, budget_basis, company_facts, expense_types, funding_modes, growth_needs, numeri, project_types
 
 NEW, ORDINARY, TO_QUANTIFY = "NUOVA", "ORDINARIA", "DA_QUANTIFICARE"
 _PHYSICAL = ("ATTREZZ", "MACCHIN", "ELETTRONIC", "ARREDI", "MOBILI", "IMPIANT", "HARDWARE", "AUTOMEZZ", "COMPUTER")
@@ -105,7 +105,7 @@ def generate(owner: str, year: Optional[int] = None, split: Optional[Dict[str, i
         cautions = []
         rd = f.get("rd_credit") or []
         if ptype == "RICERCA_SVILUPPO" and rd:
-            cautions.append(f"L'azienda ha già un credito d'imposta ricerca e sviluppo ({rd[0]['year']}: {rd[0]['credit_eur']:,.2f} €): sulle stesse spese un contributo non è cumulabile liberamente, va verificato.".replace(",", "§").replace(".", ",").replace("§", "."))
+            cautions.append(f"L'azienda ha già un credito d'imposta ricerca e sviluppo ({rd[0]['year']}: {numeri.it(rd[0]['credit_eur'])} €): sulle stesse spese un contributo non è cumulabile liberamente, va verificato.")
         ideas.append(_idea(f"piano-{ptype.lower()}", title, types, [f"È già nel piano degli investimenti {year} dell'azienda: il bando può finanziarne una parte se il progetto parte dopo la domanda."], lines,
                            ["Un preventivo per ogni acquisto (il piano ha un importo, non un fornitore)", "La data di avvio prevista: un acquisto già fatto prima della domanda non è finanziabile"], cautions))
 
@@ -157,7 +157,7 @@ def generate(owner: str, year: Optional[int] = None, split: Optional[Dict[str, i
     # 6. l'efficientamento: l'importo non si ricava dai documenti
     energy = sum(r["amount_eur"] for r in by_code.get("OH_ENERGIA", []))
     if energy >= 5000:
-        ideas.append(_idea("energia", "Efficientamento energetico delle sedi", ["EFFICIENZA_ENERGETICA"], [f"L'azienda spende circa {energy:,.0f} € l'anno di energia e riscaldamento".replace(",", ".") + ": un intervento di efficientamento o un impianto fotovoltaico è un progetto classico dei bandi."],
+        ideas.append(_idea("energia", "Efficientamento energetico delle sedi", ["EFFICIENZA_ENERGETICA"], [f"L'azienda spende circa {numeri.it(energy, 0)} € l'anno di energia e riscaldamento" + ": un intervento di efficientamento o un impianto fotovoltaico è un progetto classico dei bandi."],
                            [_line("Intervento di efficientamento (da dimensionare)", "CAPITAL_ASSETS", "CAP_IMPIANTI", None, TO_QUANTIFY, "Serve una diagnosi energetica o un preventivo: dai documenti non si ricava", [])],
                            ["Diagnosi energetica o preventivo dell'impianto", "Se le sedi sono in affitto: l'accordo del proprietario"]))
 
@@ -177,7 +177,7 @@ def generate(owner: str, year: Optional[int] = None, split: Optional[Dict[str, i
             ln["nature"] = NEW
             ln["plan_amount_eur"] = plan_amount
             ln["detail"] = (f"Preventivo n. {best.get('number') or '—'} di {best['supplier']} del {best.get('date') or '—'}" + (f", il più basso di {len(mine)}" if len(mine) > 1 else "")
-                            + (f" (il piano degli investimenti indicava {plan_amount:,.2f} €)".replace(",", "§").replace(".", ",").replace("§", ".") if plan_amount else ""))
+                            + (f" (il piano degli investimenti indicava {numeri.it(plan_amount)} €)" if plan_amount else ""))
             ln["sources"] = [{"document_id": best["_doc"]["id"], "filename": best["_doc"]["filename"], "where": f"preventivo {best.get('number') or ''}"}]
         idea["new_eur"] = round(sum(ln["amount_eur"] or 0 for ln in idea["lines"] if ln["nature"] == NEW), 2)
         left = [ln for ln in idea["lines"] if ln["nature"] == NEW and not ln.get("quotes")]

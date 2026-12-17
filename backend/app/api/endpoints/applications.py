@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import actor_of, client_of, require_hq, scope_of, user_of
 from app.api.endpoints.tokens import not_enough
 from app.core import application_writer as writer, campaigns, clients, company_profile as cp, new_business, tokens, users
+from app.core.numeri import Numero
 
 router = APIRouter()
 log = logging.getLogger("quanto.applications")
@@ -28,7 +29,7 @@ class Answers(BaseModel):
     founders_unemployed: Optional[bool] = None
     innovative: Optional[bool] = None
     hires: Optional[int] = Field(default=None, ge=0, le=1000)
-    spend: Dict[str, Optional[float]] = Field(default_factory=dict, max_length=20)
+    spend: Dict[str, Optional[Numero]] = Field(default_factory=dict, max_length=20)
 
 
 class PdfBody(BaseModel):

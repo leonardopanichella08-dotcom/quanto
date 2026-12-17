@@ -17,8 +17,12 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Dict, List, Optional
 
+from app.core import numeri
+
 VERIFIED_ON = "2026-10-24"
 STALE_DAYS = 45             # oltre questi giorni dall'ultimo controllo le circolari potrebbero essere cambiate: lo si dice
+#: Le otto regioni della legge 207/2024, comma 406. Marche e Umbria sono entrate dopo nella ZES unica: per loro la decontribuzione resta da verificare, non si dà per certa.
+SUD = {"Abruzzo", "Basilicata", "Calabria", "Campania", "Molise", "Puglia", "Sardegna", "Sicilia"}
 ZES_UNICA = {"Abruzzo", "Molise", "Campania", "Basilicata", "Sicilia", "Puglia", "Calabria", "Sardegna", "Marche", "Umbria"}
 
 FAMILIES = [
@@ -82,7 +86,7 @@ MEASURES: List[Dict[str, Any]] = [
      "source": {"label": "Circolare INPS n. 82 del 29 luglio 2026", "url": None}, "verified": "DA_VERIFICARE", "note": "Importo massimo annuo riportato da una sola fonte secondaria: confermarlo sulla circolare."},
     # misure regionali e di famiglia: nessun importo qui, perché cambia per Regione e per bando
     {"id": "INCENTIVI_OCCUPAZIONE_FSE", "family": "OCCUPAZIONE_REGIONALE", "name": "Bonus occupazione e incentivi all'assunzione (Regione, FSE+)", "group": None,
-     "tagline": "Contributi a fondo perduto alla Regione che assume: l'importo dipende dal tipo di contratto e dal lavoratore.",
+     "tagline": "Contributi a fondo perduto della Regione a chi assume: l'importo dipende dal tipo di contratto e dal lavoratore.",
      "worker": ["Donne, disoccupati di lungo periodo, giovani under 30-35, persone con disabilità: spesso con importi maggiorati."], "contract": "Dipende dal bando: di solito tempo indeterminato o apprendistato.",
      "period": "A bando, periodico.", "valid_to": None, "company": ["I requisiti si leggono nel bando della Regione dove ha sede l'impresa."], "aid": "Dipende dal bando (de minimis o regime di esenzione).", "cumulation": "Dipende dal bando.",
      "how": "Qui sotto trovi i bandi aperti della tua Regione, già collegati: studialo con un clic e si usa come qualunque altro bando.", "search": ["assunzion", "occupazione", "incentivi all'occupazione"], "regional": True,
@@ -108,12 +112,17 @@ MEASURES: List[Dict[str, Any]] = [
      "company": ["Piano formativo e tutor aziendale; la formazione esterna è erogata dagli enti accreditati dalla Regione."], "aid": "Regime generale degli sgravi per apprendistato.", "cumulation": "Il Bonus Giovani 2026 non si applica all'apprendistato.",
      "how": "Parlane con il consulente del lavoro; i cataloghi formativi aperti della tua Regione sono qui sotto, già collegati.", "search": ["apprendistato"], "regional": True,
      "source": {"label": "Descrizione dello studio; aliquote e durata da verificare sulla normativa INPS in vigore", "url": None}, "verified": "DA_VERIFICARE"},
-    {"id": "DECONTRIBUZIONE_SUD", "family": "ESONERI_INPS", "name": "Decontribuzione Sud", "group": "ESONERI_2026",
-     "tagline": "Riduzione percentuale dei contributi previdenziali per tutti i dipendenti delle sedi del Mezzogiorno (l. 207/2024, commi 406-422).",
-     "worker": ["Tutti i dipendenti di sedi nelle regioni ammesse."], "contract": "Qualsiasi.", "period": "Da verificare sulla circolare in vigore.", "valid_to": None,
-     "company": ["Sede in una regione ammessa del Mezzogiorno."], "aid": COMMON_AID, "cumulation": "Non cumulabile con i nuovi esoneri 2026 per la stessa assunzione.",
-     "how": "Si applica in denuncia contributiva: chiedere al consulente del lavoro.", "source": {"label": "Legge 207/2024, commi 406-422 (citata nelle circolari INPS 2026)", "url": None}, "verified": "DA_VERIFICARE",
-     "note": "Percentuale e durata non verificate: si legge la circolare in vigore."},
+    {"id": "DECONTRIBUZIONE_SUD", "family": "ESONERI_INPS", "name": "Decontribuzione Sud", "group": "ESONERI_2026", "needs_south": True, "max_employees": 250,
+     "tagline": "Sgravio del 20% sui contributi del datore nel 2026, fino a 125 € al mese, per chi era già assunto a tempo indeterminato al 31 dicembre 2025 in una sede del Mezzogiorno.",
+     "worker": ["Assunto a tempo indeterminato, anche per trasformazione, entro il 31 dicembre dell'anno prima.", "Sede di lavoro in una delle otto regioni ammesse (conta dove si lavora, non la sede legale).", "Esclusi apprendisti, lavoro domestico e settore agricolo."],
+     "contract": "Tempo indeterminato già in corso: non vale per chi si assume quest'anno.",
+     "period": "Dal 2025 al 2029. 2025: 25%, fino a 145 € al mese. 2026 e 2027: 20%, fino a 125 €. 2028: 20%, fino a 100 €. 2029: 15%, fino a 75 €.", "valid_to": None,
+     "company": ["Micro, piccola o media impresa privata, non più di 250 dipendenti.", "DURC regolare, rispetto dei contratti collettivi e delle norme su lavoro e sicurezza.", "Spazio nel tetto de minimis dell'impresa unica."],
+     "aid": "È un aiuto de minimis (Reg. UE 2023/2831): riduce il tetto che resta all'impresa per gli altri bandi.", "cumulation": "Non cumulabile con i nuovi esoneri 2026 per la stessa persona.",
+     "how": "Si applica nella denuncia contributiva mensile (Uniemens): chiedere al consulente del lavoro.",
+     "source": {"label": "Circolare INPS n. 32 del 30 gennaio 2025 (l. 207/2024, art. 1, commi 406-412)", "url": None}, "verified": "CIRCOLARE",
+     "asks": ["Quante persone erano già assunte a tempo indeterminato al 31 dicembre dell'anno prima, e in quale sede?", "Quanto tetto de minimis resta all'impresa?"],
+     "note": "Non entra nei totali: serve l'elenco dei contratti già in corso. Le imprese con più di 250 dipendenti hanno uno sgravio diverso (commi 413 e seguenti)."},
     {"id": "MAGGIORAZIONE_DEDUCIBILE", "family": "FISCALI", "name": "Maggiorazione del costo deducibile per nuove assunzioni", "group": None,
      "tagline": "Il costo delle nuove assunzioni si deduce con una maggiorazione (l. 207/2024, commi 399-400): è compatibile con i nuovi esoneri.",
      "worker": ["Secondo la norma."], "contract": "Tempo indeterminato.", "period": "Da verificare.", "valid_to": None, "company": ["Incremento occupazionale e condizioni della norma."], "aid": "Misura fiscale.", "cumulation": "Compatibile con Bonus Giovani, Donne, ZES.",
@@ -154,7 +163,7 @@ def evaluate(measure: Dict[str, Any], profile: Dict[str, Any], today: Optional[d
         to_check.append({"key": "company_status", "label": "Per le imprese già costituite valgono i bandi per le nuove imprese solo entro pochi anni dalla costituzione: guarda anno di costituzione e scheda del bando."})
     if measure.get("valid_to") and today.isoformat() > measure["valid_to"]:
         return {"status": "SCADUTA", "why": [f"Valeva fino al {measure['valid_to'][8:10]}/{measure['valid_to'][5:7]}/{measure['valid_to'][:4]}."], "to_check": [], "ok": []}
-    if measure["family"] == "ESONERI_INPS" and measure["id"] != "DECONTRIBUZIONE_SUD" and measure["verified"] == "SECONDARIA":
+    if measure["family"] == "ESONERI_INPS":                               # senza DURC regolare non spetta nessuno sgravio contributivo (l. 296/2006, art. 1, comma 1175)
         if c["durc_regular"] is False:
             why_not.append("L'impresa non risulta regolare con DURC e contributi: l'esonero non spetta finché non si regolarizza.")
         elif c["durc_regular"] is None:
@@ -168,15 +177,25 @@ def evaluate(measure: Dict[str, Any], profile: Dict[str, Any], today: Optional[d
             why_not.append(f"La sede è in {c['region']}, che non è nella ZES unica (vale per Abruzzo, Molise, Campania, Basilicata, Sicilia, Puglia, Calabria, Sardegna, Marche, Umbria).")
         else:
             ok.append(f"Sede in {c['region']}: ZES unica.")
+    if measure.get("needs_south"):
+        if not c["region"]:
+            to_check.append({"key": "region", "label": "In che regione ha sede l'impresa?"})
+        elif c["region"] in SUD:
+            ok.append(f"Sede in {c['region']}: regione del Mezzogiorno.")
+        elif c["region"] in ZES_UNICA:
+            to_check.append({"key": "", "label": f"{c['region']} è nella ZES unica ma non è tra le otto regioni della legge 207/2024: da verificare sulla circolare in vigore."})
+        else:
+            why_not.append(f"La sede è in {c['region']}: vale solo per le sedi del Mezzogiorno (Abruzzo, Basilicata, Calabria, Campania, Molise, Puglia, Sardegna, Sicilia).")
     if measure.get("max_employees") is not None:
         if c["employees"] is None:
             to_check.append({"key": "employees", "label": "Quanti dipendenti ha l'impresa?"})
         elif c["employees"] > measure["max_employees"]:
-            why_not.append(f"L'impresa ha {c['employees']} dipendenti: il limite è {measure['max_employees']}.")
+            why_not.append(f"L'impresa ha {'1 dipendente' if c['employees'] == 1 else str(c['employees']) + ' dipendenti'}: il limite è {measure['max_employees']}.")
         else:
-            ok.append(f"{c['employees']} dipendenti: entro il limite di {measure['max_employees']}.")
+            ok.append(f"{'1 dipendente' if c['employees'] == 1 else str(c['employees']) + ' dipendenti'}: entro il limite di {measure['max_employees']}.")
     if measure.get("only_existing_contract"):
         to_check.append({"key": "", "label": "Serve un lavoratore under 35 con contratto a termine (non oltre 12 mesi, stipulato entro il 30 aprile 2026) da trasformare."})
+    to_check += [{"key": "", "label": q} for q in measure.get("asks", ())]          # ciò che nessun dato del profilo può dire: si chiede sempre
     if why_not:
         status = "NON_APPLICABILE"
     elif to_check and status == "APPLICABILE":
@@ -191,14 +210,14 @@ def value_per_hire(measure: Dict[str, Any], profile: Dict[str, Any]) -> Optional
     """Quanto può valere per una assunzione, al massimo: tetto mensile × mesi. Non è un incasso: l'esonero non supera i contributi davvero dovuti."""
     if measure.get("cap_month_eur") is None:
         if measure.get("cap_year_eur"):
-            return {"max_eur": measure["cap_year_eur"], "text": f"fino a {measure['cap_year_eur']:,.0f} € l'anno".replace(",", ".")}
+            return {"max_eur": measure["cap_year_eur"], "text": f"fino a {numeri.it(measure['cap_year_eur'], 0)} € l'anno"}
         return None
     zes = company_view(profile)["zes"]
     cap = measure["cap_month_zes_eur"] if zes and measure.get("cap_month_zes_eur") else measure["cap_month_eur"]
     months = sorted(set(measure["months"].values()))
     lo, hi = cap * months[0], cap * months[-1]
-    text = (f"fino a {cap} € al mese per {months[0]} mesi: {lo:,.0f} €".replace(",", ".") if lo == hi else
-            f"fino a {cap} € al mese per {months[0]}-{months[-1]} mesi: {lo:,.0f}-{hi:,.0f} €".replace(",", "."))
+    text = (f"fino a {cap} € al mese per {months[0]} mesi: {numeri.it(lo, 0)} €" if lo == hi else
+            f"fino a {cap} € al mese per {months[0]}-{months[-1]} mesi: {numeri.it(lo, 0)}-{numeri.it(hi, 0)} €")
     return {"cap_month_eur": cap, "months": months, "min_eur": lo, "max_eur": hi, "text": text, "zes": bool(zes)}
 
 
@@ -398,7 +417,7 @@ def assign(profile: Dict[str, Any], positions: List[Dict[str, Any]], today: Opti
             value = v["cap_month_eur"] * months if exact else v["max_eur"]
             to_check = list(fit["missing"]) + [c["label"] for c in ev["to_check"]]
             cands.append({"id": m["id"], "name": m["name"], "months": months, "cap_month_eur": v["cap_month_eur"], "value_eur": value, "exact": exact,
-                          "value_text": (f"{v['cap_month_eur']} € al mese per {months} mesi = {value:,.0f} €".replace(",", ".") if exact else v["text"]),
+                          "value_text": (f"{v['cap_month_eur']} € al mese per {months} mesi = {numeri.it(value, 0)} €" if exact else v["text"]),
                           "sure": fit["ok"] is True and ev["status"] == "APPLICABILE", "to_check": to_check, "cumulation": m["cumulation"]})
         cands.sort(key=lambda c: (-c["value_eur"], c["id"]))
         certain = [c for c in cands if c["sure"] and c["exact"]]

@@ -9,6 +9,7 @@ from app.api.deps import actor_of, require_hq
 from app.api.endpoints.documents import pdf_response
 from app.core import access, analysis, archive, consultant, datacenter, documents, events, hq, hq_assistant, manual, tokens, users
 from app.core.ingestion import Ingestion
+from app.core.numeri import Numero
 
 router = APIRouter()
 
@@ -432,7 +433,7 @@ def access_mail_sent(request_id: int, request: Request) -> dict:
 
 
 class TokenGrant(BaseModel):
-    tokens: float = Field(..., ge=0.1, le=100000)
+    tokens: Numero = Field(..., ge=0.1, le=100000)
     note: str = Field(default="", max_length=300)
 
 

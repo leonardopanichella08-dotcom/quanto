@@ -14,17 +14,16 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from app.core import bandi, company_facts, funds as funds_mod
+from app.core import bandi, company_facts, funds as funds_mod, numeri
 
 MAX_MONTHS = 36
 ASSUMPTION_KEYS = ("probability_pct", "admin_cost_eur", "fee_pct", "reimbursement_lag_months", "advance_pct")
+ASSUMPTION_LABEL = {"probability_pct": "Probabilità di successo", "admin_cost_eur": "Costo di istruttoria", "fee_pct": "Percentuale del consulente", "reimbursement_lag_months": "Mesi di rimborso",
+                    "advance_pct": "Anticipo"}
 
 
 def _num(v: Any) -> Optional[float]:
-    try:
-        return None if v is None or v == "" else float(v)
-    except (TypeError, ValueError):
-        return None
+    return numeri.leggi_o_niente(v)
 
 
 def _from_bando(bando_id: Optional[str]) -> Dict[str, Optional[float]]:
@@ -38,15 +37,20 @@ def _from_bando(bando_id: Optional[str]) -> Dict[str, Optional[float]]:
 
 
 def _clean(a: Dict[str, Any]) -> Dict[str, Optional[float]]:
-    out: Dict[str, Optional[float]] = {k: _num(a.get(k)) for k in ASSUMPTION_KEYS}
+    out: Dict[str, Optional[float]] = {}
+    for k in ASSUMPTION_KEYS:
+        try:
+            out[k] = numeri.leggi(a.get(k))
+        except ValueError:                                       # una parola al posto di un numero non diventa «manca»: si dice
+            raise ValueError(f"{ASSUMPTION_LABEL[k]}: «{str(a.get(k))[:30]}» non è un numero") from None
     for k in ("probability_pct", "fee_pct", "advance_pct"):
         if out[k] is not None and not 0 <= out[k] <= 100:
-            raise ValueError(f"{k}: serve un valore tra 0 e 100")
+            raise ValueError(f"{ASSUMPTION_LABEL[k]}: serve un valore tra 0 e 100")
     for k in ("admin_cost_eur", "reimbursement_lag_months"):
         if out[k] is not None and out[k] < 0:
-            raise ValueError(f"{k}: non può essere negativo")
+            raise ValueError(f"{ASSUMPTION_LABEL[k]}: non può essere negativo")
     if out["reimbursement_lag_months"] is not None and out["reimbursement_lag_months"] > 24:
-        raise ValueError("reimbursement_lag_months: oltre 24 mesi non è un tempo di rimborso plausibile, controlla il valore")
+        raise ValueError(f"{ASSUMPTION_LABEL['reimbursement_lag_months']}: oltre 24 mesi non è plausibile, controlla il valore")
     return out
 
 
@@ -110,11 +114,12 @@ def assess(owner: str, allocation: Dict[str, Any], assumptions: Dict[str, Dict[s
         if not missing:
             p = mine["probability_pct"] / 100
             expected = round(amount * p, 2)
+            even = admin / (amount * (1 - fee)) * 100 if amount * (1 - fee) > 0 else None          # sopra 100 non c'è probabilità che basti: non si scrive «conviene oltre il 100%»
             row.update({"expected_eur": expected, "fee_eur": round(expected * fee, 2), "admin_cost_eur": admin, "net_expected_eur": round(expected * (1 - fee) - admin, 2),
-                        "break_even_probability_pct": round(min(100.0, admin / (amount * (1 - fee)) * 100), 1) if amount * (1 - fee) > 0 else None})
+                        "break_even_probability_pct": round(even, 1) if even is not None and even <= 100 else None})
             row["worth_it"] = row["net_expected_eur"] > 0
-            row["message"] = (f"Contributo di {_money(amount)} con probabilità {mine['probability_pct']:g}%: ci si può contare per {_money(expected)}. Tolti consulente e istruttoria restano "
-                              f"{_money(row['net_expected_eur'])}" + (" — conviene." if row["worth_it"] else " — non conviene alle ipotesi indicate."))
+            row["message"] = (f"Contributo di {_money(amount)} con probabilità {numeri.cifra(mine['probability_pct'])}%: ci si può contare per {_money(expected)}. Tolti consulente e istruttoria restano "
+                              f"{_money(row['net_expected_eur'])}" + (" — conviene." if row["worth_it"] else (" — non conviene alle ipotesi indicate." if even is not None and even <= 100 else " — anche vincendo il bando i costi superano il contributo.")))
         else:
             row["message"] = f"Contributo nominale di {_money(amount)}. Per valutare quanto conviene mancano: " + ", ".join(missing) + "."
         funds_out.append(row)

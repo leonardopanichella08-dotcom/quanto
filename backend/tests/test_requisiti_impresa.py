@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.core import bandi, catalog_meta, matching, relevance
+from app.core import bandi, catalog_meta, company_profile, matching, relevance
 from app.core.db import connect
 
 DAY = date(2026, 12, 8)
@@ -40,9 +40,16 @@ def test_simest_non_e_per_chi_ha_appena_aperto_ne_per_una_ditta():
 
 def test_la_spesa_minima_esclude_un_progetto_troppo_piccolo():
     small = {"CAPITAL_ASSETS": 15000.0}
-    assert ev("NUOVA-SABATINI")["fit"] == "ADATTO"
-    assert ev("NUOVA-SABATINI", small)["fit"] == "DA_VERIFICARE"                          # spese dell'anno: il progetto può essere più grande
-    assert ev("NUOVA-SABATINI", small, spend_is_plan=True)["fit"] == "NON_ADATTO"
+    pmi = {"size": company_profile.size_class(12, 2_000_000.0)}
+    assert ev("NUOVA-SABATINI", **pmi)["fit"] == "ADATTO"
+    assert ev("NUOVA-SABATINI", small, **pmi)["fit"] == "DA_VERIFICARE"                   # spese dell'anno: il progetto può essere più grande
+    assert ev("NUOVA-SABATINI", small, spend_is_plan=True, **pmi)["fit"] == "NON_ADATTO"
+
+
+def test_un_bando_per_pmi_chiede_la_dimensione_prima_di_entrare_nelle_somme():
+    unknown = ev("NUOVA-SABATINI")                                # non si sa quante persone lavorano in azienda: si chiede, non si dà per scontato
+    assert unknown["fit"] == "DA_VERIFICARE" and result(unknown, "size") == "UNKNOWN" and "employees" in unknown["missing_profile"]
+    assert ev("NUOVA-SABATINI", size=company_profile.size_class(400, 90_000_000.0))["fit"] == "NON_ADATTO"
 
 
 def test_i_lavori_nei_locali_non_contano_per_la_sabatini():

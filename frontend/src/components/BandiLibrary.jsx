@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Loader2, Scale } from 'lucide-react'
 import { api } from '../lib/api'
-import { BANDO_STATUS_STYLE, KIND_STYLE, fmtTs, su } from '../lib/format'
+import { BANDO_STATUS_STYLE, KIND_STYLE, fmtTs, su, quanti } from '../lib/format'
 import { ruleLabel } from '../data/ruleLabels'
 import { ChromeCard, Fold, Info } from './ui'
 import PipelineButton, { StudyResult } from './PipelineButton'
@@ -64,7 +64,7 @@ function Sources({ bando }) {
                 : <span className="px-1.5 py-0.5 rounded border border-line-strong text-[11px] text-ink-2">caricato a mano</span>}
               {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline inline-flex items-center gap-1 truncate max-w-[60vw] md:max-w-md">{s.name}<ExternalLink className="w-3 h-3 shrink-0" /></a>
                 : <span className="text-ink truncate max-w-[60vw] md:max-w-md">{s.name}</span>}
-              <span className="text-mute">{s.pages ? `${s.pages} pag. · ` : ''}{s.chars.toLocaleString('it-IT')} caratteri · {fmtTs(s.ts)}</span>
+              <span className="text-mute">{s.pages ? `${s.pages} pag. · ` : ''}{s.chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri · {fmtTs(s.ts)}</span>
             </div>
           </li>
         ))}
@@ -78,7 +78,7 @@ const itDate = (d) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse
 const periodText = (p) => { const a = itDate(p?.from), b = itDate(p?.to); return a && b ? ` · dal ${a} al ${b}` : a ? ` · dal ${a}` : b ? ` · fino al ${b}` : '' }
 
 const fmtFigure = (f) => {
-  const v = f.kind === 'EUR' ? `${Number(f.value).toLocaleString('it-IT')} €` : f.kind === 'PERCENT' ? `${String(f.value).replace('.', ',')} %` : `${f.value} ${f.unit}`
+  const v = f.kind === 'EUR' ? `${Number(f.value).toLocaleString('it-IT', { useGrouping: 'always' })} €` : f.kind === 'PERCENT' ? `${String(f.value).replace('.', ',')} %` : `${f.value} ${f.unit}`
   return `${f.bound === 'MAX' ? 'max ' : f.bound === 'MIN' ? 'min ' : ''}${v}`
 }
 
@@ -105,7 +105,7 @@ function Requirements({ items }) {
           <button key={t} onClick={() => { setTopic(t === topic ? '' : t); setLimit(40) }} className={`px-2 py-1 rounded-lg border text-[11px] ${topic === t ? 'border-brand text-ink' : 'border-line-strong text-ink-2 hover:text-ink'}`}>{t} ({n})</button>
         ))}
       </div>
-      <p className="text-[11px] text-mute">{rows.length} di {items.length} requisiti</p>
+      <p className="text-[11px] text-mute">{rows.length} di {quanti(items.length, 'requisito', 'requisiti')}</p>
       {rows.slice(0, limit).map((r) => {
         const l = link(r.source_ref)
         return (
@@ -260,7 +260,7 @@ function Detail({ bando, onUse, using, onStudied }) {
           )}
           {bando.usage.uploaded_sources.length > 0 && (
             <div><span className="label">Testi caricati</span>
-              {bando.usage.uploaded_sources.map((s) => <p key={s.sha256} className="font-mono text-[11px] text-ink-2">{s.name} · {s.chars.toLocaleString('it-IT')} car. · {fmtTs(s.ts)} · {s.sha256.slice(0, 12)}…</p>)}</div>
+              {bando.usage.uploaded_sources.map((s) => <p key={s.sha256} className="font-mono text-[11px] text-ink-2">{s.name} · {s.chars.toLocaleString('it-IT', { useGrouping: 'always' })} car. · {fmtTs(s.ts)} · {s.sha256.slice(0, 12)}…</p>)}</div>
           )}
           <p className="text-xs text-mute">Queste schede non sostituiscono il bando: verifica le regole sul testo ufficiale prima di presentare la domanda.</p>
         </div>
@@ -324,7 +324,7 @@ export default function BandiLibrary({ bandi, selectedId, onSelect, onReload }) 
                 {b.first_come && <span className="px-2 py-0.5 rounded-full bg-ink text-white" title={b.first_come}>Vince chi arriva prima</span>}
               </div>}
               <div className="grid grid-cols-3 gap-2 text-[11px] text-ink-2 font-mono">
-                <span>{b.rules_count} regole</span><span>{b.requirements_count} requisiti</span><span>{b.coverage.REGOLA_DEL_BANDO}/60 controlli</span>
+                <span>{quanti(b.rules_count, 'regola', 'regole')}</span><span>{quanti(b.requirements_count, 'requisito', 'requisiti')}</span><span>{b.coverage.REGOLA_DEL_BANDO}/60 controlli</span>
               </div>
             </button>
           ))}

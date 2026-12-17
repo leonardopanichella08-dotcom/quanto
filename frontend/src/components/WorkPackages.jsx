@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Download, Layers, Loader2, Plus, Trash2, XCircle } from 'lucide-react'
 import { api, download } from '../lib/api'
-import { fmtEur } from '../lib/format'
+import { fmtEur, quanti } from '../lib/format'
+import { csvText } from '../lib/csv'
+import NumberInput from './NumberInput'
 import { CATEGORY_LABEL, CATEGORY_ORDER } from '../lib/format'
 import { Hint } from './Help'
 
 const STORE = (bando) => `quanto_wp_${bando || 'nessuno'}`
 const EXAMPLE = ['Coordinamento e gestione', 'Sviluppo', 'Sperimentazione e validazione', 'Diffusione e comunicazione']
 const pctOrNull = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Math.max(0, Math.min(1, Number(v) / 100)))
-const CSV_SEP = ';'
-const CRLF = String.fromCharCode(13, 10)
 
 function load(bando) {
   try { const v = JSON.parse(localStorage.getItem(STORE(bando)) || 'null'); if (v && Array.isArray(v.wps)) return v } catch { /* niente archivio: si parte da zero */ }
@@ -60,8 +60,7 @@ export default function WorkPackages({ bando, projectId, validation, request }) 
   const csv = () => {
     const rows = [['voce', 'descrizione', 'categoria', 'importo ammesso (EUR)', 'WP', 'importo nel WP (EUR)']]
     res.assignments.forEach((a) => a.parts.forEach((p) => rows.push([a.item_id, a.description, CATEGORY_LABEL[a.category] || a.category, a.amount_eur, p.wp_id, p.amount_eur])))
-    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-    download(new Blob([String.fromCharCode(0xfeff) + rows.map((r) => r.map(cell).join(CSV_SEP)).join(CRLF)], { type: 'text/csv;charset=utf-8' }), `ripartizione-wp-${projectId || 'budget'}.csv`)
+    download(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }), `ripartizione-wp-${projectId || 'budget'}.csv`)
   }
 
   const ready = res && (res.status === 'OPTIMAL' || res.status === 'BEST_FOUND')
@@ -74,7 +73,7 @@ export default function WorkPackages({ bando, projectId, validation, request }) 
       {open && (
         <div className="px-4 pb-4 space-y-4">
           <p className="text-xs text-ink-2 leading-relaxed">Molti bandi chiedono di dividere il progetto in pacchetti di lavoro. Indica quelli del tuo bando e i limiti che prevede (quota minima o massima del totale, categorie di spesa ammesse, tetto di una categoria dentro il WP):
-            QUANTO assegna le voci <strong>ammesse</strong> ({admitted.length} voci, {fmtEur(total)}) in modo da rispettarli e, se indichi una quota desiderata, da avvicinarsi il più possibile. Se non esiste una ripartizione te lo dice e spiega perché. <Hint id="budget_wp" /></p>
+            QUANTO assegna le voci <strong>ammesse</strong> ({quanti(admitted.length, 'voce', 'voci')}, {fmtEur(total)}) in modo da rispettarli e, se indichi una quota desiderata, da avvicinarsi il più possibile. Se non esiste una ripartizione te lo dice e spiega perché. <Hint id="budget_wp" /></p>
 
           <div className="space-y-2">
             {wps.map((w, k) => (
@@ -83,7 +82,7 @@ export default function WorkPackages({ bando, projectId, validation, request }) 
                   <label className="space-y-0.5"><span className="label">Sigla</span><input className="field !w-24 !py-1 font-mono" value={w.wp_id} onChange={(e) => set(k, { wp_id: e.target.value })} aria-label="Sigla del WP" /></label>
                   <label className="space-y-0.5 flex-1 min-w-[10rem]"><span className="label">Nome</span><input className="field !py-1" value={w.name} placeholder="es. Sviluppo" onChange={(e) => set(k, { name: e.target.value })} aria-label="Nome del WP" /></label>
                   {[['min', 'Minima %'], ['target', 'Desiderata %'], ['max', 'Massima %']].map(([key, label]) => (
-                    <label key={key} className="space-y-0.5"><span className="label">{label}</span><input type="number" min="0" max="100" step="0.5" className="field !w-24 !py-1" value={w[key]} onChange={(e) => set(k, { [key]: e.target.value })} aria-label={`${label} del ${w.wp_id}`} /></label>
+                    <label key={key} className="space-y-0.5"><span className="label">{label}</span><NumberInput min="0" max="100" className="field !w-24 !py-1" value={w[key]} onChange={(e) => set(k, { [key]: e.target.value })} aria-label={`${label} del ${w.wp_id}`} /></label>
                   ))}
                   <button className="btn !py-1" onClick={() => setWps((cur) => cur.filter((_, i) => i !== k))} aria-label={`Elimina ${w.wp_id}`}><Trash2 className="w-3 h-3" /></button>
                 </div>
@@ -96,7 +95,7 @@ export default function WorkPackages({ bando, projectId, validation, request }) 
                   <span className="text-mute">Tetto dentro il WP (% del WP):</span>
                   {CATEGORY_ORDER.map((c) => (
                     <label key={c} className="flex items-center gap-1">{CATEGORY_LABEL[c]}
-                      <input type="number" min="0" max="100" className="field !w-16 !py-0.5" value={w.caps[c] ?? ''} onChange={(e) => set(k, { caps: { ...w.caps, [c]: e.target.value } })} aria-label={`Tetto ${CATEGORY_LABEL[c]} nel ${w.wp_id}`} /></label>
+                      <NumberInput min="0" max="100" className="field !w-16 !py-0.5" value={w.caps[c] ?? ''} onChange={(e) => set(k, { caps: { ...w.caps, [c]: e.target.value } })} aria-label={`Tetto ${CATEGORY_LABEL[c]} nel ${w.wp_id}`} /></label>
                   ))}
                 </div>
               </div>
@@ -131,8 +130,8 @@ export default function WorkPackages({ bando, projectId, validation, request }) 
                         <div className="flex items-baseline gap-2"><span className="font-semibold text-ink">{w.wp_id}</span><span className="text-ink-2 truncate">{w.name}</span><span className="ml-auto font-mono font-semibold">{fmtEur(w.total_eur)}</span></div>
                         <div className="relative h-2 rounded-full bg-tint-2 overflow-hidden"><div className="h-full bg-brand" style={{ width: `${Math.min(100, w.share_pct)}%` }} />
                           {w.target_share_pct != null && <i className="absolute top-0 bottom-0 w-0.5 bg-ink" style={{ left: `${w.target_share_pct * 100}%` }} title="quota desiderata" />}</div>
-                        <p className="text-mute">{w.share_pct.toLocaleString('it-IT')}% del budget ammesso · {w.items} {w.items === 1 ? 'voce' : 'voci'}{w.deviation_pp != null ? ` · desiderata ${(w.target_share_pct * 100).toLocaleString('it-IT')}% (${w.deviation_pp > 0 ? '+' : ''}${w.deviation_pp.toLocaleString('it-IT')} punti)` : ''}</p>
-                        <p className="text-mute">{Object.entries(w.by_category).map(([c, v]) => `${CATEGORY_LABEL[c] || c} ${v.pct_of_wp.toLocaleString('it-IT')}%`).join(' · ') || 'vuoto'}</p>
+                        <p className="text-mute">{w.share_pct.toLocaleString('it-IT', { useGrouping: 'always' })}% del budget ammesso · {w.items} {w.items === 1 ? 'voce' : 'voci'}{w.deviation_pp != null ? ` · desiderata ${(w.target_share_pct * 100).toLocaleString('it-IT', { useGrouping: 'always' })}% (${w.deviation_pp > 0 ? '+' : ''}${w.deviation_pp.toLocaleString('it-IT', { useGrouping: 'always' })} punti)` : ''}</p>
+                        <p className="text-mute">{Object.entries(w.by_category).map(([c, v]) => `${CATEGORY_LABEL[c] || c} ${v.pct_of_wp.toLocaleString('it-IT', { useGrouping: 'always' })}%`).join(' · ') || 'vuoto'}</p>
                       </div>
                     ))}
                   </div>

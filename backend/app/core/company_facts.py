@@ -17,7 +17,7 @@ import re
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from app.core import fonte_b
+from app.core import fonte_b, numeri
 from app.core.db import connect
 from app.core.fonte_c import parsers, service as fonte_c
 from app.core.fonte_c.sheets import FACT_KEYS
@@ -26,12 +26,29 @@ from app.core.fonte_c.sheets import FACT_KEYS
 def _rows(owner: str, keys: List[str]) -> List[Dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute(
-            "SELECT f.id, f.field_key, f.value, f.status, f.page, f.snippet, d.id AS doc_id, d.filename, d.doc_type FROM client_document_fields f "
+            "SELECT f.id, f.field_key, f.value, f.status, f.page, f.snippet, d.id AS doc_id, d.filename, d.doc_type, d.method, d.sha256 FROM client_document_fields f "
             "JOIN client_documents d ON d.id=f.document_id WHERE d.owner=? AND d.status <> 'FAILED' AND f.field_key = ANY(?) ORDER BY d.id, f.id", (owner, keys)).fetchall()
     return [dict(r) for r in rows if r["status"] in fonte_c.USABLE]
 
 
 _ALL_DOCS = {"rna_visura", "rna_aid", "quote", "tax_return", "rd_credit", "durc", "bank_balance", "de_minimis_declared"}        # più documenti dello stesso tipo valgono tutti (una visura per impresa, un preventivo per fornitore…)
+
+
+def _loose_invoices(parsed: List[Any], latest: Dict[Any, int]) -> set:
+    """Le fatture XML caricate una alla volta. Ognuna è un pezzo dell'anno, non una nuova versione dell'anno: valgono tutte (una copia identica una volta sola), a partire
+    dall'ultimo registro o archivio caricato per quell'anno, che invece contiene già tutto ciò che c'era prima."""
+    rows = [(r, d.get("year")) for r, d in parsed if r["field_key"] == "supplier_spend"]
+    out, seen = set(), set()
+    for year in {y for _, y in rows}:
+        last = latest.get(("supplier_spend", year))
+        if not any(r["doc_id"] == last and r["method"] == "fattura-xml" for r, _ in rows):
+            continue
+        whole = max((r["doc_id"] for r, y in rows if y == year and r["method"] != "fattura-xml"), default=0)
+        for r, y in sorted(rows, key=lambda x: -x[0]["doc_id"]):
+            if y == year and r["method"] == "fattura-xml" and r["doc_id"] > whole and (r["doc_id"] in out or r["sha256"] not in seen):
+                seen.add(r["sha256"])
+                out.add(r["doc_id"])
+    return out
 
 
 def facts(owner: str) -> Dict[str, List[Dict[str, Any]]]:
@@ -46,11 +63,12 @@ def facts(owner: str) -> Dict[str, List[Dict[str, Any]]]:
             continue
         k = (r["field_key"], d.get("year")) if "year" in d else (r["field_key"], None)
         latest[k] = max(latest.get(k, 0), r["doc_id"])
+    singles = _loose_invoices(parsed, latest)
     for r, d in parsed:
         key = r["field_key"]
         if key not in _ALL_DOCS:
             k = (key, d.get("year")) if "year" in d else (key, None)
-            if r["doc_id"] != latest[k]:
+            if r["doc_id"] != latest[k] and r["doc_id"] not in singles:
                 continue
         d["_doc"] = {"id": r["doc_id"], "filename": r["filename"], "where": r["snippet"]}
         out[key].append(d)
@@ -201,23 +219,24 @@ def consistency(owner: str) -> List[Dict[str, Any]]:
         out.append({"key": key, "label": label, "status": status, "detail": detail})
 
     def it(x: float) -> str:
-        return f"{x:,.0f}".replace(",", ".") + " €"
+        return numeri.it(x, 0) + " €"
 
     for t in f["tax_return"]:
         if t["kind"] == "IVA" and t.get("tax_year") in fin and fin[t["tax_year"]][0].get("revenue_eur"):
             rev = float(fin[t["tax_year"]][0]["revenue_eur"])
             gap = abs(t["turnover_eur"] - rev) / rev * 100
             add("iva_vs_ricavi", f"Volume d'affari IVA {t['tax_year']} e ricavi del bilancio", "OK" if gap <= 5 else "WARN",
-                f"Volume d'affari {it(t['turnover_eur'])}, ricavi del bilancio {it(rev)}: differenza {gap:.1f}%".replace(".", ",") + ("." if gap <= 5 else ": vanno spiegate (anno d'imposta, operazioni fuori campo, reverse charge)."))
+                f"Volume d'affari {it(t['turnover_eur'])}, ricavi del bilancio {it(rev)}: differenza {numeri.it(gap, 1)}%" + ("." if gap <= 5 else ": vanno spiegate (anno d'imposta, operazioni fuori campo, reverse charge)."))
     for x in f["xbrl_balance"]:
         if x["year"] in fin and fin[x["year"]][0].get("revenue_eur") and x.get("revenue_eur"):
             rev = float(fin[x["year"]][0]["revenue_eur"])
             gap = abs(x["revenue_eur"] - rev) / rev * 100
-            add("xbrl_vs_bilancio", f"Bilancio XBRL {x['year']} e bilancio PDF", "OK" if gap < 1 else "WARN", f"Ricavi XBRL {it(x['revenue_eur'])}, ricavi del PDF {it(rev)}: differenza {gap:.1f}%".replace(".", ","))
+            add("xbrl_vs_bilancio", f"Bilancio XBRL {x['year']} e bilancio PDF", "OK" if gap < 1 else "WARN", f"Ricavi XBRL {it(x['revenue_eur'])}, ricavi del PDF {it(rev)}: differenza {numeri.it(gap, 1)}%")
     sh = f["shareholder"]
     if sh:
-        tot = sum(x["percent"] for x in sh)
-        add("soci", "Libro soci", "OK" if tot == 100 else "WARN", f"Le quote dei soci sommano il {tot}%" + ("." if tot == 100 else ": non tornano al 100%."))
+        tot = round(sum(x["percent"] for x in sh), 2)
+        whole = abs(tot - 100) <= 0.02                              # tre soci con un terzo ciascuno scrivono 33,33% tre volte: 99,99 è un arrotondamento, non un socio mancante
+        add("soci", "Libro soci", "OK" if whole else "WARN", f"Le quote dei soci sommano il {numeri.it(tot, 0 if tot == int(tot) else 2)}%" + ("." if whole else ": non tornano al 100%."))
         firms = [x for x in sh if x["kind"] == "impresa"]
         if firms:
             add("soci_societa", "Soci che sono società", "WARN", f"{len(firms)} soci sono società ({', '.join(x['name'] for x in firms)}): per l'impresa unica serve verificare il legame e la visura aiuti di ciascuna.")
@@ -230,13 +249,13 @@ def consistency(owner: str) -> List[Dict[str, Any]]:
         elif left < 0:
             add("durc", "DURC", "WARN", f"Il DURC è scaduto il {last['expires']}: per un bando serve uno in corso di validità.")
         elif left <= 30:
-            add("durc", "DURC", "WARN", f"Il DURC scade tra {left} giorni ({last['expires']}): rinnovalo prima di presentare una domanda.")
+            add("durc", "DURC", "WARN", f"Il DURC scade tra {numeri.quanti(left, 'giorno', 'giorni')} ({last['expires']}): rinnovalo prima di presentare una domanda.")
         else:
-            add("durc", "DURC", "OK", f"Regolare, valido fino al {last['expires']} ({left} giorni).")
+            add("durc", "DURC", "OK", f"Regolare, valido fino al {last['expires']} ({numeri.quanti(left, 'giorno', 'giorni')}).")
     vis = rna_visure(owner)
     if vis:
         old = (date.today() - date.fromisoformat(vis[-1]["checked_at"])).days
-        add("visura_rna", "Visura aiuti dell'RNA", "OK" if old <= 30 else "WARN", f"Ultima visura caricata del {vis[-1]['checked_at']} ({old} giorni fa)" + ("." if old <= 30 else ": rifalla prima di usare il de minimis."))
+        add("visura_rna", "Visura aiuti dell'RNA", "OK" if old <= 30 else "WARN", f"Ultima visura caricata del {vis[-1]['checked_at']} ({numeri.quanti(old, 'giorno fa', 'giorni fa')})" + ("." if old <= 30 else ": rifalla prima di usare il de minimis."))
     for q in f["quote"]:
         if q.get("valid_until") and q["valid_until"] < date.today().isoformat():
             add("preventivo_scaduto", f"Preventivo {q.get('number') or ''}", "WARN", f"Il preventivo di {q['supplier']} è scaduto il {q['valid_until']}: chiedine uno nuovo.")

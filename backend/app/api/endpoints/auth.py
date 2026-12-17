@@ -24,6 +24,8 @@ async def token(request: Request) -> dict:
             data = {k: v[0] for k, v in parse_qs(raw).items()}
     except ValueError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Corpo della richiesta non valido") from None
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Corpo della richiesta non valido")
     if data.get("grant_type") != "client_credentials":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail={"error": "unsupported_grant_type"})
     try:
@@ -89,9 +91,12 @@ def register(body: RegisterBody, request: Request) -> dict:
         if not body.privacy:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Per entrare accetta l'informativa sul trattamento dei dati")
         try:
+            access.count_signup(client_ip(request))
             row = access.sign_up(body.email, body.name, body.password, body.studio_name, body.phone, body.source, _device(request))
             user = users._public(row) | {"token_version": row["token_version"]}
             token = users.issue_token(user)
+        except access.TooManySignups as exc:
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc), headers={"Retry-After": "3600"}) from exc
         except (users.UserError, access.AccessError) as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
         except auth.AuthConfigError:

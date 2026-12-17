@@ -1,32 +1,36 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import BandiLibrary from './components/BandiLibrary'
-import BudgetCanvas from './components/BudgetCanvas'
-import AlgorithmLab from './components/AlgorithmLab'
-import AllocationView from './components/AllocationView'
-import Confronto from './components/Confronto'
 import Agevolazioni from './components/Agevolazioni'
-import AuditorPortal from './components/AuditorPortal'
 import RegistrationModal from './components/RegistrationModal'
-import HQ from './components/hq/HQ'
-import Guida from './components/Guida'
 import Profile from './components/Profile'
-import NewBusiness from './components/NewBusiness'
 import { ExistingClient, NewClient } from './components/ClientWizard'
-import Application from './components/Application'
-import Landing from './components/Landing'
-import Vision from './components/Vision'
-import AgentPage from './components/AgentPage'
-import SupplyPage from './components/SupplyPage'
+import { lazyPage } from './components/LazyPage'
 import Sidebar, { MobileBar } from './components/Sidebar'
 import { NeedClient } from './components/Clients'
 import { ArrowLeft, BookOpen, Calculator, GitCompare, HandCoins, Library, PenLine, ShieldCheck, Split, Sprout, User } from 'lucide-react'
 import { PageHead, Wordmark } from './components/ui'
+import { addressFor, canOpen, tabFrom } from './lib/address'
 import { NavContext, profileGo, restoreScroll, scrollTop } from './lib/nav'
 import { api, download, fileToBase64, session, workspace } from './lib/api'
 import { PasswordModal } from './components/Login'
 import Tutorial from './components/Tutorial'
 import { TokensModal } from './components/Tokens'
 import { AssistantProvider, useAssistant } from './assistant/AssistantContext'
+
+// Pagine scaricate solo quando si aprono: chi lavora non scarica la homepage, chi visita non scarica il Quartier Generale
+const HQ = lazyPage(() => import('./components/hq/HQ'))
+const Landing = lazyPage(() => import('./components/Landing'))
+const Vision = lazyPage(() => import('./components/Vision'))
+const AgentPage = lazyPage(() => import('./components/AgentPage'))
+const SupplyPage = lazyPage(() => import('./components/SupplyPage'))
+const AllocationView = lazyPage(() => import('./components/AllocationView'))
+const BudgetCanvas = lazyPage(() => import('./components/BudgetCanvas'))
+const Confronto = lazyPage(() => import('./components/Confronto'))
+const Application = lazyPage(() => import('./components/Application'))
+const AlgorithmLab = lazyPage(() => import('./components/AlgorithmLab'))
+const AuditorPortal = lazyPage(() => import('./components/AuditorPortal'))
+const Guida = lazyPage(() => import('./components/Guida'))
+const NewBusiness = lazyPage(() => import('./components/NewBusiness'))
+const BandiLibrary = lazyPage(() => import('./components/BandiLibrary'))
 
 // L'ordine è quello in cui si lavora: agevolazioni → allocazione (tutti i bandi e il piano) → budget di ogni bando → confronto con chi ha già vinto.
 const TABS = [
@@ -62,7 +66,8 @@ function Keep({ id, tab, visited, children }) {
 }
 
 const params = new URLSearchParams(window.location.search)
-const EMPTY_REQUEST = { project_id: 'PRJ-2026-001', grant_rules: null, cost_items: [], entity_liquidity_eur: null, baseline_totals: null }
+const startTab = tabFrom(window.location.search)
+const EMPTY_REQUEST = { project_id: `PRJ-${new Date().getFullYear()}-001`, grant_rules: null, cost_items: [], entity_liquidity_eur: null, baseline_totals: null }
 
 export default function App() {
   const bridge = useRef({})                              // ciò che l'assistente può fare nell'app: lo compila AppInner a ogni render
@@ -90,7 +95,7 @@ function AppInner({ bridge }) {
   }
   const [notice, setNotice] = useState(null)               // avvisi dopo aver aggiunto voci da documenti o dalla bozza
   const [templateOpen, setTemplateOpen] = useState(false) // arrivo dall'Allocazione: la bozza dal profilo si apre già
-  const [tab, setTab] = useState(TABS.some(([id]) => id === params.get('tab')) || ['hq', 'supply'].includes(params.get('tab')) ? params.get('tab') : 'bandi')
+  const [tab, setTab] = useState(startTab || 'bandi')
   const [bandi, setBandi] = useState([])
   const [bando, setBando] = useState(null)
   const [budgetSet, setBudgetSet] = useState(null)       // i budget dei bandi ricavati dall'allocazione: {fiscal_year, budgets:[…], ok, active}
@@ -202,7 +207,7 @@ function AppInner({ bridge }) {
   const readyOf = (req) => ({ ...req, cost_items: req.cost_items.filter((it) => !isIncomplete(it)) })
   const friendly = (msg, items) => String(msg)
     .replace(/cost_items\.(\d+): (Value error, )?/g, (_, n) => { const it = items[Number(n)]; return it ? `Voce «${it.description || it.item_id}»: ` : `Voce ${Number(n) + 1}: ` })
-    .replace('ral_eur obbligatoria per le voci PERSONNEL', 'serve la RAL (retribuzione annua lorda) della persona: aprila in «Modifica voce»')
+    .replace('per una persona serve la RAL, la retribuzione annua lorda', 'serve la RAL (retribuzione annua lorda) della persona: aprila in «Modifica voce»')
 
   // Ogni validazione è una chiamata al server; le risposte fuori ordine vengono scartate.
   const validate = useCallback(async (req) => {
@@ -271,7 +276,7 @@ function AppInner({ bridge }) {
     const existing = new Set(request.cost_items.map((x) => x.item_id))
     changeItems([...request.cost_items, ...res.cost_items.filter((it) => !existing.has(it.item_id))])
     const pers = res.needs_personnel || []
-    setNotice(pers.length ? [`Nella bozza ci sono ${pers.length} ${pers.length === 1 ? 'voce' : 'voci'} di personale (${pers.map((p) => `${p.description}: ${p.amount_eur.toLocaleString('it-IT')} €`).join('; ')}) non importata: il controllo vuole persona per persona livello, CCNL, RAL e quota di tempo. Aggiungila dalle buste paga nel Profilo o con «Aggiungi voce».`] : null)
+    setNotice(pers.length ? [`Nella bozza ci sono ${pers.length} ${pers.length === 1 ? 'voce' : 'voci'} di personale (${pers.map((p) => `${p.description}: ${p.amount_eur.toLocaleString('it-IT', { useGrouping: 'always' })} €`).join('; ')}) non importata: il controllo vuole persona per persona livello, CCNL, RAL e quota di tempo. Aggiungila dalle buste paga nel Profilo o con «Aggiungi voce».`] : null)
     setTab('canvas'); scrollTop()
   }
   // bozza di budget dal profilo azienda: le voci TPL-* della bozza precedente vengono sostituite, il resto del budget resta
@@ -380,12 +385,30 @@ function AppInner({ bridge }) {
   // Ogni pagina ricorda a che punto eri: con {restore: true} (i «Torna a…») ci si ritrova lì, altrimenti si parte dall'inizio.
   const tabRef = useRef(tab); tabRef.current = tab
   const scrollMemo = useRef({})
+  const sameEntry = useRef(false)                        // il prossimo cambio di pagina non aggiunge un passo alla cronologia
   const nav = useMemo(() => ({ go: (t, anchor, opts) => {
     scrollMemo.current[tabRef.current] = { w: window.scrollY, a: document.getElementById('app-scroll')?.scrollTop || 0 }
+    if (opts?.replace && t !== tabRef.current) sameEntry.current = true
     setGuideAnchor(anchor || null); setTab(t)
     const was = opts?.restore ? scrollMemo.current[t] : null
     if (was) restoreScroll(was); else scrollTop()
   } }), [])
+  // Ogni cambio di pagina lascia un passo nella cronologia: così «indietro» (anche quello del telefono) torna alla pagina prima, non fuori da QUANTO.
+  // I passaggi decisi dall'app (l'ingresso, il percorso di chi deve aprire) prendono invece il posto della pagina in cui si era.
+  const lastTab = useRef(null)
+  useEffect(() => {
+    const url = addressFor(window.location, tab, !!user)
+    const here = window.location.pathname + window.location.search
+    const stay = sameEntry.current || lastTab.current === null || lastTab.current === tab
+    sameEntry.current = false; lastTab.current = tab
+    if (url === here) return
+    if (stay) window.history.replaceState(null, '', url + window.location.hash); else window.history.pushState(null, '', url)
+  }, [tab, user?.id])          // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const back = () => { const t = tabFrom(window.location.search) || 'bandi'; if (t !== tabRef.current) nav.go(t, null, { restore: true, replace: true }) }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [nav])
 
   const banner = registry?.offline ? { dot: 'bg-ink/30', text: 'Il server non risponde', tone: 'text-ink-2' }
     : !registry ? { dot: 'bg-ink/30', text: 'Mi collego al registro…', tone: 'text-ink-2' }
@@ -398,15 +421,17 @@ function AppInner({ bridge }) {
   const fresh = !!activeClient?.new_business && activeClient.last_year == null
   const navValue = useMemo(() => ({ ...nav, fresh }), [nav, fresh])           // chi deve ancora aprire vede i suoi tre passi anche nella barra in cima
   const head = (fresh && FRESH_HEADS[tab]) || HEADS[tab]
-  useEffect(() => { if (fresh && ['agevolazioni', 'allocation', 'pattern'].includes(tabRef.current)) nav.go('nuova') }, [fresh, clientId])          // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (fresh && ['agevolazioni', 'allocation', 'pattern'].includes(tabRef.current)) nav.go('nuova', null, { replace: true }) }, [fresh, clientId])          // eslint-disable-line react-hooks/exhaustive-deps
   // uno studio senza clienti parte subito dalle domande, non dall'archivio dei bandi
   useEffect(() => { if (gate && tabRef.current === 'bandi') startClient() }, [gate])          // eslint-disable-line react-hooks/exhaustive-deps
   // chi ha già clienti entra nel lavoro del cliente attivo (passo 1), non nell'archivio dei bandi: una volta sola, all'ingresso
-  const landed = useRef(!!params.get('tab'))
+  const landed = useRef(!!startTab)
+  // le pagine di presentazione non servono a chi è già entrato, il Quartier Generale solo al titolare: un indirizzo salvato o un «indietro» non deve mostrare una pagina vuota
+  useEffect(() => { if (user && (!canOpen(tab) || (tab === 'hq' && !user.is_owner))) nav.go('agevolazioni', null, { replace: true }) }, [tab, user?.id])          // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (landed.current || !activeClient) return
     landed.current = true
-    if (tabRef.current === 'bandi') nav.go(fresh ? 'nuova' : 'agevolazioni')
+    if (tabRef.current === 'bandi') nav.go(fresh ? 'nuova' : 'agevolazioni', null, { replace: true })
   }, [activeClient])          // eslint-disable-line react-hooks/exhaustive-deps
   const labData = replay || validation
   const isOwner = !!user?.is_owner

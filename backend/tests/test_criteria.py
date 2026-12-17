@@ -80,8 +80,23 @@ def test_c12_fixed_term_contribution_surcharge():
 
 def test_c13_occasional_income_limit():
     assert run(personnel(contract_type="OCCASIONAL", occasional_annual_income_eur=6000.0)).status == S.REJECTED
-    r = run(personnel(contract_type="OCCASIONAL", occasional_annual_income_eur=4000.0))
+    r = run(personnel(ral=4000.0, contract_type="OCCASIONAL", occasional_annual_income_eur=4000.0))
     assert r.status == S.APPROVED and checked(r, 13)
+
+
+def test_c13_un_compenso_occasionale_costa_quanto_il_compenso():
+    """Niente TFR e contributi da dipendente: prima 4.000 € di compenso diventavano 5.533,20 € di costo, una cifra che nessun giustificativo può provare."""
+    r = run(personnel(ral=4000.0, fte=1.0, months=12, contract_type="OCCASIONAL", occasional_annual_income_eur=4000.0))
+    assert r.original_cost_eur == r.computed_cost_eur == 4000.0
+    assert (r.breakdown.tfr_eur, r.breakdown.social_charges_eur) == (0.0, 0.0) and 4 not in r.criteria_not_evaluated
+
+
+def test_c05_un_apprendista_non_paga_i_contributi_pieni():
+    sospesa = run(personnel(contract_type="APPRENTICE"))
+    assert sospesa.status == S.MISSING_DOCUMENTS and sospesa.computed_cost_eur == 0 and failed(sospesa, 5)
+    vera = run(personnel(contract_type="APPRENTICE", social_charges_actual_pct=0.1131))
+    assert vera.status == S.APPROVED and vera.computed_cost_eur < run(personnel()).computed_cost_eur
+    assert run(personnel(social_charges_actual_pct=0.9)).computed_cost_eur == run(personnel()).computed_cost_eur          # un'aliquota più alta della tabella non gonfia il costo
 
 
 def test_c14_level_congruent_with_role():
@@ -146,7 +161,7 @@ def test_c24_leasing_interest_excluded():
 def test_c25_reverse_charge_vat_not_counted_twice():
     r = run(X(vat_eur=2200.0, reverse_charge_applied=True))
     assert (r.original_cost_eur, r.computed_cost_eur) == (12200.0, 10000.0) and failed(r, 25)
-    assert run(X(vat_eur=2200.0, reverse_charge_applied=False)).computed_cost_eur == 12200.0
+    assert run(X(vat_eur=2200.0, vat_recoverable=False, reverse_charge_applied=False)).computed_cost_eur == 12200.0
 
 
 def test_c26_immaterial_assets_share_cap():
@@ -201,9 +216,11 @@ def test_c33_daily_rate_normalized_to_benchmark():
 
 
 def test_c34_ateco_congruence():
-    rules = R(allowed_ateco_prefixes=["62"])
+    rules = R(supplier_ateco_prefixes=["62"])
     assert run(X("CONSULTING", supplier_ateco="70.22"), rules).status == S.REJECTED
     assert run(X("CONSULTING", supplier_ateco="62.01"), rules).status == S.APPROVED
+    only_applicants = run(X("CONSULTING", supplier_ateco="70.22"), R(allowed_ateco_prefixes=["25"]))          # il bando è per chi lavora i metalli: il suo consulente non lo è, e va bene
+    assert only_applicants.status == S.APPROVED and 34 in only_applicants.criteria_not_evaluated
 
 
 def test_c35_unauthorized_subcontracting():
@@ -301,7 +318,7 @@ def test_c48_aid_intensity_cumulation_budget_check():
 def test_c49_de_minimis_residual_budget_check():
     items = [personnel("P", ral=30000.0, fte=1.0)]                              # ammesso 41.499 -> contributo 50% = 20.749,50
     fail = next(c for c in budget(items, R(contribution_rate_pct=0.5, de_minimis_residual_eur=20000.0))[1] if c.criterion == 49)
-    assert fail.status == "FAIL" and "40000.00" in fail.message           # base massima = 20.000 / 50%
+    assert fail.status == "FAIL" and "40.000,00 €" in fail.message           # base massima = 20.000 / 50%
     assert next(c for c in budget(items, R(contribution_rate_pct=0.5, de_minimis_residual_eur=30000.0))[1] if c.criterion == 49).status == "PASS"
 
 
@@ -309,6 +326,7 @@ def test_c50_cup_required_and_format():
     rules = R(requires_cup=True)
     assert run(X(), rules).status == S.MISSING_DOCUMENTS
     assert run(X(cup_code="ABC"), rules).status == S.MISSING_DOCUMENTS
+    assert run(X(cup_code="000000000000000"), rules).status == S.MISSING_DOCUMENTS           # quindici zeri non sono un CUP
     assert run(X(cup_code="J51B21005710006"), rules).status == S.APPROVED
 
 
@@ -330,6 +348,9 @@ def test_c53_c54_vat_recoverable_excluded_unrecoverable_eligible():
     assert (rec.original_cost_eur, rec.computed_cost_eur) == (12200.0, 10000.0) and failed(rec, 54)
     non = run(X(vat_eur=2200.0, vat_recoverable=False))
     assert non.computed_cost_eur == 12200.0 and checked(non, 53)
+    non_so = run(X(vat_eur=2200.0))                                       # chi non lo dice non può portare l'IVA tra i costi
+    assert non_so.computed_cost_eur == 10000.0 and failed(non_so, 54)
+    assert run(X(vat_eur=9000.0, vat_recoverable=False)).status == S.MISSING_DOCUMENTS          # 90% di IVA: un errore di battitura
 
 
 def test_c55_cash_flow_sustainability():

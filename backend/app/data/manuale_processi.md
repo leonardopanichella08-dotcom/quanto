@@ -297,7 +297,7 @@ Quando una voce supera un tetto del bando (consulenze, spese generali), QUANTO d
 - il tetto di ogni fondo;
 - i massimali per categoria (consulenze, spese generali);
 - i fondi non cumulabili sulla stessa spesa;
-- il plafond de minimis (300.000 euro in tre anni per impresa unica);
+- il plafond de minimis (300.000 euro in tre anni per impresa unica; meno per agricoltura e pesca, §34);
 - le finestre di attività del bando.
 Il solver lavora in euro per trovare la struttura migliore; gli importi finali sono interi in centesimi, arrotondati per difetto e **ri-verificati in aritmetica esatta** contro tutti i vincoli.
 
@@ -305,7 +305,7 @@ Il solver lavora in euro per trovare la struttura migliore; gli importi finali s
 
 Tre obiettivi: pagare il meno possibile di tasca propria (quello di default), coprire più spese possibile, usare meno fondi possibile.
 
-**Il de minimis, in parole semplici.** È il tetto europeo agli aiuti «piccoli» (Reg. UE 2023/2831): un'impresa unica può ricevere al massimo 300.000 euro in tre anni mobili. Conta solo per i bandi che lo dichiarano; gli altri non lo toccano.
+**Il de minimis, in parole semplici.** È il tetto europeo agli aiuti «piccoli» (Reg. UE 2023/2831): un'impresa unica può ricevere al massimo 300.000 euro in tre anni mobili (50.000 per chi produce in agricoltura, 30.000 per la pesca). Conta solo per i bandi che lo dichiarano; gli altri non lo toccano.
 
 **Quali bandi sono in de minimis.** Lo dice solo una fonte: la scheda curata del bando (per esempio il fondo perduto SIMEST) oppure il testo ufficiale letto, che cita il regime o i suoi regolamenti (2023/2831, 1407/2013). Se il testo lo cita ma lo nega («non rientra nel regime de minimis»), il bando non conta e la frase si mostra. Le fonti secondarie non servono a questo. Ogni bando in de minimis porta un'etichetta con la frase da cui viene.
 
@@ -482,7 +482,7 @@ Le attività: **calcolare il potenziale massimo** (controlla i dati, chiede quel
 - **Fondo perduto**: soldi che non si restituiscono.
 - **ATECO**: il codice che dice di che settore è l'azienda.
 - **Nicchia**: un gruppo di aziende dello stesso settore (stesse prime due cifre ATECO).
-- **De minimis**: un tetto agli aiuti piccoli: 300.000 euro in tre anni per impresa unica.
+- **De minimis**: un tetto agli aiuti piccoli: 300.000 euro in tre anni per impresa unica, meno per agricoltura e pesca.
 - **CUP**: il codice che identifica un progetto finanziato con soldi pubblici.
 - **Impronta (hash)**: un codice che cambia se cambia anche una sola cifra.
 - **Template**: la scheda di un budget con nicchia, bando ed esito.
@@ -670,3 +670,43 @@ Il riassunto e il dossier non sono più file preparati a mano: QUANTO li genera 
 - **Cosa serve da una persona**: ogni modifica della logica va scritta qui. Se manca, il controllo su GitHub lo segnala con un errore.
 - **Se qualcosa non va**: si scarica l'ultima copia salvata e il nome del file lo dice («copia_salvata»).
 - **Cosa non c'è**: quanti studi, clienti e calcoli ha QUANTO non si scrive nei documenti, perché li leggono tutti.
+
+## 33. Numeri, date e parole come si scrivono in Italia (16 dicembre 2026)
+«85.000» vale ottantacinquemila ovunque: nelle pagine, nei fogli Excel e CSV, nelle correzioni a mano, nell'assistente.
+- **Una sola regola** (`core/numeri.py`, uguale a `frontend/src/lib/numero.js`): il punto seguito da tre cifre separa le migliaia, la virgola i decimali. «1.234,50» e «1200.50» si leggono bene tutti e due. Nei file XML delle fatture il punto è sempre il decimale.
+- **Una parola al posto di un numero** non diventa zero né «manca»: QUANTO dice quale casella correggere. «Infinito» e «nan» non sono numeri.
+- **Le caselle degli importi** mostrano i punti delle migliaia e non cambiano più valore con la rotella del mouse. Quella sbagliata diventa rossa.
+- **I motivi dei controlli** sono scritti con importi, date e nomi italiani. Le impronte dei budget non cambiano.
+- **I numeri a parole** nella Candidatura: «duecentomila euro», «200 mila» e «1,2 milioni» si confrontano con il budget come «200.000 €». Fino a dieci contano solo davanti a una misura («tre assunzioni»), perché «i tre obiettivi» non è un dato.
+- **I segni**: in un bilancio «(45.200)» è una perdita. Se il segno non è chiaro («- 45.200») decide una persona.
+- **I file CSV** non possono più contenere formule nascoste: una cella che comincia con «=», «+», «-» o «@» resta testo.
+- **«Indietro»** nel browser e sul telefono torna alla pagina prima, non fuori da QUANTO. Ogni pagina ha il suo indirizzo, si può ricaricare e salvare tra i preferiti.
+
+## 34. Conti corretti dopo la campagna di 1.000 prove (16 dicembre 2026)
+La campagna (`backend/tests/campagna/`) simula 3.000 utenti su dieci aree. Ogni difetto trovato è stato corretto e la sua prova resta.
+- **Tetto de minimis**: 300.000 € in tre anni per quasi tutte le imprese, 50.000 € per la produzione agricola, 30.000 € per la pesca. Prima valeva 300.000 € per tutti. I tre anni si contano giorno per giorno; lo stesso aiuto letto in due documenti conta una volta, due aiuti uguali con codici COR diversi contano due volte.
+- **Apprendisti**: il costo usa l'aliquota scritta nel prospetto paghe, mai più alta di quella della tabella; se manca, lo si chiede. **Occasionali**: il costo è il compenso, senza TFR né contributi da dipendente.
+- **IVA**: quella indetraibile segue la quota ammessa della spesa. Se non si sa se è recuperabile, non conta come costo.
+- **Ordine delle voci**: scrivere le stesse voci in un altro ordine non cambia più il totale ammesso.
+- **Budget dall'Allocazione**: una persona compare una volta sola, anche se nel bilancio il personale sta su più righe. Se due fondi pagano la stessa spesa, a ciascuno si chiede solo la sua parte.
+- **Budget con zero euro ammessi**: non è più «valido».
+- **Cassa**: l'impresa deve saper anticipare l'intera fattura, anche la parte che il bando taglia.
+- **Previsione**: un salto fuori misura tra due bilanci (per esempio da 2.000 € a 180.000 €) si segnala e non si applica. L'orizzonte massimo è dieci anni.
+- **Dimensione dell'impresa**: con meno di 250 persone e oltre 50 milioni di ricavi serve anche il totale dell'attivo. Finché manca, la dimensione resta da verificare e il bando non entra nelle somme.
+- **Trento e Bolzano**: sono due territori. Un bando della Provincia di Trento non si propone a un'impresa di Bolzano, e viceversa. Se nel profilo manca la provincia, la si chiede.
+- **Sgravi sulle assunzioni**: senza DURC regolare non ne spetta nessuno. La **Decontribuzione Sud** (circolare INPS 32/2025) vale per le otto regioni della legge e solo per chi era già assunto a tempo indeterminato al 31 dicembre dell'anno prima: nel 2026 è il 20% dei contributi, fino a 125 € al mese. Prima QUANTO scriveva «qualsiasi contratto». È un aiuto de minimis e non entra nei totali, perché serve l'elenco dei contratti in corso. Per Marche e Umbria resta da verificare.
+- **Risparmi d'imposta**: contano solo se ci sono imposte da pagare. Con una perdita restano «da verificare».
+- **Fatture elettroniche**: quelle emesse sono ricavi e non entrano nelle spese; la stessa fattura caricata due volte conta una volta.
+
+## 35. Registro per studio, privacy e accessi (16 dicembre 2026)
+- **Registro delle certificazioni**: ogni registrazione appartiene al codice di progetto e allo studio. Prima il primo studio che usava «PRJ-2026-001» lo toglieva a tutti gli altri. Se la Verifica trova lo stesso codice in più studi e nessuna impronta corrisponde, lo dice e non ne sceglie una a caso.
+- **Verifica veloce**: le registrazioni già controllate si confrontano con un'impronta calcolata dal database; firme e collegamenti si rifanno solo per le nuove. Se l'impronta non torna, se cambiano le chiavi di fiducia o dopo un'ora si ricontrolla tutto. Con 50.000 registrazioni la Verifica resta sotto il secondo.
+- **Versione del motore**: se le regole di calcolo sono cambiate dopo la registrazione, la Verifica lo scrive: un'impronta diversa in quel caso non è per forza una manomissione.
+- **Bilanci di altri**: l'Allocazione legge solo i bilanci dello studio e del lavoro attivo.
+- **Confronto**: i budget degli altri si usano solo se in quel gruppo vengono da almeno tre imprese diverse. Tre bozze dello stesso cliente sono un cliente solo.
+- **Token**: quelli restituiti tornano nel gruppo da cui erano usciti (del mese o senza scadenza).
+- **Cancellare un account** porta via anche ciò che era stato fatto senza scegliere un cliente. Il diario resta, senza l'e-mail.
+- **Nel diario** si scrive il numero del documento, non il nome del file, che può contenere il nome di una persona.
+- **Iscrizioni a raffica**: dalla stessa rete se ne accettano 20 all'ora (`QUANTO_SIGNUPS_PER_HOUR`, 0 = nessun limite). L'indirizzo non si salva: resta per un'ora solo un'impronta.
+- **Notifiche ai gestionali**: ogni evento porta un numero (`event_id`) dentro il corpo firmato. Chi lo riceve due volte può scartare il doppione.
+- **Richieste scritte male** (caratteri illeggibili, dati del tipo sbagliato) ricevono un messaggio chiaro invece di «errore interno».

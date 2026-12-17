@@ -17,6 +17,8 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.numeri import Numero
+
 
 def money(value: Any) -> float:
     """Float a 2 cifre con ROUND_HALF_UP, passando da Decimal(str(x)) (mai da float binario)."""
@@ -49,7 +51,8 @@ class ItemValidationStatus(str, Enum):
 class ContractType(str, Enum):
     PERMANENT = "PERMANENT"
     FIXED_TERM = "FIXED_TERM"
-    OCCASIONAL = "OCCASIONAL"
+    APPRENTICE = "APPRENTICE"          # a tempo indeterminato, con contributi ridotti: l'aliquota vera si legge dal prospetto paghe
+    OCCASIONAL = "OCCASIONAL"          # prestazione occasionale: un compenso, non uno stipendio (niente CCNL, TFR e contributi da dipendente)
 
 
 class ExpenseSubtype(str, Enum):
@@ -101,46 +104,47 @@ class CostItemInput(BaseModel):
     # --- PERSONNEL (CCNL)
     ccnl_code: Optional[str] = Field(default=None, max_length=40, description="Sigla del CCNL (deve esistere in Fonte B: nessun contratto è assunto per default)")
     employee_level: str = Field(default="3", examples=["3"])
-    ral_eur: Optional[float] = Field(default=None, gt=0, description="RAL dichiarata (solo PERSONNEL)", examples=[38000.0])
-    fte_allocation: float = Field(default=1.0, gt=0, le=1.0, description="Quota di impegno sul progetto (FTE)")
+    ral_eur: Optional[Numero] = Field(default=None, gt=0, description="RAL dichiarata (solo PERSONNEL)", examples=[38000.0])
+    fte_allocation: Numero = Field(default=1.0, gt=0, le=1.0, description="Quota di impegno sul progetto (FTE)")
     duration_months: int = Field(default=12, gt=0, le=36)
     working_hours_override: Optional[int] = Field(default=None, gt=0, le=2400)
     employee_token: Optional[str] = Field(default=None, max_length=64, description="Token opaco del lavoratore (mai il nome): criterio 8")
     contract_type: Optional[ContractType] = Field(default=None, description="Criteri 12-13")
-    superminimo_eur: Optional[float] = Field(default=None, ge=0, description="Quota di RAL costituita da superminimo (criterio 6)")
+    social_charges_actual_pct: Optional[Numero] = Field(default=None, ge=0, le=1, description="Contributi effettivi del datore, se ridotti (apprendistato, esoneri INPS): può solo abbassare l'aliquota di Fonte B (criterio 5)")
+    superminimo_eur: Optional[Numero] = Field(default=None, ge=0, description="Quota di RAL costituita da superminimo (criterio 6)")
     superminimo_recognized: Optional[bool] = Field(default=None, description="False = superminimo non assorbibile/unilaterale: escluso")
-    overtime_hours: Optional[float] = Field(default=None, ge=0, description="Ore straordinarie imputate (criterio 11)")
-    travel_allowance_eur: Optional[float] = Field(default=None, ge=0, description="Trasferte/diarie imputate (criterio 9)")
+    overtime_hours: Optional[Numero] = Field(default=None, ge=0, description="Ore straordinarie imputate (criterio 11)")
+    travel_allowance_eur: Optional[Numero] = Field(default=None, ge=0, description="Trasferte/diarie imputate (criterio 9)")
     travel_documented: Optional[bool] = None
-    occasional_annual_income_eur: Optional[float] = Field(default=None, ge=0, description="Reddito annuo del collaboratore occasionale (criterio 13)")
+    occasional_annual_income_eur: Optional[Numero] = Field(default=None, ge=0, description="Reddito annuo del collaboratore occasionale (criterio 13)")
     role_min_level: Optional[str] = Field(default=None, description="Livello minimo richiesto dal mansionario (criterio 14)")
     role_max_level: Optional[str] = None
-    payslip_ral_eur: Optional[float] = Field(default=None, gt=0, description="RAL letta dalla busta paga reale (criterio 15)")
+    payslip_ral_eur: Optional[Numero] = Field(default=None, gt=0, description="RAL letta dalla busta paga reale (criterio 15)")
     activity_type: Optional[ActivityType] = Field(default=None, description="Criterio 10")
     activity_segregated: Optional[bool] = None
 
     # --- NON-PERSONNEL
-    amount_eur: Optional[float] = Field(default=None, gt=0, description="Imponibile della voce (categorie diverse da PERSONNEL)")
+    amount_eur: Optional[Numero] = Field(default=None, gt=0, description="Imponibile della voce (categorie diverse da PERSONNEL)")
     expense_subtype: Optional[ExpenseSubtype] = None
     expense_type: Optional[str] = Field(default=None, max_length=24, description="Voce di spesa (codice di core/expense_types.py), più fine della categoria: serve per le voci che un bando esclude per nome")
-    vat_eur: Optional[float] = Field(default=None, ge=0, description="IVA sulla voce (criteri 25, 53, 54)")
+    vat_eur: Optional[Numero] = Field(default=None, ge=0, description="IVA sulla voce (criteri 25, 53, 54)")
     vat_recoverable: Optional[bool] = None
     reverse_charge_applied: Optional[bool] = None
     currency: str = Field(default="EUR", min_length=3, max_length=3)
-    fx_rate: Optional[float] = Field(default=None, gt=0, description="Cambio verso EUR (criterio 59)")
+    fx_rate: Optional[Numero] = Field(default=None, gt=0, description="Cambio verso EUR (criterio 59)")
 
     # beni strumentali (16-30, 58)
     asset_nature: Optional[AssetNature] = None
-    depreciation_rate_pct: Optional[float] = Field(default=None, gt=0, le=1, description="Aliquota d'ammortamento annua (criteri 17-18)")
+    depreciation_rate_pct: Optional[Numero] = Field(default=None, gt=0, le=1, description="Aliquota d'ammortamento annua (criteri 17-18)")
     depreciation_category: Optional[str] = Field(default=None, max_length=40, description="Categoria di bene della tabella d'ammortamento di Fonte B: l'aliquota di tabella è il tetto")
     benchmark_category: Optional[str] = Field(default=None, max_length=40, description="Categoria di prezzo/tariffa di Fonte B per i criteri 22 e 33")
     is_new: Optional[bool] = None
     origin_eu: Optional[bool] = Field(default=None, description="Bene prodotto in UE/SEE (requisito di origine)")
     iot_interconnected: Optional[bool] = None
-    energy_saving_pct: Optional[float] = Field(default=None, ge=0, le=1)
-    market_benchmark_eur: Optional[float] = Field(default=None, gt=0, description="Prezzo di mercato di riferimento (Fonte B, criterio 22)")
-    installation_cost_eur: Optional[float] = Field(default=None, ge=0)
-    leasing_interest_eur: Optional[float] = Field(default=None, ge=0)
+    energy_saving_pct: Optional[Numero] = Field(default=None, ge=0, le=1)
+    market_benchmark_eur: Optional[Numero] = Field(default=None, gt=0, description="Prezzo di mercato di riferimento (Fonte B, criterio 22)")
+    installation_cost_eur: Optional[Numero] = Field(default=None, ge=0)
+    leasing_interest_eur: Optional[Numero] = Field(default=None, ge=0)
     dnsh_compliant: Optional[bool] = None
     exclusive_use: Optional[bool] = None
     sworn_appraisal_present: Optional[bool] = None
@@ -152,15 +156,15 @@ class CostItemInput(BaseModel):
     supplier_durc_valid: Optional[bool] = None
     subcontracted: Optional[bool] = None
     subcontract_authorized: Optional[bool] = None
-    daily_rate_eur: Optional[float] = Field(default=None, gt=0)
-    days: Optional[float] = Field(default=None, gt=0)
-    benchmark_daily_rate_eur: Optional[float] = Field(default=None, gt=0)
-    travel_cost_eur: Optional[float] = Field(default=None, ge=0)
+    daily_rate_eur: Optional[Numero] = Field(default=None, gt=0)
+    days: Optional[Numero] = Field(default=None, gt=0)
+    benchmark_daily_rate_eur: Optional[Numero] = Field(default=None, gt=0)
+    travel_cost_eur: Optional[Numero] = Field(default=None, ge=0)
     travel_included_in_fee: Optional[bool] = None
 
     # spese generali (41-44)
-    rent_sqm_project: Optional[float] = Field(default=None, gt=0)
-    rent_sqm_total: Optional[float] = Field(default=None, gt=0)
+    rent_sqm_project: Optional[Numero] = Field(default=None, gt=0)
+    rent_sqm_total: Optional[Numero] = Field(default=None, gt=0)
     rent_months_active: Optional[int] = Field(default=None, ge=0)
     allocation_method: Optional[str] = Field(default=None, max_length=120, description="Criterio di ripartizione delle utenze (criterio 43)")
     project_related: Optional[bool] = None
@@ -168,7 +172,7 @@ class CostItemInput(BaseModel):
     # generali (46-52, 57)
     expense_date: Optional[date] = None
     funding_ids: Optional[List[str]] = Field(default=None, description="Altri contributi sulla stessa spesa (criterio 47); [] = nessuno")
-    other_aid_eur: Optional[float] = Field(default=None, ge=0, description="Altri aiuti/crediti d'imposta sulla voce (criterio 48)")
+    other_aid_eur: Optional[Numero] = Field(default=None, ge=0, description="Altri aiuti/crediti d'imposta sulla voce (criterio 48)")
     cup_code: Optional[str] = Field(default=None, max_length=15)
     cig_required: Optional[bool] = None
     cig_code: Optional[str] = Field(default=None, max_length=10)
@@ -184,9 +188,9 @@ class CostItemInput(BaseModel):
     def _amount_required_by_category(self) -> "CostItemInput":
         if self.category == CostCategory.PERSONNEL:
             if self.ral_eur is None:
-                raise ValueError("ral_eur obbligatoria per le voci PERSONNEL")
+                raise ValueError("per una persona serve la RAL, la retribuzione annua lorda")
         elif self.amount_eur is None:
-            raise ValueError(f"amount_eur obbligatorio per le voci {self.category.value}")
+            raise ValueError("manca l'importo della spesa")
         return self
 
 
@@ -198,51 +202,52 @@ class GrantRuleSet(BaseModel):
     bando_id: str = Field(..., examples=["TRANSIZIONE-5.0-2026"])
     bando_name: str = Field(..., examples=["Piano Transizione 5.0 - Efficienza Energetica"])
     # None = il bando non definisce la regola: il criterio corrispondente risulta "non valutato" (nessun default inventato)
-    max_hourly_rate_personnel: Optional[float] = Field(default=None, gt=0, description="Tetto costo orario (€/ora)")
-    max_consulting_percentage: Optional[float] = Field(default=None, ge=0, le=1)
-    max_overhead_percentage: Optional[float] = Field(default=None, ge=0, le=1)
+    max_hourly_rate_personnel: Optional[Numero] = Field(default=None, gt=0, description="Tetto costo orario (€/ora)")
+    max_consulting_percentage: Optional[Numero] = Field(default=None, ge=0, le=1)
+    max_overhead_percentage: Optional[Numero] = Field(default=None, ge=0, le=1)
     eligible_categories: Optional[List[CostCategory]] = Field(default=None, description="Categorie di spesa ammesse dal bando (None = tutte)")
     excluded_expense_types: List[str] = Field(default_factory=list, description="Voci di spesa che il bando esclude per nome (codici di core/expense_types.py), anche dentro una categoria ammessa")
     rule_version_hash: str = Field(..., min_length=8, examples=["a8f3b129c9e840134012480a2"])
 
     # personale
     overtime_allowed: bool = False
-    payroll_tolerance_pct: float = Field(default=0.01, ge=0, le=1)
+    payroll_tolerance_pct: Numero = Field(default=0.01, ge=0, le=1)
     # beni
     requires_new_asset: bool = False
     vat_never_eligible: bool = Field(default=False, description="Il bando ammette solo costi al netto di IVA")
     requires_iot: bool = False
-    min_energy_saving_pct: Optional[float] = Field(default=None, ge=0, le=1)
-    max_price_deviation_pct: Optional[float] = Field(default=None, ge=0)
-    max_installation_pct: Optional[float] = Field(default=None, ge=0)
+    min_energy_saving_pct: Optional[Numero] = Field(default=None, ge=0, le=1)
+    max_price_deviation_pct: Optional[Numero] = Field(default=None, ge=0)
+    max_installation_pct: Optional[Numero] = Field(default=None, ge=0)
     requires_dnsh: bool = False
-    appraisal_threshold_eur: Optional[float] = Field(default=None, ge=0, description="Soglia oltre cui serve la perizia asseverata (0 = sempre)")
+    appraisal_threshold_eur: Optional[Numero] = Field(default=None, ge=0, description="Soglia oltre cui serve la perizia asseverata (0 = sempre)")
     excluded_asset_natures: List[AssetNature] = Field(default_factory=list)
     equipment_depreciation_only: bool = Field(default=False, description="Ammesso solo l'ammortamento dei beni (es. Horizon Europe)")
     requires_eu_origin: bool = False
-    max_immaterial_pct: Optional[float] = Field(default=None, ge=0, le=1)
+    max_immaterial_pct: Optional[Numero] = Field(default=None, ge=0, le=1)
     min_durability_months: Optional[int] = Field(default=None, ge=0)
     # consulenze / spese generali
     require_independent_supplier: bool = True
-    allowed_ateco_prefixes: List[str] = Field(default_factory=list)
+    allowed_ateco_prefixes: List[str] = Field(default_factory=list, description="Codici ATECO ammessi per chi fa domanda (giudizio del bando, non delle singole voci)")
+    supplier_ateco_prefixes: List[str] = Field(default_factory=list, description="Codici ATECO richiesti ai fornitori, se il bando li indica (criterio 34)")
     subcontracting_allowed: bool = False
-    overhead_flat_rate_pct: Optional[float] = Field(default=None, ge=0, le=1, description="Tasso forfettario massimo dei costi indiretti")
+    overhead_flat_rate_pct: Optional[Numero] = Field(default=None, ge=0, le=1, description="Tasso forfettario massimo dei costi indiretti")
     overhead_flat_base: FlatBase = FlatBase.PERSONNEL
-    max_communication_pct: Optional[float] = Field(default=None, ge=0, le=1)
+    max_communication_pct: Optional[Numero] = Field(default=None, ge=0, le=1)
     guarantee_costs_eligible: Optional[bool] = None
-    max_audit_cost_eur: Optional[float] = Field(default=None, gt=0)
+    max_audit_cost_eur: Optional[Numero] = Field(default=None, gt=0)
     # tempo, cumulo, tracciabilità
     eligibility_start: Optional[date] = None
     eligibility_end: Optional[date] = None
     non_cumulable_funding_ids: List[str] = Field(default_factory=list)
-    max_aid_intensity_pct: Optional[float] = Field(default=None, gt=0, le=1)
-    contribution_rate_pct: Optional[float] = Field(default=None, gt=0, le=1)
-    de_minimis_residual_eur: Optional[float] = Field(default=None, ge=0)
+    max_aid_intensity_pct: Optional[Numero] = Field(default=None, gt=0, le=1)
+    contribution_rate_pct: Optional[Numero] = Field(default=None, gt=0, le=1)
+    de_minimis_residual_eur: Optional[Numero] = Field(default=None, ge=0)
     requires_cup: bool = False
     blocked_payment_methods: List[str] = Field(default_factory=lambda: ["CASH", "CHECK"])
     requires_milestones: bool = False
-    max_inter_chapter_variation_pct: Optional[float] = Field(default=None, ge=0)
-    advance_pct: float = Field(default=0.0, ge=0, le=1)
+    max_inter_chapter_variation_pct: Optional[Numero] = Field(default=None, ge=0)
+    advance_pct: Numero = Field(default=0.0, ge=0, le=1)
     reimbursement_lag_months: Optional[int] = Field(default=None, ge=0)
 
     @model_validator(mode="after")
@@ -253,7 +258,7 @@ class GrantRuleSet(BaseModel):
         if shares >= 1:
             raise ValueError("La somma dei massimali percentuali (consulenze, spese generali, comunicazione, immateriali) deve essere < 100%")
         if self.eligibility_start and self.eligibility_end and self.eligibility_start > self.eligibility_end:
-            raise ValueError("eligibility_start successiva a eligibility_end")
+            raise ValueError("L'inizio del periodo ammesso viene dopo la fine")
         return self
 
 
@@ -261,7 +266,7 @@ class BudgetValidationRequest(BaseModel):
     project_id: str = Field(..., min_length=1, max_length=64, examples=["PRJ-2026-NEXUS"])
     grant_rules: GrantRuleSet
     cost_items: List[CostItemInput]
-    entity_liquidity_eur: Optional[float] = Field(default=None, ge=0, description="Liquidità dell'ente per il criterio 55")
+    entity_liquidity_eur: Optional[Numero] = Field(default=None, ge=0, description="Liquidità dell'ente per il criterio 55")
     baseline_totals: Optional[Dict[CostCategory, float]] = Field(default=None, description="Totali per capitolo del budget di riferimento (criterio 56)")
     reference_date: Optional[date] = Field(default=None, description="Data a cui si leggono le tabelle di Fonte B (default: oggi). Serve a ricalcolare lo stesso budget con le stesse tabelle")
 
@@ -269,7 +274,7 @@ class BudgetValidationRequest(BaseModel):
     def _unique_item_ids(self) -> "BudgetValidationRequest":
         ids = [i.item_id for i in self.cost_items]
         if len(ids) != len(set(ids)):
-            raise ValueError("item_id duplicati: ogni riga deve avere un identificativo univoco")
+            raise ValueError("Due voci hanno lo stesso codice: ogni voce deve averne uno diverso")
         return self
 
 
@@ -281,7 +286,7 @@ class RegistrationRequest(BaseModel):
 class PatternMatchRequest(BaseModel):
     bando_category: str = Field(..., examples=["FONDO_SPORT_PERIFERIE"], description="Categoria di bandi con budget storici nella banca dati")
     bando_id: Optional[str] = Field(default=None, description="Facoltativo: bando di cui leggere i tetti (es. consulenze) per il commento sullo scostamento")
-    draft_budget: Dict[str, float] = Field(
+    draft_budget: Dict[str, Numero] = Field(
         ..., examples=[{"personnel_pct": 0.58, "assets_pct": 0.12, "consulting_pct": 0.25, "overhead_pct": 0.05}]
     )
 
@@ -399,6 +404,7 @@ class BudgetValidationResponse(BaseModel):
     trace: Optional[AlgorithmTrace] = None
     run_id: Optional[int] = Field(default=None, description="Identificativo dell'esecuzione nella memoria (HQ)")
     reference_date: Optional[date] = Field(default=None, description="Data di riferimento usata per leggere Fonte B: da ripassare nel ricalcolo")
+    engine_version: Optional[str] = Field(default=None, description="Versione del motore di calcolo: serve a capire se un ricalcolo successivo è confrontabile")
     merkle_root: str
     cep_id: str = Field(..., description="Identificativo del Cryptographic Evidence Package")
     llm_explanation_summary: str
@@ -466,6 +472,7 @@ class AuditVerificationResponse(BaseModel):
     entry_hash: Optional[str] = None
     key_id: Optional[str] = None
     recomputed_from_data: bool = False
+    note: Optional[str] = Field(default=None, description="Perché l'esito va letto con cautela (motore di calcolo cambiato, codice di progetto usato da più studi)")
     verification_time_seconds: float
 
 

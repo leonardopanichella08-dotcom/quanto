@@ -86,3 +86,32 @@ def test_chi_era_in_attesa_entra_al_primo_accesso(aperto):
 
 def test_la_homepage_sa_che_l_accesso_e_libero_e_gratuito(aperto):
     assert client.get("/api/v2/auth/signup-mode").json() == {"open": True, "free": True}
+
+
+def test_troppe_iscrizioni_dalla_stessa_rete_si_fermano_e_dopo_un_ora_si_riparte(aperto):
+    """Con l'accesso libero un programma poteva creare account senza fine. Il limite conta la rete, non la persona, e non salva l'indirizzo."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.core import access
+    from app.core.db import connect
+    aperto.setenv("QUANTO_SIGNUPS_PER_HOUR", "3")
+    assert [iscriviti(f"a{i}@studio.test").status_code for i in range(4)] == [200, 200, 200, 429]
+    stop = iscriviti("a9@studio.test")
+    assert "Riprova più tardi" in stop.json()["detail"] and stop.headers["retry-after"] == "3600"
+    assert client.post("/api/v2/auth/login", json={"email": "a1@studio.test", "password": PW}).status_code == 200          # chi ha già un account entra
+    access.count_signup("203.0.113.7")                                                                                     # un'altra rete non è toccata
+    with connect() as conn:
+        saved = [r["network"] for r in conn.execute("SELECT network FROM signup_hits").fetchall()]
+        assert saved and all(len(n) == 64 and "203.0.113.7" not in n for n in saved)
+        conn.execute("UPDATE signup_hits SET at=?", ((datetime.now(timezone.utc) - timedelta(minutes=61)).isoformat(timespec="seconds"),))
+    assert iscriviti("a10@studio.test").status_code == 200
+    with connect() as conn:
+        assert conn.execute("SELECT COUNT(*) n FROM signup_hits").fetchone()["n"] == 1                                     # le righe vecchie si cancellano da sole
+    aperto.setenv("QUANTO_SIGNUPS_PER_HOUR", "0")
+    assert all(iscriviti(f"b{i}@studio.test").status_code == 200 for i in range(4))
+
+
+def test_di_un_indirizzo_ipv6_conta_la_rete_di_casa():
+    from app.core.access import _network
+    assert _network("2001:db8:1:2::5") == _network("2001:db8:1:2:ffff::9") != _network("2001:db8:1:3::5")
+    assert _network("::ffff:203.0.113.7") == _network("203.0.113.7") != _network("203.0.113.8")

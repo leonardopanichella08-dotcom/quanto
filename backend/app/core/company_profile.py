@@ -17,7 +17,7 @@ import re
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.core import events, expense_types
+from app.core import events, expense_types, numeri
 from app.core.db import connect
 from app.core.fonte_c import service as fonte_c
 
@@ -94,7 +94,7 @@ def say(owner: str, text: str) -> str:
     return text
 
 
-def localize(owner: str, obj: Any, keys=("explanation", "growth_origin_label", "warnings", "notes", "detail", "message", "note", "reason", "basis", "summary", "missing", "assumption", "label_origin")) -> Any:
+def localize(owner: str, obj: Any, keys=("explanation", "revenue_explanation", "people_message", "assets_message", "why", "cautions", "to_quantify", "checks", "text", "problems", "document_label", "growth_origin_label", "warnings", "notes", "detail", "message", "note", "reason", "basis", "summary", "missing", "assumption", "label_origin", "label")) -> Any:
     """Applica ``say`` ai soli testi che l'app scrive (non ai nomi dei file né ai dati dell'utente)."""
     if company_type_of(owner) not in ("PERSONE", "DITTA"):
         return obj
@@ -152,7 +152,7 @@ def _clean(kind: str, value: Any) -> Any:
     if kind == "text":
         return str(value).strip()[:200]
     if kind == "vat":
-        digits = re.sub(r"\s|^IT", "", str(value).upper())
+        digits = re.sub(r"^IT", "", re.sub(r"\s", "", str(value).upper()))
         if not re.fullmatch(r"\d{11}", digits):
             raise ProfileError("La partita IVA ha 11 cifre")
         return digits
@@ -181,12 +181,12 @@ def _clean(kind: str, value: Any) -> Any:
         return y
     if kind == "count":
         try:
-            n = int(float(str(value).replace(",", ".").strip()))
+            n = numeri.leggi(value, 1_000_000)                     # «1.200» sono milleduecento dipendenti, non uno
         except ValueError:
             raise ProfileError("Numero non valido") from None
-        if not 0 <= n <= 1_000_000:
+        if n is None or n < 0:
             raise ProfileError("Numero non valido")
-        return n
+        return int(n)
     if kind == "company_type":
         v = str(value).strip().upper()
         if v not in COMPANY_TYPES:
@@ -213,16 +213,10 @@ def _clean(kind: str, value: Any) -> Any:
         raise ProfileError("Rispondi sì o no")
     if kind == "money":
         try:
-            if isinstance(value, (int, float)):
-                x = float(value)
-            else:
-                s = str(value).strip().replace("€", "").replace(" ", "")
-                x = float(s.replace(".", "").replace(",", ".") if "," in s else s)
+            x = numeri.leggi(value)                                # «85.000» è ottantacinquemila; nan e infinito non sono importi
         except ValueError:
             raise ProfileError("Importo non valido") from None
-        if abs(x) > 1e12:
-            raise ProfileError("Importo non valido")
-        return round(x, 2)
+        return None if x is None else round(x, 2)
     raise ProfileError("Tipo di dato sconosciuto")
 
 
@@ -252,13 +246,21 @@ def _save_financials(owner: str, year: int, data: Dict[str, Any], sources: Dict[
                      (owner, year, json.dumps(data), json.dumps(sources), events.now_iso()))
 
 
+def _clean_named(field: Tuple[Any, ...], raw: Any) -> Any:
+    """Come ``_clean``, ma l'errore dice quale casella: chi salva venti importi insieme deve sapere quale correggere."""
+    try:
+        return _clean(field[1], raw)
+    except ProfileError as exc:
+        raise ProfileError(f"{field[0]}: {str(exc)[:1].lower()}{str(exc)[1:]}") from None if str(exc) in ("Importo non valido", "Numero non valido", "Anno non valido") else exc
+
+
 def update_profile(owner: str, updates: Dict[str, Any], actor: Optional[str] = None) -> None:
     """Valori inseriti dall'utente. Vuoto = cancella il valore. La provincia, se la regione non c'è, ne ricava la regione."""
     data, sources = _load_profile(owner)
     for key, raw in updates.items():
         if key not in PROFILE_FIELDS:
             raise ProfileError(f"Campo sconosciuto: {key}")
-        value = _clean(PROFILE_FIELDS[key][1], raw)
+        value = _clean_named(PROFILE_FIELDS[key], raw)
         if value is None:
             data.pop(key, None); sources.pop(key, None)
         else:
@@ -277,7 +279,7 @@ def update_financials(owner: str, year: int, updates: Dict[str, Any], actor: Opt
     for key, raw in updates.items():
         if key not in FIN_FIELDS:
             raise ProfileError(f"Campo sconosciuto: {key}")
-        value = _clean(FIN_FIELDS[key][1], raw)
+        value = _clean_named(FIN_FIELDS[key], raw)
         if value is None:
             data.pop(key, None); sources.pop(key, None)
         else:
@@ -485,7 +487,10 @@ def size_class(employees: Optional[int], revenue_eur: Optional[float]) -> Option
         if employees < max_emp and (revenue_eur is None or revenue_eur <= max_rev):
             return {"code": code, "label": label, "is_sme": True, "provisional": revenue_eur is None,
                     "note": "Indicativa: soglie UE su dipendenti e fatturato, senza il totale di bilancio e senza le imprese collegate. Verifica i requisiti formali con visura e cassetto fiscale del cliente." + ("" if revenue_eur is not None else " Manca il fatturato.")}
-    return {"code": "LARGE", "label": "Grande impresa", "is_sme": False, "provisional": False, "note": "Oltre le soglie UE delle PMI."}
+    by_revenue = employees < 250                                       # la regola UE è «fatturato O totale di bilancio»: con meno di 250 dipendenti il solo fatturato non basta a dire «grande»
+    return {"code": "LARGE", "label": "Grande impresa", "is_sme": False, "provisional": by_revenue,
+            "note": "Oltre le soglie UE delle PMI." if not by_revenue else
+                    "Il fatturato supera 50 milioni, ma con meno di 250 dipendenti si resta PMI se il totale dell'attivo non supera 43 milioni: controlla lo stato patrimoniale."}
 
 
 # ------------------------------------------------------------------------------------------------ panoramica e completezza
@@ -544,6 +549,10 @@ def profile_values(owner: str) -> Dict[str, Any]:
     ov = overview(owner)
     out = {f["key"]: f["value"] for f in ov["fields"] if f["value"] is not None}
     out["size"] = ov["size"]
+    if ov["financials"]:                                       # l'ultimo utile o perdita: un risparmio d'imposta vale solo se ci sono imposte da pagare
+        result = max(ov["financials"], key=lambda f: f["fiscal_year"])["values"].get("net_result_eur")
+        if result is not None:
+            out["net_result_eur"] = result
     if out.get("company_type") in ("PERSONE", "DITTA") and out.get("is_innovative_startup") is None:
         out["is_innovative_startup"] = False                   # la start-up innovativa è una società di capitali: per le altre non è una domanda
     age = out.get("founders_age")
@@ -559,6 +568,8 @@ GROWTH_KEYS = (*CATEGORIES, REVENUE)
 GROWTH_LABEL = {**CATEGORY_LABEL, REVENUE: "Ricavi"}
 ORIGIN_LABEL = {"USER_INPUT": "Inserita da te", "TEMPLATE": "Dal tuo modello", "DERIVED": "Ricavata dai tuoi bilanci", "NONE": "Nessun dato"}
 HIGH_GROWTH = 0.25
+MAX_HORIZON = 10                             # oltre dieci anni una percentuale composta non stima più niente (e con +500% esce dai numeri rappresentabili)
+MIN_GROWTH, MAX_GROWTH = -0.95, 5.0          # gli stessi limiti valgono per la percentuale scritta dall'utente e per quella ricavata dai bilanci
 
 
 def _check_growth(growth: Dict[str, float]) -> None:
@@ -566,7 +577,9 @@ def _check_growth(growth: Dict[str, float]) -> None:
     if unknown:
         raise ProfileError(f"Categoria sconosciuta: {', '.join(sorted(unknown))}")
     for k, g in growth.items():
-        if not -0.95 <= g <= 5:
+        if not isinstance(g, (int, float)) or g != g:
+            raise ProfileError(f"Percentuale non valida per {GROWTH_LABEL[k]}")
+        if not MIN_GROWTH <= g <= MAX_GROWTH:
             raise ProfileError(f"Variazione non plausibile per {GROWTH_LABEL[k]}")
 
 
@@ -623,7 +636,7 @@ def _explain(key: str, base_year: int, b: float, prev_year: Optional[int], p: Op
     out: List[str] = []
     if p is not None and suggested is not None and prev_year is not None:
         gap = base_year - prev_year
-        out.append(f"Nel bilancio {prev_year} {label} erano {_eur(p)}, nel {base_year} {_eur(b)}: {_pct(suggested)}" + (f" all'anno (media sui {_years_word(gap)} tra i due esercizi)" if gap > 1 else "") + ".")
+        out.append(f"Nel bilancio {prev_year} la voce «{label}» era {_eur(p)}, nel {base_year} {_eur(b)}: {_pct(suggested)}" + (f" all'anno (media su {_years_word(gap)})" if gap > 1 else "") + ".")
     if rev and key != REVENUE and p and rev[0] > 0 and rev[1] > 0:
         rg = rev[1] / rev[0] - 1
         w0, w1 = p / rev[0], b / rev[1]
@@ -632,7 +645,7 @@ def _explain(key: str, base_year: int, b: float, prev_year: Optional[int], p: Op
         out.append(f"Nello stesso periodo i ricavi sono passati da {_eur(rev[0])} a {_eur(rev[1])} ({_pct(rg)}); questa voce valeva il {_share(w0)} dei ricavi nel {prev_year} e il {_share(w1)} nel {base_year}: {verdict}.")
     if emp and key in ("PERSONNEL", REVENUE) and p and emp[0] > 0 and emp[1] > 0:
         label_pp = "costo medio per addetto" if key == "PERSONNEL" else "ricavi per addetto"
-        out.append(f"Gli addetti medi sono passati da {emp[0]:g} a {emp[1]:g} ({_pct(emp[1] / emp[0] - 1)}); {label_pp} da {_eur(p / emp[0])} a {_eur(b / emp[1])}.")
+        out.append(f"Gli addetti medi sono passati da {numeri.cifra(emp[0])} a {numeri.cifra(emp[1])} ({_pct(emp[1] / emp[0] - 1)}); {label_pp} da {_eur(p / emp[0])} a {_eur(b / emp[1])}.")
     if origin == "USER_INPUT":
         out.append(f"Applico {_pct(applied)} all'anno: la percentuale che hai inserito tu in questo calcolo" + (f" (dai bilanci risulterebbe {_pct(suggested)})." if suggested is not None else "."))
     elif origin == "TEMPLATE" and tpl is not None:
@@ -663,8 +676,11 @@ def forecast(owner: str, year: int, growth: Optional[Dict[str, float]] = None) -
     if not candidates:
         raise ProfileError("Mancano i dati di bilancio: carica un bilancio nel profilo o inserisci i costi dell'ultimo esercizio")
     base_year = candidates[-1]
+    if year - base_year > MAX_HORIZON:
+        raise ProfileError(f"L'ultimo esercizio con i costi è il {base_year}: una stima oltre {MAX_HORIZON} anni non è attendibile. Scegli un anno entro il {base_year + MAX_HORIZON}.")
     base, base_src = fin[base_year]
     docs = {d["id"]: d["filename"] for d in fonte_c.list_documents(owner)}
+    odd: List[str] = []                                            # variazioni tra due bilanci fuori da ogni plausibilità: si dicono, non si applicano
 
     def source(y: int, k: str) -> Dict[str, Any]:
         s = fin[y][1].get(k) or {}
@@ -678,6 +694,11 @@ def forecast(owner: str, year: int, growth: Optional[Dict[str, float]] = None) -
         prev_year = earlier[0] if earlier else None
         p = fin[prev_year][0][field] if prev_year is not None else None
         suggested = round((b / p) ** (1 / (base_year - prev_year)) - 1, 3) if p and b >= 0 and prev_year is not None else None
+        if suggested is not None and not MIN_GROWTH <= suggested <= MAX_GROWTH:
+            # da 2.000 € a 180.000 € in un anno è un investimento una tantum o una riga letta male: proiettarlo moltiplicherebbe il costo per novanta ogni anno
+            odd.append(f"{GROWTH_LABEL[key]}: dal {prev_year} al {base_year} si passa da {_eur(p)} a {_eur(b)}. È un salto troppo grande per essere una tendenza: "
+                       "la stima tiene il valore dell'ultimo anno. Se la crescita continua, scrivi tu la percentuale.")
+            suggested = None
         if key in overrides:
             origin, applied = "USER_INPUT", overrides[key]
         elif tpl and key in tpl["growth"]:
@@ -711,9 +732,11 @@ def forecast(owner: str, year: int, growth: Optional[Dict[str, float]] = None) -
     revenue = row_for(REVENUE, "revenue_eur")
     partial = base_src.get("_partial")
     if partial:
-        warnings.append(f"Nel bilancio {base_year} ci sono {partial['pending_lines']} righe ancora da verificare: i totali per categoria sono parziali.")
+        there = "c'è" if partial['pending_lines'] == 1 else "ci sono"
+        warnings.append(f"Nel bilancio {base_year} {there} {numeri.quanti(partial['pending_lines'], 'riga ancora da verificare', 'righe ancora da verificare')}: i totali per categoria sono parziali.")
     if year - base_year > 1:
-        warnings.append(f"L'ultimo bilancio disponibile è del {base_year}: la stima del {year} proietta {year - base_year} anni.")
+        warnings.append(f"L'ultimo bilancio disponibile è del {base_year}: la stima del {year} proietta {numeri.quanti(year - base_year, 'anno', 'anni')}.")
+    warnings += odd
     total_base, total_fc = round(sum(r["baseline_eur"] for r in rows), 2), round(sum(r["forecast_eur"] for r in rows), 2)
     summary = None
     if revenue and revenue["baseline_eur"] > 0 and revenue["forecast_eur"] > 0:

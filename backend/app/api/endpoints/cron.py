@@ -1,11 +1,11 @@
-"""Lavori periodici (Vercel Cron). Accesso: segreto del cron (CRON_SECRET) oppure un manager."""
+"""Lavori periodici (Vercel Cron). Accesso: segreto del cron (CRON_SECRET) oppure il titolare (un manager dove il titolare non è configurato)."""
 import hmac
 import os
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
 from app.api.deps import user_of
-from app.core import catalog_job, catalog_meta, lifecycle, marketing, official_sources
+from app.core import catalog_job, catalog_meta, lifecycle, marketing, official_sources, users
 
 router = APIRouter()
 
@@ -15,8 +15,8 @@ def _allowed(request: Request) -> bool:
     secret = os.getenv("CRON_SECRET", "")
     if secret and header.lower().startswith("bearer ") and hmac.compare_digest(header[7:].strip().encode(), secret.encode()):
         return True
-    u = user_of(request)
-    return bool(u and u["role"] == "MANAGER")
+    u = user_of(request)                                              # come il Quartier Generale: il titolare, oppure un manager dove il titolare non è configurato
+    return bool(u and (users.is_owner(u["email"]) if users.owner_email() else u["role"] == "MANAGER"))
 
 
 @router.api_route("/marketing", methods=["GET", "POST"], summary="Pubblica su LinkedIn i post programmati la cui ora è passata")

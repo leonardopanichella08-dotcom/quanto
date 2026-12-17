@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { quanti } from '../lib/format'
 
 const R = 9
 const C = 2 * Math.PI * R
@@ -22,7 +23,7 @@ export default function CreditsBadge({ onClick }) {
   useEffect(() => { api.meCredits().then(setCredits).catch(() => {}) }, [])
   if (!credits) return null
   return (
-    <button onClick={onClick} className="btn !px-2.5 !py-1.5 !gap-1.5" title={`${credits.remaining} crediti su ${credits.limit} · si rinnovano tra ${credits.days_until_renewal} giorni`}>
+    <button onClick={onClick} className="btn !px-2.5 !py-1.5 !gap-1.5" title={`${credits.remaining} crediti su ${credits.limit} · si rinnovano tra ${quanti(credits.days_until_renewal, 'giorno', 'giorni')}`}>
       <CreditsRing pct={credits.pct_remaining} />
       <span className="tabular-nums">{credits.pct_remaining}%</span>
     </button>

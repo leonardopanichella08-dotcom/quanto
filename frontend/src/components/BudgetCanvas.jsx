@@ -17,7 +17,7 @@ import { publishGo, scrollTop, useNav } from '../lib/nav'
 import { fmtTok } from './Tokens'
 import PatternCompare from './PatternCompare'
 import PipelineButton, { StudyResult } from './PipelineButton'
-import { BANDO_STATUS_STYLE, CATEGORY_LABEL, CATEGORY_ORDER, STATUS_LABEL, STATUS_STYLE, fmtEur, fmtNum, fmtPct, su } from '../lib/format'
+import { BANDO_STATUS_STYLE, CATEGORY_LABEL, CATEGORY_ORDER, STATUS_LABEL, STATUS_STYLE, fmtEur, fmtNum, fmtPct, su, quanti } from '../lib/format'
 
 const ITEM_STATUS_DOT = { APPROVED: '#10b981', CAP_EXCEEDED_ADJUSTED: '#f59e0b', REJECTED: '#ef4444', MISSING_DOCUMENTS: '#38bdf8' }
 
@@ -42,7 +42,7 @@ function BandoRequirements({ bando }) {
   const by = reqs.reduce((a, r) => ({ ...a, [r.kind]: (a[r.kind] || 0) + 1 }), {})
   const first = ['LIMITE', 'DIVIETO', 'OBBLIGO'].flatMap((k) => reqs.filter((r) => r.kind === k && r.criteria?.length)).slice(0, 12)
   return (
-    <Fold id="fold-reqs" title="Cosa chiede il bando" summary={`${reqs.length} requisiti letti: ${Object.entries(by).map(([k, n]) => `${n} ${KIND_WORD[k] || k}`).join(', ')} · ${bando.rules.length} regole numeriche`} open={open} onToggle={() => setOpen(!open)}>
+    <Fold id="fold-reqs" title="Cosa chiede il bando" summary={`${quanti(reqs.length, 'requisito letto', 'requisiti letti')}: ${Object.entries(by).map(([k, n]) => `${n} ${KIND_WORD[k] || k}`).join(', ')} · ${quanti(bando.rules.length, 'regola numerica', 'regole numeriche')}`} open={open} onToggle={() => setOpen(!open)}>
       <div className="space-y-3 pt-3">
         <p className="text-xs text-ink-2 leading-relaxed">Sono i requisiti che QUANTO ha estratto dai documenti ufficiali. Quelli con un numero (#) sono controllati sul tuo budget dai 60 criteri; qui ci sono i primi dodici. Tutti si vedono nella pagina Bandi.</p>
         {first.map((r) => (
@@ -115,7 +115,7 @@ function Inspector({ item, steps }) {
               <Row label={`TFR (${fmtPct(b.tfr_pct, 2)})`} value={fmtEur(b.tfr_eur)} />
               <Row label="Costo annuo per l’azienda" value={fmtEur(b.annual_cost_eur)} />
               <Row label="Costo orario" value={`${fmtNum(item.hourly_rate_computed)} €/h (÷ ${b.working_hours} ore)`} />
-              <Row label="Tempo dedicato × durata" value={`${b.fte_allocation} × ${b.duration_months} mesi`} />
+              <Row label="Tempo dedicato × durata" value={`${b.fte_allocation} × ${quanti(b.duration_months, 'mese', 'mesi')}`} />
             </Block>
           )}
         </div>
@@ -274,7 +274,7 @@ export default function BudgetCanvas({
           {bando && (
             <>
               <span className={`px-2 py-0.5 text-[11px] font-medium rounded border ${BANDO_STATUS_STYLE(bando.status || '')}`}>{(bando.status || '').split(' (')[0]}</span>
-              <span className="text-xs text-ink-2">{bando.rules.length} regole · il bando attiva {bando.coverage_summary.REGOLA_DEL_BANDO} dei 60 controlli</span>
+              <span className="text-xs text-ink-2">{quanti(bando.rules.length, 'regola', 'regole')} · il bando attiva {bando.coverage_summary.REGOLA_DEL_BANDO} dei 60 controlli</span>
             </>
           )}
           <label className="flex items-center gap-2 md:ml-auto text-xs text-ink-2 w-full md:w-auto min-w-0">Nome del progetto
@@ -288,7 +288,7 @@ export default function BudgetCanvas({
   const agent = (
     <AgentBar current="canvas"
       did={noBudget ? null : bando ? (budgetSet ? `Ho preparato ${plural(budgetSet.budgets.length, 'budget', 'budget')} dal piano dell’Allocazione, uno per bando. Stai lavorando su «${bando.name}».` : (items.length ? `Il budget di «${bando.name}» ha ${plural(items.length, 'voce', 'voci')}.` : null)) : null}
-      found={validation ? `${nOk} su ${validation.items.length} voci ammesse${nCut ? `, ${nCut} ridotte per rientrare nei tetti` : ''}${nNo ? `, ${nNo} respinte` : ''}.${budgetSet ? (budgetSet.ok ? ' Verificati insieme: nessun conflitto tra i bandi.' : ' Tra i bandi ci sono incompatibilità: guarda il riquadro qui sotto.') : ''}` : null}
+      found={validation ? `${nOk} su ${quanti(validation.items.length, 'voce ammessa', 'voci ammesse')}${nCut ? `, ${nCut} ridotte per rientrare nei tetti` : ''}${nNo ? `, ${nNo} respinte` : ''}.${budgetSet ? (budgetSet.ok ? ' Verificati insieme: nessun conflitto tra i bandi.' : ' Tra i bandi ci sono incompatibilità: guarda il riquadro qui sotto.') : ''}` : null}
       need={needs.length ? <span className="space-y-1 block">{needs.map((n) => <span key={n} className="block">{n}</span>)}</span> : null}
       busy={busy}
       next={noBudget ? { label: 'Vai all’Allocazione', onClick: () => nav.go('allocation') } : !bando ? { label: 'Vai ai bandi', onClick: onGoBandi } : validation ? { label: 'Confronta con chi ha già vinto', onClick: () => { publishGo(); nav.go('pattern') } } : items.length ? { label: 'Controlla il budget', onClick: onValidate } : null} />
@@ -351,7 +351,7 @@ export default function BudgetCanvas({
       <div ref={docsRef} className="card">
         <button onClick={() => setDocsOpen(!docsOpen)} className="w-full flex items-center gap-2 px-4 py-3 text-left text-sm font-medium">
           {docsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-          Documenti a supporto (buste paga, bilanci, F24, bozze di candidatura)
+          Documenti a supporto (buste paga, conti dell’anno, F24, bozze di candidatura)
         </button>
         {docsOpen && (
           <div className="px-4 pb-4">
@@ -393,7 +393,7 @@ export default function BudgetCanvas({
           )}
           {importInfo && (
             <div className={`p-3 rounded-xl border text-xs space-y-1 ${importInfo.errors.length ? 'border-amber-500/30 text-amber-800' : 'border-emerald-500/30 text-emerald-800'}`}>
-              <div className="flex justify-between"><span className="font-semibold">Import: {importInfo.items.length} voci valide su {importInfo.rows_read} righe{importInfo.errors.length ? `, ${importInfo.errors.length} con errori` : ''}</span>
+              <div className="flex justify-between"><span className="font-semibold">Import: {quanti(importInfo.items.length, 'voce valida', 'voci valide')} su {quanti(importInfo.rows_read, 'riga', 'righe')}{importInfo.errors.length ? `, ${importInfo.errors.length} con errori` : ''}</span>
                 <button onClick={onDismissImport} aria-label="Chiudi"><X className="w-3.5 h-3.5" /></button></div>
               {importInfo.errors.slice(0, 8).map((e) => <p key={e.row} className="font-mono text-xs">riga {e.row}: {e.message}</p>)}
               {importInfo.ignored_columns.length > 0 && <p className="text-xs">Colonne ignorate: {importInfo.ignored_columns.join(', ')}</p>}

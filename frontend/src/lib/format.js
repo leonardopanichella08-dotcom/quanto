@@ -1,8 +1,10 @@
 // Solo presentazione: nessun calcolo monetario.
-const eur = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' })
+const eur = new Intl.NumberFormat('it-IT', { useGrouping: 'always', style: 'currency', currency: 'EUR' })
 export const fmtEur = (n) => (n == null ? '—' : eur.format(n))
-export const fmtNum = (n, digits = 2) => (n == null ? '—' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits }))
-export const fmtPct = (n, digits = 1) => (n == null ? '—' : `${(n * 100).toLocaleString('it-IT', { maximumFractionDigits: digits })}%`)
+export const fmtNum = (n, digits = 2) => (n == null ? '—' : Number(n).toLocaleString('it-IT', { useGrouping: 'always', minimumFractionDigits: digits, maximumFractionDigits: digits }))
+/** «1 bando», «3 bandi», «1.250 bandi»: il numero con la parola giusta. */
+export const quanti = (n, uno, molti) => `${Number(n || 0).toLocaleString('it-IT', { useGrouping: 'always' })} ${Number(n) === 1 ? uno : molti}`
+export const fmtPct = (n, digits = 1) => (n == null ? '—' : `${(n * 100).toLocaleString('it-IT', { useGrouping: 'always', maximumFractionDigits: digits })}%`)
 export const fmtTs = (ts) => (ts ? new Date(ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'medium' }) : '—')
 export const fmtBytes = (n) => (n == null ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`)
 

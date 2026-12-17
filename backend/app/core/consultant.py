@@ -14,7 +14,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional
 
-from app.core import bandi, events, research
+from app.core import bandi, events, numeri, research
 from app.core.bandi import RULE_CRITERIA
 from app.core.criteria_catalog import CRITERIA_TITLES
 
@@ -89,8 +89,11 @@ RULE_INFO: Dict[str, Dict[str, Any]] = {
         "label": "Fornitori indipendenti (no parti correlate)", "meaning": "Non si possono acquistare beni/servizi da soggetti collegati al beneficiario.",
         "search": ["parti correlate", "conflitto di interess", "imprese collegate", "related part"], "where": "Regole sui fornitori.", "verify": "Leggi la definizione di «collegata» usata dal bando."},
     "allowed_ateco_prefixes": {
-        "label": "Codici ATECO ammessi", "meaning": "Settori di attività dei fornitori o dei beneficiari ammessi.",
+        "label": "Codici ATECO ammessi", "meaning": "Settori di attività di chi può fare domanda.",
         "search": ["ateco", "codice ateco", "settori ammessi", "settori esclusi"], "where": "Requisiti soggettivi.", "verify": "Controlla sia l'elenco dei codici ammessi sia quello degli esclusi."},
+    "supplier_ateco_prefixes": {
+        "label": "Codici ATECO dei fornitori", "meaning": "Settori di attività che il bando chiede ai fornitori (per esempio: solo società informatiche).",
+        "search": ["codice ateco del fornitore", "requisiti dei fornitori", "fornitori qualificati"], "where": "Regole sui fornitori.", "verify": "Di solito il bando non li indica: in quel caso lascia vuoto."},
     "subcontracting_allowed": {
         "label": "Subappalto ammesso o no", "meaning": "Se parte del progetto può essere affidata a terzi.",
         "search": ["subappalt", "subcontract", "affidamento a terzi"], "where": "Regole di esecuzione.", "verify": "Cerca i limiti (% massima, autorizzazione preventiva)."},
@@ -209,7 +212,7 @@ def consultant_sheet(bando_id: str) -> Optional[Dict[str, Any]]:
         f"Decidi le {len(conflicts)} regole in disaccordo (sezione «Da decidere»)." if conflicts else "Nessuna regola in disaccordo.",
         f"Per le {len(silent)} regole non trovate: cerca le parole indicate nei documenti; se il bando ne parla imposta il valore, altrimenti conferma che il controllo resti spento.",
         f"Leggi i {len(review)} requisiti «da rivedere»: sono obblighi o divieti che non ho saputo collegare a un controllo." if review else "Nessun requisito da rivedere.",
-        f"Risolvi i {problems} documenti con problemi (PDF scansionato, troncato, non leggibile): aggiungili a mano o scaricali altrove." if problems else "Tutti i documenti sono stati letti senza problemi evidenti.",
+        f"Risolvi i problemi di {numeri.quanti(problems, 'documento', 'documenti')} (PDF scansionato, troncato, non leggibile): aggiungili a mano o scaricali altrove." if problems else "Tutti i documenti sono stati letti senza problemi evidenti.",
         "Controlla lo stato del bando (aperto/chiuso, scadenze, proroghe) sulla pagina ufficiale.",
         "Al termine premi «Rileggi tutto» e prova il bando nel Budget con un tuo progetto.",
     ]

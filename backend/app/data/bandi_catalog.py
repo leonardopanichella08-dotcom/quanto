@@ -88,7 +88,7 @@ SABATINI: Dict[str, Any] = {
     "issuer": "MIMIT",
     "status": "APERTO",
     "period": None,
-    "limits": {"min_spend_eur": 20000, "min_spend_text": "Il finanziamento va da 20.000 € a 4.000.000 €"},
+    "limits": {"sizes": ["MICRO", "SMALL", "MEDIUM"], "min_spend_eur": 20000, "min_spend_text": "Il finanziamento va da 20.000 € a 4.000.000 €"},
     "legal_refs": [
         "Decreto interministeriale 19 gennaio 2024, n. 43", "Circolare n. 410823 del 6 dicembre 2022 (punto 7.4: spese non ammissibili)",
         "Decreto ministeriale 18 giugno 2025", "Legge di bilancio 2026 (rifinanziamento)", "D.L. 69/2013, art. 2, comma 4", "D.L. 34/2019, art. 21; L. 160/2019 (investimenti green)",
@@ -180,7 +180,7 @@ SMART_START: Dict[str, Any] = {
     "issuer": "Invitalia S.p.A. / MIMIT",
     "status": "APERTO (sportello sempre aperto, senza graduatorie né click day)",
     "period": {"from": None, "to": None},
-    "limits": {"min_spend_eur": 100000, "min_spend_text": "Piani di spesa tra 100.000 € e 1.500.000 €"},
+    "limits": {"sizes": ["MICRO", "SMALL"], "min_spend_eur": 100000, "min_spend_text": "Piani di spesa tra 100.000 € e 1.500.000 €"},
     "extraction_status": "PARTIAL",
     "legal_refs": [
         "Art. 25, decreto-legge 18 ottobre 2012, n. 179, conv. L. 17 dicembre 2012, n. 221 (definizione di start-up innovativa), come modificato dalla legge 16 dicembre 2024, n. 193",
@@ -265,6 +265,7 @@ FONDO_GARANZIA: Dict[str, Any] = {
     "name": "Fondo di Garanzia per le PMI",
     "issuer": "Mediocredito Centrale (gestore) / MIMIT",
     "status": "APERTO (modalità prorogate per tutto il 2026)",
+    "limits": {"sizes": ["MICRO", "SMALL", "MEDIUM"]},
     "period": {"from": None, "to": "2026-12-31"},
     "legal_refs": [
         "Decreto-legge 31 dicembre 2025, n. 200, art. 14, comma 1 (proroga 2026)",

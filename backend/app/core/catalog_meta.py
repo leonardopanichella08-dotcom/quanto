@@ -424,7 +424,7 @@ def _size_ok(sizes: List[str], code: Optional[str]) -> Optional[bool]:
     low = " ".join(sizes).lower()
     if "non classificabile" in low and len(sizes) == 1:
         return None
-    return SIZE_LABEL[code] in low
+    return SIZE_LABEL[code] in low or (code != "LARGE" and re.search(r"\bpmi\b|piccole e medie", low) is not None)          # «PMI» comprende micro, piccole e medie
 
 
 def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: int = 150) -> Dict[str, Any]:
@@ -436,7 +436,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
     −0,18 se i settori indicati non includono il suo."""
     today = date.today().isoformat()
     total = sum(by_cat.values()) or 0.0
-    region, size_code, ateco, startup = profile.get("region"), (profile.get("size") or {}).get("code"), profile.get("ateco_code"), profile.get("is_innovative_startup")
+    region, size_code, ateco, startup = profile.get("region"), relevance.size_code(profile), profile.get("ateco_code"), profile.get("is_innovative_startup")
     with connect() as conn:
         rows = conn.execute(
             "SELECT b.bando_id, b.name, b.issuer, b.source_url, b.deadline, b.summary, b.catalog_meta, b.extraction_status FROM bandi b "
@@ -470,7 +470,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
                        "benefit_range": None, "costs": None, "cost_categories": [], "purpose": None, "regions": regions, "sizes": None, "state": None, "opens": None, "score": 0.0,
                        "provisional": None, "benefit_text": None, "spend_text": None, "affinity": "BASSA", "unread": True, "accepts": accepts, "audience": relevance.audience(r["name"], [], seed.get("applicant_type")),
                        "reasons": ["Scheda ufficiale non ancora letta: nulla nel nome la esclude. La leggo in automatico (o quando premi «Studia»)."],
-                       "to_check": ["scheda da leggere"] + ([f"pagina non raggiungibile l'ultima volta ({seed['read_errors']} tentativi)"] if seed.get("read_errors") else []),
+                       "to_check": ["scheda da leggere"] + (["provincia"] if relevance.province_gap(f"{r['name']} {r['issuer'] or ''}", profile) else []) + ([f"pagina non raggiungibile l'ultima volta ({seed['read_errors']} tentativi)"] if seed.get("read_errors") else []),
                        **{k: v for k, v in funding_modes.from_forms(None, r["name"]).items() if k in ("budget", "noun")}})
     for r in rows:
         meta = json.loads(r["catalog_meta"] or "{}")
@@ -498,6 +498,8 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             reasons.append(f"Riservato alla tua regione ({region})" if len(regions) == 1 else f"Ammette la tua regione ({region})")
         elif regions and not region:
             flags.append("regione")
+        if relevance.province_gap(f"{r['name']} {r['issuer'] or ''}", profile):                # la provincia sbagliata è già stata esclusa: qui manca il dato
+            flags.append("provincia")
         kinds = [str(x).lower() for x in (meta.get("applicant_type") or [])]           # «Impresa», «Ente del Terzo settore», «Persona fisica», «Pubblica amministrazione»…
         company_kinds = [k for k in kinds if "impresa" in k and "da costituire" not in k]
         accepts = relevance.new_company_fit(f"{r['name']}. {' '.join(meta.get('tags') or [])}", [r["summary"] or "", meta.get("who") or ""], kinds)
@@ -525,9 +527,10 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             flags.append("dimensione")
         codes = meta.get("ateco_codes") or []
         if codes:
-            if not ateco:
+            allowed = relevance.ateco_allowed(ateco, codes)
+            if allowed is None:
                 flags.append("ATECO")
-            elif any(str(ateco).replace(".", "").startswith(c.replace(".", "")) for c in codes):
+            elif allowed:
                 reasons.append(f"Il tuo ATECO {ateco} è tra quelli ammessi")
             else:
                 excluded += 1

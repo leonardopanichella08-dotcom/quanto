@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.core import expense_types
+from app.core import expense_types, numeri
 from app.models.schemas import CostItemInput
 
 ALL = None  # tutte le categorie
@@ -44,7 +44,9 @@ FIELDS: List[Dict[str, Any]] = [
     _f("duration_months", "Durata (mesi)", "number", "Identificazione", ALL, (8, 18, 42), step="1"),
     _f("working_hours_override", "Ore annue (solo riduzione)", "number", "Personale", PERS, (3,), "Non può superare le ore del CCNL", step="1"),
     _f("employee_token", "Token lavoratore (opaco)", "text", "Personale", PERS, (8,), "Mai il nome: somma FTE per lavoratore"),
-    _f("contract_type", "Tipo di contratto", "select", "Personale", PERS, (12, 13), options=["PERMANENT", "FIXED_TERM", "OCCASIONAL"]),
+    _f("contract_type", "Tipo di contratto", "select", "Personale", PERS, (12, 13), options=["PERMANENT", "FIXED_TERM", "APPRENTICE", "OCCASIONAL"]),
+    _f("social_charges_actual_pct", "Contributi effettivi del datore (0-1)", "number", "Personale", PERS, (5,),
+       "Per apprendisti e assunzioni con un esonero INPS: l'aliquota vera, dal prospetto paghe. Può solo ridurre quella di tabella", step="0.0001"),
     _f("superminimo_eur", "Superminimo incluso nella RAL (€)", "number", "Personale", PERS, (6,), step="0.01"),
     _f("superminimo_recognized", "Superminimo riconosciuto", "bool", "Personale", PERS, (6,)),
     _f("overtime_hours", "Ore straordinarie imputate", "number", "Personale", PERS, (11,), step="0.5"),
@@ -125,11 +127,18 @@ def coerce_value(field: Dict[str, Any], raw: Any) -> Any:
     if t == "bool":
         if isinstance(raw, bool):
             return raw
-        return str(raw).strip().lower() in ("1", "true", "vero", "si", "sì", "yes", "y", "x")
+        word = str(raw).strip().lower()
+        if word in ("1", "1.0", "true", "vero", "si", "sì", "yes", "y", "x"):
+            return True
+        if word in ("0", "0.0", "false", "falso", "no", "n"):
+            return False
+        raise ValueError(f"{field['label']}: scrivi sì o no (c'è «{str(raw).strip()[:30]}»)")          # una parola diversa non diventa un «no» silenzioso
     if t == "number":
-        if isinstance(raw, (int, float)):
-            return raw
-        return float(str(raw).strip().replace(".", "").replace(",", ".")) if "," in str(raw) else float(str(raw).strip())
+        try:
+            x = numeri.leggi(raw)
+        except ValueError:
+            raise ValueError(f"{field['label']}: «{str(raw).strip()[:30]}» non è un numero") from None
+        return int(x) if x is not None and x == int(x) and field.get("step") == "1" else x
     if t == "list":
         return [p.strip() for p in str(raw).split(",") if p.strip()]
     if t == "date":

@@ -75,6 +75,8 @@ def update_client(owner: str, client_id: int, name: Optional[str] = None, note: 
     if len(new_name) < 2:
         raise ClientError("Scrivi il nome dell'azienda (almeno 2 caratteri)")
     with connect() as conn:
+        if conn.execute("SELECT 1 FROM clients WHERE owner=? AND archived=FALSE AND LOWER(name)=LOWER(?) AND id<>?", (owner, new_name[:200], client_id)).fetchone():
+            raise ClientError("Hai già un lavoro con questo nome")          # due clienti con lo stesso nome si confondono, e il nome è la conferma per eliminare
         conn.execute("UPDATE clients SET name=?, note=? WHERE id=?", (new_name[:200], (note if note is not None else c["note"])[:500], client_id))
     return _summary(owner, get(owner, client_id))  # type: ignore[arg-type]
 

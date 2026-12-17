@@ -6,6 +6,7 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.numeri import Numero
 from app.models.schemas import CostCategory
 
 
@@ -18,7 +19,7 @@ class OptimizationTarget(str, Enum):
 class ExpenseLine(BaseModel):
     item_id: str = Field(..., min_length=1, max_length=64)
     category: CostCategory
-    amount_eur: float = Field(..., gt=0)
+    amount_eur: Numero = Field(..., gt=0)
     month: Optional[int] = Field(default=None, ge=1, le=12, description="Mese di competenza; se assente la spesa è ripartita su 12 mesi")
     expense_type: Optional[str] = Field(default=None, max_length=24, description="Voce di spesa (core/expense_types.py): un fondo che la esclude per nome non la copre")
     label: Optional[str] = Field(default=None, max_length=200, description="Descrizione leggibile della voce")
@@ -28,14 +29,14 @@ class FundingLine(BaseModel):
     fund_id: str = Field(..., min_length=1, max_length=64)
     name: Optional[str] = None
     allowed_categories: List[CostCategory]
-    coverage_pct: float = Field(default=0.80, gt=0, le=1, description="Intensità massima di copertura per voce")
-    category_coverage_pct: Dict[CostCategory, float] = Field(default_factory=dict, description="Intensità per categoria (sovrascrive coverage_pct)")
-    max_total_eur: Optional[float] = Field(default=None, gt=0, description="Dotazione massima erogabile dal fondo all'ente")
-    category_max_share: Dict[CostCategory, float] = Field(default_factory=dict, description="Quota massima per categoria sul totale coperto dal fondo (criteri 31/36)")
+    coverage_pct: Numero = Field(default=0.80, gt=0, le=1, description="Intensità massima di copertura per voce")
+    category_coverage_pct: Dict[CostCategory, Numero] = Field(default_factory=dict, description="Intensità per categoria (sovrascrive coverage_pct)")
+    max_total_eur: Optional[Numero] = Field(default=None, gt=0, description="Dotazione massima erogabile dal fondo all'ente")
+    category_max_share: Dict[CostCategory, Numero] = Field(default_factory=dict, description="Quota massima per categoria sul totale coperto dal fondo (criteri 31/36)")
     de_minimis: bool = Field(default=False, description="Se true, il fondo consuma il plafond de minimis (criterio 49)")
     excludes: List[str] = Field(default_factory=list, description="Fondi non cumulabili sulla stessa voce (criterio 47)")
     excluded_expense_types: List[str] = Field(default_factory=list, description="Voci di spesa che il bando esclude per nome, anche dentro una categoria ammessa (criterio 16)")
-    max_cumulated_pct: Optional[float] = Field(default=None, gt=0, le=1, description="Aiuto totale massimo sulla stessa voce, sommando tutti i fondi che la coprono (criterio 48)")
+    max_cumulated_pct: Optional[Numero] = Field(default=None, gt=0, le=1, description="Aiuto totale massimo sulla stessa voce, sommando tutti i fondi che la coprono (criterio 48)")
     active_from_month: int = Field(default=1, ge=1, le=12)
     active_to_month: int = Field(default=12, ge=1, le=12)
 
@@ -43,13 +44,13 @@ class FundingLine(BaseModel):
     @classmethod
     def _unit_interval(cls, v: Dict[CostCategory, float]) -> Dict[CostCategory, float]:
         if any(not 0 < x <= 1 for x in v.values()):
-            raise ValueError("Le percentuali devono essere in (0, 1]")
+            raise ValueError("Le percentuali vanno da 0 (escluso) a 100%")
         return v
 
     @model_validator(mode="after")
     def _window(self) -> "FundingLine":
         if self.active_from_month > self.active_to_month:
-            raise ValueError("active_from_month deve essere <= active_to_month")
+            raise ValueError("Il primo mese del fondo viene dopo l'ultimo")
         return self
 
 
@@ -58,23 +59,23 @@ class AllocationOptimizationRequest(BaseModel):
     historical_balance_ref: Optional[int] = Field(default=None, description="Identificativo del bilancio caricato (Fonte C): le spese si leggono da lì")
     historical_expenses: List[ExpenseLine] = Field(default_factory=list, description="In alternativa al bilancio: spese fornite dal chiamante (es. gestionale)")
     use_profile_forecast: bool = Field(default=False, description="Parti dai bilanci del profilo aziendale: spese per categoria dell'ultimo esercizio disponibile, proiettate all'anno da pianificare")
-    growth_pct: Dict[CostCategory, float] = Field(default_factory=dict, description="Variazione annua scelta dall'utente per categoria (0,05 = +5%); senza, nessuna variazione")
+    growth_pct: Dict[CostCategory, Numero] = Field(default_factory=dict, description="Variazione annua scelta dall'utente per categoria (0,05 = +5%); senza, nessuna variazione")
     available_funding_lines: List[FundingLine] = Field(default_factory=list, description="Se vuoto si usano le linee di finanziamento attive (ricavate dai bandi)")
     optimization_target: OptimizationTarget = OptimizationTarget.MINIMIZE_NET_COST
     excluded_funds: List[str] = Field(default_factory=list, description="What-if: fondi che l'utente esclude manualmente")
-    de_minimis_residual_eur: Optional[float] = Field(default=None, ge=0, description="Plafond de minimis residuo nel triennio mobile")
+    de_minimis_residual_eur: Optional[Numero] = Field(default=None, ge=0, description="Plafond de minimis residuo nel triennio mobile")
     min_saving_ratio: float = Field(default=0.90, gt=0, le=1, description="Solo MINIMIZE_FUNDS_INVOLVED: quota minima del risparmio massimo da preservare")
     confirm_tokens: bool = Field(default=False, description="Chi ha letto il costo in token (da 2 a 4,8) e lo accetta: senza, il server risponde 409 con il costo")
 
     @model_validator(mode="after")
     def _unique(self) -> "AllocationOptimizationRequest":
         if sum(bool(x) for x in (self.historical_balance_ref is not None, self.historical_expenses, self.use_profile_forecast)) > 1:
-            raise ValueError("Indica una sola origine delle spese: il bilancio (historical_balance_ref), le spese (historical_expenses) oppure il profilo (use_profile_forecast)")
-        for label, ids in (("item_id", [e.item_id for e in self.historical_expenses]), ("fund_id", [f.fund_id for f in self.available_funding_lines])):
+            raise ValueError("Indica una sola origine delle spese: il bilancio, l'elenco delle spese oppure il profilo")
+        for label, ids in (("Due spese hanno lo stesso codice", [e.item_id for e in self.historical_expenses]), ("Due fondi hanno lo stesso codice", [f.fund_id for f in self.available_funding_lines])):
             if len(ids) != len(set(ids)):
-                raise ValueError(f"{label} duplicati")
+                raise ValueError(label)
         if self.de_minimis_residual_eur is None and any(f.de_minimis for f in self.available_funding_lines):
-            raise ValueError("de_minimis_residual_eur è obbligatorio se almeno un fondo è in regime de minimis")
+            raise ValueError("Almeno un bando è in regime de minimis: indica quanto tetto de minimis resta all'impresa")
         return self
 
 

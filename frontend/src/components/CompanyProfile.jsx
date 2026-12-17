@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, Loader2, Plus, RefreshCw, Save } from 'lucide-react'
 import { api } from '../lib/api'
 import { fmtEur } from '../lib/format'
+import NumberInput from './NumberInput'
 import { flashTo } from '../lib/nav'
 import { docWords } from '../lib/words'
 
@@ -149,7 +150,7 @@ export default function CompanyProfile({ version = 0, onChanged, target }) {
                     <td className="py-1.5 pr-3 text-ink-2">{k.label}{k.required ? ' *' : ''}</td>
                     {years.map((y) => (
                       <td key={y} className="py-1 px-1">
-                        <input id={`fin-${k.key}-${y}`} type="number" step={k.kind === 'count' ? 1 : 0.01} className="field !py-1 !w-32 text-right tabular-nums" aria-label={`${k.label} ${y}`}
+                        <NumberInput keepInvalid id={`fin-${k.key}-${y}`} className="field !py-1 !w-32 text-right tabular-nums" aria-label={`${k.label} ${y}`}
                           value={finValue(y, k.key)} onChange={(e) => setFinDraft((d) => ({ ...d, [y]: { ...(d[y] || {}), [k.key]: e.target.value } }))} />
                         <div className="text-[10px] text-mute text-right mt-0.5 h-3">{finDraft[y] && k.key in finDraft[y] ? 'da salvare' : finSource(y, k.key) ? ORIGIN[finSource(y, k.key).origin]?.[0] : ''}</div>
                       </td>

@@ -13,7 +13,11 @@ L'utente in attesa non entra e, se prova ad accedere con la password giusta, leg
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
+import ipaddress
 import os
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from app.core import events, users
@@ -25,8 +29,43 @@ LEVEL_HELP = {"USER": "Lavora sui propri clienti: profilo, agevolazioni, allocaz
 MAX_PENDING = 200                       # tetto alle richieste in attesa: il modulo è pubblico e non deve poter riempire il database
 
 
+SIGNUPS_PER_HOUR = 20                   # iscrizioni in un'ora dalla stessa rete: uno studio o un'aula ci stanno, un programma che crea account a raffica no
+
+
 class AccessError(ValueError):
     pass
+
+
+class TooManySignups(AccessError):
+    pass
+
+
+def _network(client: str) -> str:
+    """L'impronta della rete di chi si iscrive. L'indirizzo è un dato personale e non si salva. Di un IPv6 conta il prefisso /64: è quello assegnato a una persona,
+    che al suo interno può cambiare indirizzo quante volte vuole."""
+    try:
+        ip = ipaddress.ip_address(client)
+        client = str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 and ip.ipv4_mapped is None else str(getattr(ip, "ipv4_mapped", None) or ip)
+    except ValueError:
+        pass                                                       # non è un indirizzo (succede nelle prove): vale com'è scritto
+    return hmac.new(os.getenv("QUANTO_JWT_SECRET", "").encode("utf-8"), f"QUANTO_SIGNUP:{client}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def count_signup(client: str, now: Optional[datetime] = None) -> None:
+    """Conta un'iscrizione da questa rete, oppure la ferma se nell'ultima ora ce ne sono già troppe. Il conto sta nel database: su Cloud Run le istanze sono più d'una e
+    la memoria di ciascuna non basta. ``QUANTO_SIGNUPS_PER_HOUR`` cambia il limite (0 = nessuno)."""
+    raw = (os.getenv("QUANTO_SIGNUPS_PER_HOUR") or "").strip()
+    limit = int(raw) if raw.isdigit() else SIGNUPS_PER_HOUR
+    if limit == 0:
+        return
+    now = now or datetime.now(timezone.utc)
+    network = _network(client)
+    with connect() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (network,))          # due richieste nello stesso istante si contano una dopo l'altra
+        conn.execute("DELETE FROM signup_hits WHERE at <= ?", ((now - timedelta(hours=1)).isoformat(timespec="seconds"),))
+        if conn.execute("SELECT COUNT(*) n FROM signup_hits WHERE network=?", (network,)).fetchone()["n"] >= limit:
+            raise TooManySignups("Da questa rete sono arrivate troppe iscrizioni nell'ultima ora. Riprova più tardi")
+        conn.execute("INSERT INTO signup_hits (network, at) VALUES (?,?)", (network, now.isoformat(timespec="seconds")))
 
 
 def public_url() -> str:

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import { fmtEur, fmtNum, su, CATEGORY_LABEL, STATUS_LABEL, STATUS_STYLE } from '../lib/format'
+import { fmtEur, fmtNum, su, CATEGORY_LABEL, STATUS_LABEL, STATUS_STYLE, quanti } from '../lib/format'
+import { leggiNumero } from '../lib/numero'
 import { nextStep } from '../lib/profileSteps'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, ExternalLink, FolderOpen, Loader2, XCircle } from 'lucide-react'
 import { CostConfirm, fmtTok } from './Tokens'
@@ -73,7 +74,7 @@ const FIT = {
   NON_ADATTO: ['Non adatto', 'bg-red-500/10 text-red-700 border-red-500/30'],
 }
 const CHECK_ICON = { OK: [CheckCircle2, 'text-emerald-700'], FAIL: [XCircle, 'text-red-700'], UNKNOWN: [CircleHelp, 'text-amber-700'] }
-const MISSING_LABEL = { region: 'la regione della sede', ateco_code: 'il codice ATECO', is_innovative_startup: 'se sei una start-up innovativa', founded_year: 'l’anno di costituzione', founders_age: 'l’età del socio più giovane', women_majority: 'se l’impresa è a prevalenza femminile', founders_unemployed: 'se chi guida l’impresa è senza lavoro', exports_10pct: 'se almeno il 10% del fatturato viene dall’estero' }
+const MISSING_LABEL = { region: 'la regione della sede', province: 'la provincia della sede', employees: 'il numero di dipendenti', ateco_code: 'il codice ATECO', is_innovative_startup: 'se sei una start-up innovativa', founded_year: 'l’anno di costituzione', founders_age: 'l’età del socio più giovane', women_majority: 'se l’impresa è a prevalenza femminile', founders_unemployed: 'se chi guida l’impresa è senza lavoro', exports_10pct: 'se almeno il 10% del fatturato viene dall’estero' }
 
 // I bandi da studiare, divisi per affinità e ognuno nel suo ordine (il numero è la posizione su tutto il catalogo).
 const CAT_GROUPS = [['ALTA', 'Molto affini', (x) => x.affinity === 'ALTA'], ['MEDIA', 'Affini', (x) => x.affinity === 'MEDIA'], ['BASSA', 'Poco affini', (x) => x.affinity === 'BASSA' && !x.unread], ['UNREAD', 'Scheda da leggere', (x) => !!x.unread]]
@@ -220,7 +221,7 @@ function OutsideSum({ items, more, onMore }) {
           </li>
         ))}
       </ul>
-      {more > 0 && <button className="text-xs underline text-ink-2" onClick={onMore}>{more === 1 ? 'Un altro bando è da verificare' : `Altri ${more} bandi sono da verificare`}: nessuno ha un importo calcolato, vedili nei bandi</button>}
+      {more > 0 && <button className="text-xs underline text-ink-2" onClick={onMore}>{more === 1 ? 'Un altro bando è da verificare' : `Altri ${quanti(more, 'bando', 'bandi')} sono da verificare`}: nessuno ha un importo calcolato, vedili nei bandi</button>}
     </div>
   )
 }
@@ -277,7 +278,7 @@ function BudgetsFromPlan({ plan, lines, onOpen, auto = 0 }) {
                     <div><span className="label">Costi nel budget</span><div className="text-sm font-semibold tabular-nums">{fmtEur(v?.requested_eur ?? b.cost_items.reduce((s, i) => s + (i.amount_eur || 0), 0))}</div></div>
                     {v && !v.error && <div><span className="label">Ammessi dal motore</span><div className="text-sm font-semibold tabular-nums">{fmtEur(v.approved_eur)}</div></div>}
                   </div>
-                  <p className="text-ink-2">{b.cost_items.length} voci{people ? `, di cui ${people} persone con il loro tempo` : ''}.</p>
+                  <p className="text-ink-2">{quanti(b.cost_items.length, 'voce', 'voci')}{people ? `, di cui ${quanti(people, 'persona', 'persone')} con il loro tempo` : ''}.</p>
                   {v?.error && <p className="text-amber-700">{v.error}</p>}
                   {v && !v.error && <div className="flex flex-wrap gap-1.5">{Object.entries(v.by_status).map(([k, n]) => <span key={k} className={`px-1.5 py-0.5 rounded border ${STATUS_STYLE[k]}`}>{n} {STATUS_LABEL[k]?.toLowerCase()}</span>)}</div>}
                   {v && !v.error && v.problems.length > 0 && (
@@ -308,7 +309,7 @@ function RealityPanel({ plan, lines, measures, ateco }) {
     setBusy(true); setError(null)
     try {
       const clean = {}
-      Object.entries(a).forEach(([f, v]) => { clean[f] = {}; Object.entries(v).forEach(([k, x]) => { if (x !== '' && x != null) clean[f][k] = Number(x) }) })
+      Object.entries(a).forEach(([f, v]) => { clean[f] = {}; Object.entries(v).forEach(([k, x]) => { const n = leggiNumero(x); if (n !== null) { if (Number.isNaN(n)) throw new Error(`«${x}» non è un numero: scrivi per esempio 1.500 oppure 12,5.`); clean[f][k] = n } }) })
       setRes(await api.allocationReality({ allocation: plan, fiscal_year: plan.fiscal_year, assumptions: clean, funding_lines: lines }))
     } catch (e) { setError(e.message); setRes(null) } finally { setBusy(false) }
   }, [plan, lines])
@@ -469,7 +470,7 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
                 <tr key={c.category} className="border-t border-line"><td className="py-1 text-ink-2">{c.label}{c.note ? <span className="block text-[10px] text-mute">{c.note}</span> : null}</td>
                   <td className="text-right tabular-nums">{fmtEur(c.forecast_eur)}</td><td className="text-right tabular-nums">{fmtEur(c.eligible_eur)}</td><td className="text-right tabular-nums text-emerald-700">{fmtEur(c.covered_eur)}</td></tr>))}</tbody></table></div>
           )}
-          {r.de_minimis?.applies && <p className="text-ink-2"><span className="font-medium text-ink">De minimis:</span> conta contro il tetto di 300.000 € in tre anni.</p>}
+          {r.de_minimis?.applies && <p className="text-ink-2"><span className="font-medium text-ink">De minimis:</span> conta nel tetto degli aiuti «piccoli» in tre anni: 300.000 € per quasi tutte le imprese, meno per agricoltura e pesca.</p>}
           {!r.de_minimis?.applies && r.de_minimis?.mentioned && <p className="text-mute">Il testo cita il de minimis ma dice che questo aiuto non rientra: «{r.de_minimis.evidence[0]?.text}»</p>}
           {r.notes.filter((n) => !n.startsWith('Il bando non dichiara')).map((n) => <p key={n} className="text-mute">• {n}</p>)}
           {r.missing_profile.length > 0 && <p className="text-amber-700">Per decidere servono ancora: {r.missing_profile.map((m) => MISSING_LABEL[m] || m).join(', ')}.</p>}
@@ -478,7 +479,7 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
           <div className="flex flex-wrap items-center gap-3 pt-1">
             {canBudget && !budgetNo && <button className="btn !py-1" disabled={budgetBusy} onClick={toBudget}>{budgetBusy && <Loader2 className="w-3 h-3 animate-spin" />}Prepara il budget di questo bando</button>}
             {!noBudget && r.rules_count === 0 && <span className="text-[11px] text-amber-700">Il budget non si può controllare: i documenti ufficiali non scrivono regole numeriche.</span>}
-            <span className="text-[11px] text-mute">{r.rules_count} regole · {r.requirements_count} requisiti</span>
+            <span className="text-[11px] text-mute">{quanti(r.rules_count, 'regola', 'regole')} · {quanti(r.requirements_count, 'requisito', 'requisiti')}</span>
           </div>
           <div className="text-[11px] text-mute">
             {signaled
@@ -554,7 +555,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   useEffect(() => {
     api.clientState('allocation').then((st) => {
       const v = st.value
-      if (v) { if (v.year) setYear(v.year); setGrowth(v.growth || {}); if (v.target) setTarget(v.target); setDmOverride(Number(v.dmOverride) >= 0 ? String(v.dmOverride) : ''); allMode.current = v.allMode ?? false; pending.current = v.allMode ? null : (v.picked || []); if (v.deptSplit) setDeptSplit(v.deptSplit) }
+      if (v) { if (v.year) setYear(v.year); setGrowth(v.growth || {}); if (v.target) setTarget(v.target); setDmOverride(v.dmOverride == null || v.dmOverride === '' ? '' : String(v.dmOverride)); allMode.current = v.allMode ?? false; pending.current = v.allMode ? null : (v.picked || []); if (v.deptSplit) setDeptSplit(v.deptSplit) }
     }).catch(() => {}).finally(() => setRestored(true))
   }, [])
   useEffect(() => {
@@ -634,7 +635,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
       }
       await runMatch()
       setIdeasTick((t) => t + 1)
-      setStudyNote(`Ho studiato ${done.filter((d) => !d.startsWith('interrotto')).length} bandi: ${done.join('; ')}. Stima e bandi aggiornati.`)
+      setStudyNote(`Ho studiato ${quanti(done.filter((d) => !d.startsWith('interrotto')).length, 'bando', 'bandi')}: ${done.join('; ')}. Stima e bandi aggiornati.`)
     } catch (e) { setError(e.message) } finally { setStudyingMore(false) }
   }
 
@@ -676,8 +677,8 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const pickedRows = (match?.matching.results || []).filter((r) => active.includes(r.bando_id) && r.fund)
   const needsDeMinimis = pickedRows.some((r) => r.fund.de_minimis)
   const dmEstimate = match?.de_minimis || null
-  const overrideOk = dmOverride !== '' && Number.isFinite(Number(dmOverride)) && Number(dmOverride) >= 0         // un valore scritto non valido (vuoto, negativo, non numerico) non blocca il piano: vale la stima
-  const deMinimis = overrideOk ? String(Number(dmOverride)) : String(dmEstimate ? (dmEstimate.basis === 'RNA' ? dmEstimate.residual_eur : (dmEstimate.safe_residual_eur ?? dmEstimate.residual_eur)) : 270000)  // il valore che usa il piano: se non è verificato sul registro, la stima ridotta del margine di sicurezza; salvo correzione dell'utente
+  const overrideOk = leggiNumero(dmOverride) !== null && leggiNumero(dmOverride) >= 0         // un valore scritto non valido (vuoto, negativo, non numerico) non blocca il piano: vale la stima
+  const deMinimis = overrideOk ? String(leggiNumero(dmOverride)) : String(dmEstimate ? (dmEstimate.basis === 'RNA' ? dmEstimate.residual_eur : (dmEstimate.safe_residual_eur ?? dmEstimate.residual_eur)) : 270000)  // il valore che usa il piano: se non è verificato sul registro, la stima ridotta del margine di sicurezza; salvo correzione dell'utente
 
   // Il corpo della richiesta di un piano, per le spese dell'anno o per il progetto scelto: lo stesso per lo scenario in vista e per l'altro (che serve al totale generale).
   const planBody = (kind, rows, high) => {
@@ -904,9 +905,9 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const nProgetto = projectFit('ADATTO').length
   const sections = [
     { id: 'azienda', title: 'L’azienda', done: !!hasData && !!match, off: !hasData, line: !ov ? 'Carico il profilo…' : (hasData && !match ? `Profilo al ${ov.completeness_pct}% · calcolo la previsione e giudico i bandi…` : `Profilo al ${ov.completeness_pct}% · spese ${year}: ${match ? fmtEur(match.forecast.total_forecast_eur) : '…'}`) },
-    { id: 'bandi', title: 'Bandi adatti', done: nAdatti > 0, off: !match, line: match ? `${nAdatti + nProgetto} adatti: ${nAdatti} per le spese dell’anno${nProgetto ? `, ${nProgetto} a progetto` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare${st ? ` · ${(st.high || 0) + (st.medium || 0)} affini da studiare` : ''}` : 'uno per uno' },
+    { id: 'bandi', title: 'Bandi adatti', done: nAdatti > 0, off: !match, line: match ? `${quanti(nAdatti + nProgetto, 'adatto', 'adatti')}: ${nAdatti} per le spese dell’anno${nProgetto ? `, ${nProgetto} a progetto` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare${st ? ` · ${quanti((st.high || 0) + (st.medium || 0), 'affine', 'affini')} da studiare` : ''}` : 'uno per uno' },
     { id: 'insieme', title: 'Tutti insieme', done: grandTotal > 0 && !inProject, off: !match, line: grandTotal > 0 ? `${fmtEur(grandTotal)} in totale · ${picked.length} ${picked.length === 1 ? 'bando' : 'bandi'}${sel?.counted ? ` + ${sel.counted} agevolaz.` : ''}` : 'somma, piano e budget' },
-    { id: 'progetti', title: 'Progetti', done: !!project, off: !match, line: project ? `«${project.title}»${plan && inProject ? ` · ${fmtEur(plan.covered_by_public_funds_eur)} coperti` : ''}` : (nProgetto ? `${nProgetto} bandi a progetto adatti` : 'bisogni, progetti e budget') },
+    { id: 'progetti', title: 'Progetti', done: !!project, off: !match, line: project ? `«${project.title}»${plan && inProject ? ` · ${fmtEur(plan.covered_by_public_funds_eur)} coperti` : ''}` : (nProgetto ? `${quanti(nProgetto, 'bando adatto', 'bandi adatti')} a progetto` : 'bisogni, progetti e budget') },
   ]
   const goSection = (id) => { setSection(id); window.scrollTo?.({ top: 0, behavior: 'smooth' }) }
   const intro = (title, text) => <div className="space-y-1 px-1"><h2 className="font-display text-lg font-semibold tracking-tight text-ink">{title}</h2><Note>{text}</Note></div>
@@ -930,7 +931,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
 
       {match && active.length > 0 && plan && (
         <Step id="al-piano" title="Piano voce per voce" done open={!!openSteps.piano} onToggle={() => toggleStep('piano')} alert={planError}
-          summary={`${plan.allocation_plan.length} voci · ${fmtEur(plan.covered_by_public_funds_eur)} coperti · ${fmtEur(plan.net_cost_to_entity_eur)} a tuo carico`}
+          summary={`${quanti(plan.allocation_plan.length, 'voce', 'voci')} · ${fmtEur(plan.covered_by_public_funds_eur)} coperti · ${fmtEur(plan.net_cost_to_entity_eur)} a tuo carico`}
           info="Con i bandi inclusi, il programma sceglie la combinazione migliore rispettando tetti dei fondi, limiti per categoria, fondi non cumulabili e de minimis."
           chartNote="Le spese mese per mese: in verde la parte pagata dai bandi, in arancio quella a tuo carico. Sotto, le tre categorie di spesa più grandi."
           chart={<PlanChart plan={plan} />}>
@@ -1015,7 +1016,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
     <div className="space-y-4">
       {intro('Bandi adatti, uno per uno', 'Ogni bando studiato, preso da solo: quanto darebbe all’azienda se fosse l’unico. Un bando compare tra gli adatti solo se il territorio, il settore (ATECO) e il tipo di soggetto lo permettono; se no finisce in «Non adatti», con il motivo scritto. Quelli che finanziano un progetto stanno nella sezione Progetti.')}
       <Step id="al-bandi" title="Il quadro" done={nAdatti > 0} open={openSteps.bandi !== false} onToggle={() => setOpenSteps((o) => ({ ...o, bandi: o.bandi === false }))}
-        summary={`${match.matching.summary.ADATTO} adatti${nProgetto ? ` (${nAdatti} per le spese dell’anno, ${nProgetto} a progetto)` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare · ${match.matching.summary.NON_ADATTO} non adatti`}
+        summary={`${quanti(match.matching.summary.ADATTO, 'adatto', 'adatti')}${nProgetto ? ` (${nAdatti} per le spese dell’anno, ${nProgetto} a progetto)` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare · ${match.matching.summary.NON_ADATTO} non adatti`}
         info="Per ogni bando studiato: se puoi partecipare, quanto potrebbe coprire sulle tue spese e come rientrare nei tetti. Per scegliere quali bandi sommare vai su «Tutti insieme»."
         chartNote="La barra divide i bandi studiati in adatti (verde: sia quelli per le spese dell’anno sia quelli a progetto), da verificare (arancio) e non adatti (rosso). Sotto, gli adatti che da soli coprirebbero di più. Un bando da verificare non ha barra: finché manca un dato non conta in nessuna somma."
         chart={<BandiChart match={match} />}>
@@ -1023,7 +1024,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         <TutorialVideo id="T05" />
         {st && (
           <div className="rounded-2xl bg-tint p-4 space-y-1.5">
-            <p className="text-sm text-ink-2 leading-relaxed"><span className="font-medium text-ink">Cerco tra tutti i bandi aperti del catalogo ({fmtNum(st.open_total, 0)}), non solo tra quelli studiati.</span> Ho letto in breve la scheda di {fmtNum(st.read_total ?? st.read, 0)}: <span className="font-medium text-ink">{st.high} molto affini e {st.medium} affini</span> ancora da studiare, in ordine nella sezione «Affini da studiare». {st.studied} sono già studiati a fondo e fanno il piano con importi veri. Gli affini hanno un tetto provvisorio ricavato dalla scheda; «Studia» (uno, i 5 più affini o tutti) li porta nel piano con l’importo vero.</p>
+            <p className="text-sm text-ink-2 leading-relaxed"><span className="font-medium text-ink">Cerco tra tutti i bandi aperti del catalogo ({fmtNum(st.open_total, 0)}), non solo tra quelli studiati.</span> Ho letto in breve la scheda di {fmtNum(st.read_total ?? st.read, 0)}: <span className="font-medium text-ink">{st.high} molto affini e {quanti(st.medium, 'affine', 'affini')}</span> ancora da studiare, in ordine nella sezione «Affini da studiare». {st.studied} sono già studiati a fondo e fanno il piano con importi veri. Gli affini hanno un tetto provvisorio ricavato dalla scheda; «Studia» (uno, i 5 più affini o tutti) li porta nel piano con l’importo vero.</p>
             {readNote?.busy && <p className="text-xs text-ink-2 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />Leggo adesso le schede che mancano: {fmtNum(readNote.read, 0)} lette, ne restano circa {fmtNum(readNote.left, 0)}. Il giudizio si aggiorna da solo alla fine.</p>}
             {readNote && !readNote.busy && <p className="text-xs text-ink-2">{readNote.read > 0 ? `Ho letto altre ${fmtNum(readNote.read, 0)} schede e rifatto il giudizio.` : ''}{readNote.left > 0 ? ` ${fmtNum(readNote.left, 0)} schede ufficiali non si sono aperte all’ultimo tentativo: le riprovo più tardi. Intanto quelle che nel nome non hanno nulla che le escluda restano in «Da studiare» con «Scheda da leggere»: nessuna è scartata senza motivo.` : ' Tutte le schede aperte sono lette.'}</p>}
             {!readNote && st.unread > 0 && <p className="text-xs text-ink-2">{fmtNum(st.unread, 0)} schede non sono ancora lette: le leggo adesso.</p>}
@@ -1070,7 +1071,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         {match.matching.summary.NON_ADATTO === 0 ? <p className="text-xs text-mute">Nessun bando escluso.</p> : <HScroll>{byFit('NON_ADATTO').filter(inKind).map((r) => card(r, 'ANNUAL'))}</HScroll>}
       </Fold>
       <Fold id="al-fold-catalogo" title="Affini da studiare · tutto il catalogo" badge={String((cat.high || 0) + (cat.medium || 0))} tone={(cat.high || 0) + (cat.medium || 0) ? 'ok' : 'neutral'} open={!!openFolds.CATALOG} onToggle={() => setOpenFolds((o) => ({ ...o, CATALOG: !o.CATALOG }))}
-        summary={`${cat.high || 0} molto affini · ${cat.medium || 0} affini · ${cat.low || 0} poco affini, su ${fmtNum(st?.open_total || 0, 0)} bandi aperti del catalogo`}>
+        summary={`${cat.high || 0} molto affini · ${quanti(cat.medium || 0, 'affine', 'affini')} · ${cat.low || 0} poco affini, su ${fmtNum(st?.open_total || 0, 0)} bandi aperti del catalogo`}>
         <Note>Tutti i bandi aperti del catalogo che possono riguardare l’azienda (territorio, settore e soggetti compatibili) e che QUANTO non ha ancora studiato, in ordine di affinità: prima quelli le cui spese ammesse coprono di più le spese dell’azienda. Lo studio legge i documenti ufficiali: solo dopo compare l’importo vero e il bando entra nei calcoli. Fino ad allora vedi un tetto provvisorio ricavato dalla scheda.</Note>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[['Molto affini', cat.high || 0, 'text-emerald-700'], ['Affini', cat.medium || 0, 'text-sky-700'], ['Poco affini', Math.max(0, (cat.low || 0) - (cat.unread_candidates || 0)), 'text-ink-2'], ['Scheda da leggere', cat.unread_candidates || 0, 'text-mute']].map(([l, n, tone]) => (
@@ -1128,7 +1129,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
       {needsCard}
       {match && (
         <Step id="al-progetti" title="I progetti possibili" done={!!project} open={!!openSteps.progetti} onToggle={() => toggleStep('progetti')}
-          summary={project ? `Scelto: «${project.title}»${inProject ? ' · in uso' : ''}` : (ideas ? `${ideas.ideas.length} idee dai tuoi documenti · per i ${projectBandi.length} bandi che finanziano progetti` : 'Per i bandi che finanziano progetti')}
+          summary={project ? `Scelto: «${project.title}»${inProject ? ' · in uso' : ''}` : (ideas ? `${ideas.ideas.length} idee dai tuoi documenti · ${projectBandi.length === 1 ? 'per il bando che finanzia' : `per i ${projectBandi.length} bandi che finanziano`} progetti` : 'Per i bandi che finanziano progetti')}
           info="I bandi a progetto (ricerca, investimenti) finanziano le spese nuove di un progetto, non i costi correnti. Le idee qui sotto nascono dai documenti dell’azienda e ognuna elenca i bandi che finanziano quel tipo di progetto. Se un bando a progetto non ha un’idea collegata, i tuoi documenti non ne suggeriscono una adatta: non ne invento. Crediti d’imposta, garanzie, assunzioni e spese commerciali non chiedono un progetto.">
           <TutorialVideo id="T09" />
           <ProjectIdeas data={ideas} error={ideasError} loading={ideasLoading} orphans={orphans} active={project} onAllocate={chooseProject} onClear={() => { setProject(null); setMode('ANNUAL') }} includeCurrent={includeCurrent} setIncludeCurrent={setIncludeCurrent} />
@@ -1171,8 +1172,8 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   ].filter(Boolean)
   const agent = (
     <AgentBar current="allocation"
-      did={match ? `Ho cercato tra tutti i ${st ? fmtNum(st.open_total, 0) : results.length} bandi aperti (schede lette: ${st ? fmtNum(st.read_total ?? st.read, 0) : '…'}), ne ho studiati ${nStudied} e ho giudicato quali sono per l’impresa.${readNote?.busy ? ' Sto leggendo le schede che mancano.' : ''}` : (matching ? 'Sto leggendo i bandi e le spese dell’impresa…' : null)}
-      found={match ? <span className="block space-y-1"><span className="block">{nAdatti} {nAdatti === 1 ? 'bando adatto' : 'bandi adatti'} alle spese dell’anno{nProgetto ? `, ${nProgetto} a progetto` : ''}.{grandTotal > 0 ? ` Nel totale: ${fmtEur(grandTotal)} al massimo.` : ''}</span>{st && <span className="block">Da studiare nel catalogo: {st.high} molto affini e {st.medium} affini, in ordine di affinità.</span>}{newsLine}</span> : null}
+      did={match ? `Ho cercato in tutto il catalogo: ${quanti(st ? st.open_total : results.length, 'bando aperto', 'bandi aperti')} (schede lette: ${st ? fmtNum(st.read_total ?? st.read, 0) : '…'}), ne ho studiati ${nStudied} e ho giudicato quali sono per l’impresa.${readNote?.busy ? ' Sto leggendo le schede che mancano.' : ''}` : (matching ? 'Sto leggendo i bandi e le spese dell’impresa…' : null)}
+      found={match ? <span className="block space-y-1"><span className="block">{nAdatti} {nAdatti === 1 ? 'bando adatto' : 'bandi adatti'} alle spese dell’anno{nProgetto ? `, ${nProgetto} a progetto` : ''}.{grandTotal > 0 ? ` Nel totale: ${fmtEur(grandTotal)} al massimo.` : ''}</span>{st && <span className="block">Da studiare nel catalogo: {st.high} molto affini e {quanti(st.medium, 'affine', 'affini')}, in ordine di affinità.</span>}{newsLine}</span> : null}
       need={needLines.length ? <span className="space-y-1 block">{needLines.map((l) => <span key={l} className="block">{l}</span>)}</span> : null}
       next={plan && pickedRows.length ? { label: 'Prepara e apri i budget dei bandi', onClick: () => { setSection('insieme'); openStep('budget'); setBudgetAuto((t) => t + 1); setTimeout(() => flashTo('al-budget'), 250) } }
         : match ? { label: 'Vai ai bandi adatti', onClick: () => { setSection('bandi'); setTab(nAdatti ? 'ADATTO' : 'DA_VERIFICARE'); window.scrollTo?.({ top: 0, behavior: 'smooth' }) } } : null} />

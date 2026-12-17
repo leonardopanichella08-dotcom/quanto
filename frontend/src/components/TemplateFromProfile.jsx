@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react'
 import { Info } from './ui'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Upload, Users } from 'lucide-react'
 import { api, fileToBase64 } from '../lib/api'
-import { CATEGORY_LABEL, fmtEur, su } from '../lib/format'
+import { CATEGORY_LABEL, fmtEur, su, quanti } from '../lib/format'
+import NumberInput from './NumberInput'
 
 const BASIS = {
   BUDGET: ['Budget dell’azienda', 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'],
@@ -84,7 +85,7 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
           <Info label="Come funziona">Parte da tutto ciò che hai caricato nel Profilo: l’organico persona per persona (livello, contratto, RAL), il budget e il piano degli investimenti dell’azienda se ci sono, altrimenti la previsione dall’ultimo bilancio. Le spese sono voci precise (affitti, energia, licenze…), non solo categorie; quelle che «{bando.name}» esclude per nome non entrano e le voci sopra i tetti si riducono. È solo una base: modificala come vuoi, poi controllala qui sotto.</Info>
           <div className="flex flex-wrap items-end gap-3">
             <label className="space-y-1 text-xs text-ink-2"><span className="label">Quota del progetto (% di spese e di tempo di lavoro)</span>
-              <input type="number" min="1" max="100" className="field !w-28" value={scale} onChange={(e) => setScale(e.target.value)} /></label>
+              <NumberInput min="1" max="100" className="field !w-28" value={scale} onChange={(e) => setScale(e.target.value)} /></label>
             <label className="space-y-1 text-xs text-ink-2"><span className="label">Anno (vuoto = il prossimo)</span>
               <input type="number" min="2020" max="2100" placeholder="auto" className="field !w-24" value={year} onChange={(e) => setYear(e.target.value)} /></label>
             <label className="space-y-1 text-xs text-ink-2"><span className="label">Avvio del progetto (facoltativo)</span>
@@ -100,7 +101,7 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
           )}
           {res && (
             <div className="text-xs space-y-3 p-3 rounded-xl border border-line bg-field">
-              <p className="text-ink">{res.cost_items.length === 0 && (res.missing || []).some((m) => m.required) ? <span className="font-semibold">Nessuna voce ancora: manca un documento (qui sotto). </span> : null}<span className="font-semibold">{res.cost_items.length} voci</span> aggiunte al budget{people.length ? ` (${people.length} persone e ${res.cost_items.length - people.length} voci di spesa)` : ''}, anno {res.year}. Quelle con codice <span className="font-mono">TPL-</span> sostituiscono la bozza precedente.</p>
+              <p className="text-ink">{res.cost_items.length === 0 && (res.missing || []).some((m) => m.required) ? <span className="font-semibold">Nessuna voce ancora: manca un documento (qui sotto). </span> : null}<span className="font-semibold">{quanti(res.cost_items.length, 'voce', 'voci')}</span> aggiunte al budget{people.length ? ` (${quanti(people.length, 'persona', 'persone')} e ${quanti(res.cost_items.length - people.length, 'voce', 'voci')} di spesa)` : ''}, anno {res.year}. Quelle con codice <span className="font-mono">TPL-</span> sostituiscono la bozza precedente.</p>
 
               {people.length > 0 && (
                 <div className="space-y-1.5">

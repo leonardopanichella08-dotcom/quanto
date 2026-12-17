@@ -60,7 +60,7 @@ def budget_context(response_like: Dict[str, Any]) -> Dict[str, Any]:
 def static_budget_summary(ctx: Dict[str, Any]) -> str:
     parts = [
         f"Controllo completato per il bando '{ctx['bando_name']}' (ID: {ctx['bando_id']}). "
-        f"Esaminate {ctx['items_total']} voci: {eur(ctx['total_approved_eur'])} € ammessi su {eur(ctx['total_requested_eur'])} € richiesti "
+        f"{'Esaminata 1 voce' if ctx['items_total'] == 1 else 'Esaminate ' + str(ctx['items_total']) + ' voci'}: {eur(ctx['total_approved_eur'])} € ammessi su {eur(ctx['total_requested_eur'])} € richiesti "
         f"(ridotti o esclusi: {eur(ctx['total_reduced_eur'])} €).",
         f"Punteggio di conformità: {ctx['conformity_score']}/100.",
     ]

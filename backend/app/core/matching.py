@@ -11,14 +11,14 @@ from __future__ import annotations
 import json
 import re
 from datetime import date
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from app.core import bandi, funding_modes, funds, relevance, valuation
+from app.core import bandi, funding_modes, funds, numeri, relevance, valuation
 from app.core.company_profile import CATEGORIES, CATEGORY_LABEL, REGIONS
 from app.core.db import connect
+from app.core.deterministic_engine import DeterministicEngine
 from app.core.ingestion import Ingestion
-
-_EPS = 1e-9
 
 
 def _rules(detail: Dict[str, Any]) -> Dict[str, Any]:
@@ -70,18 +70,18 @@ def _region_in_text(text: str) -> Optional[str]:
 
 def _adjustments(rules: Dict[str, Any], by_cat: Dict[str, float], allowed: List[str]) -> List[Dict[str, Any]]:
     """Dove un tetto percentuale del bando è superato: quanto della voce è ammissibile e quanto resta fuori."""
-    base = sum(by_cat.get(c, 0.0) for c in allowed)
+    # i tetti si risolvono insieme, con la stessa regola del Budget: ridurre le consulenze abbassa il totale, e con il totale si abbassa anche il tetto delle spese generali
+    capped = [(cat, float(rules[key])) for key, cat in (("max_consulting_percentage", "CONSULTING"), ("max_overhead_percentage", "OVERHEAD"))
+              if rules.get(key) is not None and cat in allowed and by_cat.get(cat, 0.0) > 0]
+    cents = lambda x: Decimal(str(round(x, 2)))          # noqa: E731
+    rest = sum((cents(by_cat.get(c, 0.0)) for c in allowed if c not in {cat for cat, _p in capped}), Decimal(0))
+    solved = DeterministicEngine.solve_share_caps(rest, [(cents(by_cat[cat]), Decimal(str(cap))) for cat, cap in capped]) if capped else []
     out = []
-    for key, cat in (("max_consulting_percentage", "CONSULTING"), ("max_overhead_percentage", "OVERHEAD")):
-        cap = rules.get(key)
-        amount = by_cat.get(cat, 0.0)
-        if cap is None or cat not in allowed or amount <= 0 or base <= 0:
-            continue
-        cap = float(cap)
-        if amount / base > cap + _EPS:
-            eligible = round(cap * (base - amount) / (1 - cap), 2) if cap < 1 else amount
+    for (cat, cap), limit in zip(capped, solved):
+        amount, eligible = by_cat[cat], float(limit)
+        if amount - eligible > 0.01:
             out.append({"category": cat, "label": CATEGORY_LABEL[cat], "forecast_eur": round(amount, 2), "eligible_eur": eligible, "over_cap_eur": round(amount - eligible, 2),
-                        "cap_pct": round(cap * 100, 2), "reason": f"{CATEGORY_LABEL[cat]} al massimo il {cap * 100:g}% del totale ammissibile"})
+                        "cap_pct": round(cap * 100, 2), "reason": f"{CATEGORY_LABEL[cat]} al massimo il {numeri.cifra(cap * 100)}% del totale ammissibile"})
     return out
 
 
@@ -166,6 +166,10 @@ def relevance_checks(bando_id: str, detail: Dict[str, Any], profile: Dict[str, A
     if named_regions and not profile.get("region"):
         missing.append("region")
         checks.append({"id": "territory", "label": "Territorio", "decisive": True, "result": "UNKNOWN", "detail": f"Bando di {' / '.join(sorted(named_regions))}: indica la regione della tua sede nel profilo."})
+    elif named_regions and (gap := relevance.province_gap(f"{detail.get('name', '')} {detail.get('issuer', '')}", profile)):       # Trento o Bolzano: stessa regione, bandi diversi
+        if gap[0] == "UNKNOWN":
+            missing.append("province")
+        checks.append({"id": "territory", "label": "Territorio", "decisive": True, "result": gap[0], "detail": gap[1]})
     elif named_regions:
         mine = profile["region"]
         checks.append({"id": "territory", "label": "Territorio", "decisive": True, "result": "OK" if mine in named_regions else "FAIL",
@@ -205,9 +209,20 @@ def limit_checks(limits: Dict[str, Any], profile: Dict[str, Any], usable_eur: fl
         plan = profile.get("spend_is_plan")                    # «Nuova impresa»: le spese sono il progetto. Per gli altri sono quelle dell'anno, e il progetto può essere più grande
         add("min_spend", "Importo minimo", "FAIL" if plan else "UNKNOWN",
             f"{limits['min_spend_text']}: le spese ammesse " + (f"previste sono {_it_eur(usable_eur)}." if plan else f"di quest'anno sono {_it_eur(usable_eur)}. Vale solo con un progetto più grande."))
+    if limits.get("sizes"):
+        size, names = profile.get("size"), {"MICRO": "micro", "SMALL": "piccole", "MEDIUM": "medie", "LARGE": "grandi"}
+        who = "È per imprese " + " e ".join(", ".join(names[s] for s in limits["sizes"]).rsplit(", ", 1))
+        if not size:
+            add("size", "Dimensione", "UNKNOWN", f"{who}: indica il numero di dipendenti nel profilo.", "employees")
+        elif size["code"] in limits["sizes"]:
+            add("size", "Dimensione", "OK", f"{who}: la tua è una {size['label'].lower()}.")
+        elif relevance.size_code(profile) is None:
+            add("size", "Dimensione", "UNKNOWN", f"{who}. {size['note']}")
+        else:
+            add("size", "Dimensione", "FAIL", f"{who}; la tua è una {size['label'].lower()}.")
     if limits.get("min_statements"):
         n = limits["min_statements"]
-        need = f"È per società che hanno già depositato i conti di almeno {n} anni"
+        need = f"È per società che hanno già depositato i conti di almeno {numeri.quanti(n, 'anno', 'anni')}"
         if kind in ("PERSONE", "DITTA"):
             add("statements", "Conti depositati", "FAIL", need + ": una ditta o una società di persone non li deposita.")
         elif founded and int(founded) > today.year - n:
@@ -269,7 +284,9 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
         if not ateco:
             missing.append("ateco_code")
             checks.append({"id": "ateco", "label": "Settore (ATECO)", "decisive": True, "result": "UNKNOWN", "detail": "Il bando ammette solo certi settori: indica il tuo codice ATECO nel profilo."})
-        elif any(str(ateco).replace(".", "").startswith(str(p).replace(".", "")) for p in prefixes):
+        elif relevance.ateco_allowed(ateco, [str(p) for p in prefixes]) is None:
+            checks.append({"id": "ateco", "label": "Settore (ATECO)", "decisive": True, "result": "UNKNOWN", "detail": f"Il bando ammette solo una parte del settore {ateco}: scrivi nel profilo il codice ATECO completo."})
+        elif relevance.ateco_allowed(ateco, [str(p) for p in prefixes]):
             checks.append({"id": "ateco", "label": "Settore (ATECO)", "decisive": True, "result": "OK", "detail": f"Il codice {ateco} rientra tra i settori ammessi."})
         else:
             checks.append({"id": "ateco", "label": "Settore (ATECO)", "decisive": True, "result": "FAIL", "detail": f"Il codice {ateco} non rientra tra i settori ammessi."})
@@ -303,9 +320,15 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
                            accepts, "Nei testi letti non c'è scritto che accetta chi deve ancora costituire l'impresa: si riguarda dopo l'apertura.")})
 
     name_low = f"{detail.get('name', '')}".lower()
-    if "start-up" in name_low or "startup" in name_low:
+    if "start-up" in name_low or "startup" in name_low or "start up" in name_low:
         flag = profile.get("is_innovative_startup")
-        if flag is None:
+        # «start-up» da sola vuol dire impresa giovane; la start-up innovativa è un'altra cosa (registro speciale). Solo se il bando lo scrive si esclude chi non è iscritto
+        innovative = any(re.search(r"start[ -]?up\W+(?:\w+\W+){0,3}innovativ|innovativ\w*\W+(?:\w+\W+){0,2}start[ -]?up", t, re.I)
+                         for t in [detail.get("name", ""), (detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", *req_texts, *_applicant_hints(detail)])
+        if not innovative:
+            checks.append({"id": "startup", "label": "Start-up", "decisive": True, "result": "UNKNOWN",
+                           "detail": "Il nome parla di start-up, ma nei testi letti non c'è scritto se chiede l'iscrizione al registro delle start-up innovative: controlla il requisito nel bando."})
+        elif flag is None:
             missing.append("is_innovative_startup")
             checks.append({"id": "startup", "label": "Start-up innovativa", "decisive": True, "result": "UNKNOWN", "detail": "Il bando è per start-up innovative: indica nel profilo se lo sei."})
         else:
@@ -315,8 +338,8 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
     size = profile.get("size")
     hints = _applicant_hints(detail)
     applicant_text = " ".join(hints).lower()
-    if size and not size["is_sme"] and ("pmi" in applicant_text or "piccole e medie" in applicant_text or "micro" in applicant_text):
-        checks.append({"id": "size", "label": "Dimensione", "decisive": False, "result": "UNKNOWN",
+    if size and not size["is_sme"] and "size" not in {c["id"] for c in checks} and ("pmi" in applicant_text or "piccole e medie" in applicant_text or "micro" in applicant_text):
+        checks.append({"id": "size", "label": "Dimensione", "decisive": True, "result": "UNKNOWN",              # decisivo: un bando per PMI non può entrare nelle somme di una grande impresa
                        "detail": f"Il bando sembra rivolto alle PMI e la tua azienda risulta {size['label'].lower()}: controlla i requisiti soggettivi."})
     elif hints:
         checks.append({"id": "applicants", "label": "Chi può presentare domanda", "decisive": False, "result": "UNKNOWN", "detail": " · ".join(hints)})
@@ -326,6 +349,10 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
     estimate = None
     guarantee = None
     val = valuation.value_bando(bando_id, detail, rules, profile, by_cat)
+    for c in (val or {}).get("doubts", []):                  # un beneficio che c'è solo a certe condizioni fiscali resta «da verificare»: non entra nelle somme
+        if c.get("missing"):
+            missing.append(c["missing"])
+        checks.append({"id": c["id"], "label": c["label"], "decisive": True, "result": "UNKNOWN", "detail": c["detail"]})
     dm = valuation.de_minimis_info(bando_id, bandi.valuation_model(bando_id))     # in de minimis solo se lo dice una fonte (modello curato o testo ufficiale)
     if val and val["kind"] == "GARANZIA":                    # non è un guadagno: si calcola l'importo garantibile, ma non entra nel piano né nelle somme
         guarantee = {"financed_eur": val["financed_eur"], "guaranteed_low_eur": val["guaranteed_low_eur"], "guaranteed_high_eur": val["guaranteed_high_eur"]}
@@ -415,7 +442,7 @@ def _project_year(rules: Dict[str, Any], base_year: int) -> int:
     return year
 
 
-_CONTRACT = (("INDETERMINATO", "PERMANENT"), ("DETERMINATO", "FIXED_TERM"), ("APPRENDIST", "FIXED_TERM"), ("OCCASIONAL", "OCCASIONAL"))
+_CONTRACT = (("APPRENDIST", "APPRENTICE"), ("INDETERMINATO", "PERMANENT"), ("DETERMINATO", "FIXED_TERM"), ("OCCASIONAL", "OCCASIONAL"))       # l'apprendistato è a tempo indeterminato e non paga la maggiorazione del tempo determinato
 
 
 def _contract_type(text: Optional[str]) -> Optional[str]:
@@ -518,7 +545,7 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
         src = (r["sources"] or [{}])[0]
         ref = f"DOC-FC-{src['document_id']}" if src.get("document_id") else f"PROFILO-{plan['base_year']}"
         note = f" · ridotta al {ratio * 100:.0f}% per il tetto del bando" if ratio < 1 else ""
-        item = {"item_id": f"TPL-{n:02d}", "description": f"{r['label']} — {r['detail']}, quota progetto {scale_pct:g}%{note}"[:200], "category": r["category"], "expense_type": r["code"],
+        item = {"item_id": f"TPL-{n:02d}", "description": f"{r['label']} — {r['detail']}, quota progetto {numeri.cifra(scale_pct)}%{note}"[:200], "category": r["category"], "expense_type": r["code"],
                 "amount_eur": amount, "source_c_ref": ref}
         if spec["subtype"]:
             item["expense_subtype"] = spec["subtype"]
@@ -556,7 +583,7 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
             fte = round(min(1.0, max(0.01, factor)), 4)                      # quota del PROPRIO tempo: la RAL di chi è part-time è già quella del part-time
             src = p["sources"][0]
             ral = p["ral_eur"] if p["ral_eur"] is not None else p["payslip_ral_eur"]
-            item = {"item_id": f"TPL-P{k:02d}", "description": f"{p.get('role') or 'Persona'} ({p.get('ref') or p['token'][:8]}) — quota progetto {scale_pct:g}% del tempo di lavoro"[:200], "category": "PERSONNEL",
+            item = {"item_id": f"TPL-P{k:02d}", "description": f"{p.get('role') or 'Persona'} ({p.get('ref') or p['token'][:8]}) — quota progetto {numeri.cifra(scale_pct)}% del tempo di lavoro"[:200], "category": "PERSONNEL",
                     "source_c_ref": f"DOC-FC-{src['id']}", "employee_token": p["token"], "ral_eur": ral, "fte_allocation": fte, "duration_months": 12}
             if p.get("level"):
                 item["employee_level"] = str(p["level"])
@@ -572,6 +599,10 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
             ct = _contract_type(p.get("contract"))
             if ct:
                 item["contract_type"] = ct
+                if ct == "APPRENTICE":
+                    missing.append({"id": f"aliquota-{p['token'][:8]}", "what": f"L'aliquota dei contributi di {p.get('role') or 'una persona'} ({p.get('ref') or p['token'][:8]}), in apprendistato: "
+                                    "è ridotta, e con quella piena il costo sarebbe gonfiato. La riga resta sospesa finché non la scrivi.", "required": False, "read": [s.get("filename") for s in p["sources"] if s.get("filename")][:3],
+                                    "need": "Il prospetto paghe del datore con i contributi a suo carico.", "upload": [{"doc_type": "PAYSLIP", "label": "Carica la busta paga"}]})
             if p.get("payslip_ral_eur") and p["ral_eur"] is not None:
                 item["payslip_ral_eur"] = p["payslip_ral_eur"]
             if project_start:
@@ -621,7 +652,7 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
         notes.append(f"Data di avvio del progetto: {project_start}. Il controllo della finestra del bando (46) la usa su ogni voce: una spesa anteriore alla domanda o al periodo ammesso non si finanzia.")
     notes.append(f"Anno del progetto: {target}. Le spese vengono dal budget dell'azienda, dal piano degli investimenti o dalla previsione del bilancio {plan['base_year']} (la fonte è scritta su ogni voce); sono una base da adattare al progetto.")
     if scale_pct < 100:
-        notes.append(f"Quota di progetto: {scale_pct:g}% delle spese annue e del tempo di lavoro di ogni persona.")
+        notes.append(f"Quota di progetto: {numeri.cifra(scale_pct)}% delle spese annue e del tempo di lavoro di ogni persona.")
     if dropped_types:
         notes.append("Escluse perché il bando le dichiara non ammissibili: " + ", ".join(f"{r['label'].lower()} ({_it_eur(r['amount_eur'] * factor)})" for r in dropped_types) + ".")
     if rules.get("requires_cup"):

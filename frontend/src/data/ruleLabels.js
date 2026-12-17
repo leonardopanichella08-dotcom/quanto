@@ -21,6 +21,7 @@ const LABELS = {
   min_durability_months: "Vincolo di destinazione (mesi)",
   require_independent_supplier: "Fornitori indipendenti (no parti correlate)",
   allowed_ateco_prefixes: "Codici ATECO ammessi",
+  supplier_ateco_prefixes: "Codici ATECO dei fornitori",
   subcontracting_allowed: "Subappalto ammesso o no",
   max_communication_pct: "Limite alle spese di comunicazione",
   guarantee_costs_eligible: "Costi di fideiussione/assicurazione ammissibili",

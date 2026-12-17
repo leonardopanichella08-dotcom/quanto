@@ -1,5 +1,5 @@
 import { api } from '../lib/api'
-import { fmtEur } from '../lib/format'
+import { fmtEur, quanti } from '../lib/format'
 import { docWords } from '../lib/words'
 
 /** Le attività dell'assistente. Ogni passaggio è dichiarato in anticipo (così si vedono tutti a destra) e il programma li esegue uno alla volta:
@@ -89,7 +89,7 @@ async function askAid(a, stepId, saveId, year) {
   const fields = years.map((y) => ({
     key: `y${y}`, label: `Contributi pubblici ricevuti nel ${y}`, kind: 'money', optional: true, zeroLabel: 'Nessuno', min: 0, default: known[y] ?? '',
     what: y === years[0] ? 'La somma dei contributi, sovvenzioni o aiuti pubblici che l’azienda ha ricevuto in quell’anno, di qualunque ente (Stato, Regione, Camera di commercio, UE).' : undefined,
-    why: y === years[0] ? 'Ogni azienda può ricevere al massimo 300.000 € di aiuti «de minimis» in tre anni. Quello che ha già ricevuto si toglie dal tetto, e il piano rispetta quello che resta.' : undefined,
+    why: y === years[0] ? 'Ogni azienda può ricevere al massimo 300.000 € di aiuti «de minimis» in tre anni (meno per chi coltiva, alleva o pesca). Quello che ha già ricevuto si toglie dal tetto, e il piano rispetta quello che resta.' : undefined,
     where: y === years[0] ? 'Visura aiuti sul Registro Nazionale degli Aiuti (RNA), oppure i provvedimenti di concessione e le dichiarazioni de minimis firmate per le domande precedenti. Se l’azienda fa parte di un gruppo, sommare quelle delle società collegate.' : undefined,
     example: y === years[0] ? '40000 se ha ricevuto un voucher da 40.000 €; «Nessuno» se non ha ricevuto nulla' : undefined,
   }))
@@ -116,7 +116,7 @@ const eurShort = (n) => money(n)
 export const TASKS = {
   deminimis: {
     title: 'Dichiarare gli aiuti già ricevuti',
-    blurb: 'Il de minimis è il tetto di 300.000 € in tre anni agli aiuti «piccoli». Ti chiedo cosa ha già ricevuto l’azienda e ricalcolo il piano.',
+    blurb: 'Il de minimis è il tetto agli aiuti «piccoli» in tre anni: 300.000 € per quasi tutte le imprese. Ti chiedo cosa ha già ricevuto l’azienda e ricalcolo il piano.',
     steps: [
       { id: 'profilo', title: 'Apro il profilo dell’azienda' },
       { id: 'domande', title: 'Ti chiedo gli aiuti ricevuti' },
@@ -159,7 +159,7 @@ export const TASKS = {
       a.begin('stima', 'Calcolo… può volerci qualche secondo.')
       evt('quanto-recalc', { year, allMode: true })
       let res = await a.waitFor('quanto-allocation-result', 120000)
-      a.done('stima', res ? `${res.adatti} bandi adatti, ${res.picked} inclusi nel piano.` : 'Calcolo avviato: il risultato compare nella pagina.')
+      a.done('stima', res ? `${quanti(res.adatti, 'bando adatto', 'bandi adatti')}, ${res.picked} inclusi nel piano.` : 'Calcolo avviato: il risultato compare nella pagina.')
       if (res?.deMinimis && res.usesDeMinimis) {
         a.begin('aiuti')
         if (res.deMinimis.basis === 'DICHIARATI') a.done('aiuti', `Aiuti ricevuti già dichiarati: residuo ${money(res.deMinimis.residual_eur)}.`)
@@ -169,19 +169,19 @@ export const TASKS = {
             evt('quanto-recalc', { year, allMode: true }); a.begin('stima', 'Ricalcolo con i dati dichiarati…')
             res = (await a.waitFor('quanto-allocation-result', 90000)) || res
             a.done('stima', 'Piano ricalcolato.'); a.done('aiuti', 'Aiuti dichiarati e piano aggiornato.')
-          } else a.skip('aiuti', 'Uso la stima prudente (300.000 € nell’ipotesi di nessun aiuto ricevuto).')
+          } else a.skip('aiuti', 'Uso la stima prudente: il tetto intero, nell’ipotesi di nessun aiuto ricevuto, meno un margine di sicurezza.')
         }
       } else a.skip('aiuti', 'Nessuno dei bandi nel piano è in de minimis: non serve.')
       a.begin('esito'); await a.pause(500)
       if (res?.needsTokens > 0) {
-        const cost = res.needsTokens.toLocaleString('it-IT', { maximumFractionDigits: 1 })
+        const cost = res.needsTokens.toLocaleString('it-IT', { useGrouping: 'always', maximumFractionDigits: 1 })
         a.done('esito', `Il piano costa ${cost} token: serve la tua conferma.`)
-        a.finish(`Ho trovato ${res.adatti} bandi adatti. Calcolare il piano costa ${cost} token (dipende da quanti dati analizza) e vale 30 giorni: conferma nella pagina Allocazione e il piano parte.`)
+        a.finish(`Ho trovato ${quanti(res.adatti, 'bando adatto', 'bandi adatti')}. Calcolare il piano costa ${cost} token (dipende da quanti dati analizza) e vale 30 giorni: conferma nella pagina Allocazione e il piano parte.`)
         return
       }
       if (res) {
-        a.done('esito', `Coperto ${money(res.covered)} su ${money(res.expense)} (${res.coveragePct.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%).`)
-        a.finish(`Con ${res.picked} bandi insieme il piano copre ${money(res.covered)}${res.coveredHigh > res.covered + 0.5 ? ` (fino a ${money(res.coveredHigh)} con tutte le maggiorazioni)` : ''} su una spesa di ${money(res.expense)}. Restano a carico dell’azienda ${money(res.net)}.${res.deMinimis && res.usesDeMinimis ? (res.deMinimis.needed_eur > 0 ? `\nDe minimis: il piano ne usa ${money(res.deMinimis.needed_eur)} su ${money(res.deMinimis.residual_eur)} disponibili.` : '\nDe minimis: nessun aiuto in de minimis serve a questo piano, il tetto non viene toccato.') : ''}\nTutti i numeri sono spiegati nella pagina, sotto il grafico.`)
+        a.done('esito', `Coperto ${money(res.covered)} su ${money(res.expense)} (${res.coveragePct.toLocaleString('it-IT', { useGrouping: 'always', maximumFractionDigits: 1 })}%).`)
+        a.finish(`Con ${quanti(res.picked, 'bando', 'bandi')} insieme il piano copre ${money(res.covered)}${res.coveredHigh > res.covered + 0.5 ? ` (fino a ${money(res.coveredHigh)} con tutte le maggiorazioni)` : ''} su una spesa di ${money(res.expense)}. Restano a carico dell’azienda ${money(res.net)}.${res.deMinimis && res.usesDeMinimis ? (res.deMinimis.needed_eur > 0 ? `\nDe minimis: il piano ne usa ${money(res.deMinimis.needed_eur)} su ${money(res.deMinimis.residual_eur)} disponibili.` : '\nDe minimis: nessun aiuto in de minimis serve a questo piano, il tetto non viene toccato.') : ''}\nTutti i numeri sono spiegati nella pagina, sotto il grafico.`)
       } else { a.done('esito', 'Guarda i risultati nella pagina.'); a.finish('Il calcolo è in corso o non ha prodotto un piano: guarda la pagina Allocazione.') }
     },
   },
@@ -250,7 +250,7 @@ export const TASKS = {
       }
       await b.applyTemplate(res)
       const nPeople = (res.personnel || []).length
-      a.done('bozza', `${res.cost_items.length} voci${nPeople ? ` (${nPeople} persone con livello, contratto e RAL, ${res.cost_items.length - nPeople} voci di spesa)` : ''} per l’anno ${res.year}.${res.adjustments.length ? ` Ridotte ${res.adjustments.length} categorie per i tetti del bando.` : ''}${(res.excluded_types || []).length ? ` Escluse per nome dal bando: ${res.excluded_types.map((t) => t.label.toLowerCase()).join(', ')}.` : ''}`)
+      a.done('bozza', `${quanti(res.cost_items.length, 'voce', 'voci')}${nPeople ? ` (${quanti(nPeople, 'persona', 'persone')} con livello, contratto e RAL, ${quanti(res.cost_items.length - nPeople, 'voce', 'voci')} di spesa)` : ''} per l’anno ${res.year}.${res.adjustments.length ? ` Ridotte ${res.adjustments.length} categorie per i tetti del bando.` : ''}${(res.excluded_types || []).length ? ` Escluse per nome dal bando: ${res.excluded_types.map((t) => t.label.toLowerCase()).join(', ')}.` : ''}`)
 
       // 4. il personale
       if (res.needs_personnel) {
@@ -295,7 +295,7 @@ export const TASKS = {
       const v = await b.validate()
       if (v) {
         const by = (s) => v.items.filter((i) => i.status === s).length
-        a.done('controllo', `${by('APPROVED')} voci ammesse, ${by('CAP_EXCEEDED_ADJUSTED')} ridotte, ${by('REJECTED')} respinte, ${by('MISSING_DOCUMENTS')} in attesa di documento.`)
+        a.done('controllo', `${quanti(by('APPROVED'), 'voce ammessa', 'voci ammesse')}, ${by('CAP_EXCEEDED_ADJUSTED')} ridotte, ${by('REJECTED')} respinte, ${by('MISSING_DOCUMENTS')} in attesa di documento.`)
         a.finish(`Budget controllato per «${detail.name}»: ${money(v.items.reduce((s, i) => s + (i.computed_cost_eur || 0), 0))} ammessi su ${money(v.items.reduce((s, i) => s + (i.original_cost_eur || 0), 0))} richiesti.\nGli importi vengono dal budget dell’azienda, dal piano degli investimenti o dalla previsione del bilancio (la fonte è su ogni voce): sono una base da adattare al progetto.${(res.needs_input || []).length ? `\nCosa manca: ${res.needs_input.join(' ')}` : ''}`)
       } else { a.done('controllo', 'Non ho potuto avviare il controllo: guarda i messaggi nella pagina Budget.'); a.finish('Bozza creata. Il controllo non è partito: apri «Controlla il budget» nella pagina.') }
     },

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Copy, Trash2 } from 'lucide-react'
 import { CATEGORY_LABEL } from '../lib/format'
+import NumberInput from './NumberInput'
 
 const REQUIRED = new Set(['item_id', 'description', 'category', 'source_c_ref'])
 const inputCls = 'field !px-2 !py-1.5 font-mono'
@@ -40,7 +41,7 @@ function Field({ field, value, onChange }) {
       </select>
     )
   } else if (field.type === 'number') {
-    control = <input type="number" step={field.step || 'any'} value={value ?? ''} onChange={(e) => set(e.target.value === '' ? undefined : Number(e.target.value))} className={inputCls} />
+    control = <NumberInput value={value ?? ''} onChange={(e) => set(e.target.value === '' ? undefined : Number(e.target.value))} className={inputCls} />
   } else if (field.type === 'date') {
     control = <input type="date" value={value ?? ''} onChange={(e) => set(e.target.value || undefined)} className={inputCls} />
   } else if (field.type === 'list') {

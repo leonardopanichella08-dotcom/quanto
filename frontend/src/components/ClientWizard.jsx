@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowRight, CheckCircle2, Loader2 } from 'lucide-react'
+import NumberInput from './NumberInput'
 import { api } from '../lib/api'
 import { Uploader } from './ProfileSetup'
 import Steps from './Steps'
@@ -66,7 +67,7 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
     ...(tax || !(Number(v.founded_year) >= lastYear - 4) ? [] : [{ id: 'is_innovative_startup', q: 'È una start-up innovativa?', why: 'Solo se è iscritta alla sezione speciale del Registro delle imprese.', value: v.is_innovative_startup, save: keep('is_innovative_startup'), options: YESNO }]),
     tax ? { id: 'balance', only: true, q: 'Due numeri dall’ultima dichiarazione', why: `Dichiarazione dei redditi del ${lastYear}. Se non li hai, vai avanti.`,
       ok: !money.revenue_eur === !money.personnel_eur, save: () => (money.revenue_eur ? api.saveFinancials(lastYear, { revenue_eur: Number(money.revenue_eur), personnel_eur: Number(money.personnel_eur) }) : null),
-      body: <>{[['revenue_eur', 'Ricavi o compensi (€)'], ['personnel_eur', 'Spese per il personale (€, 0 se nessuna)']].map(([k, l]) => <label key={k} className="block space-y-1"><span className="text-sm text-ink">{l}</span><input className="field !text-base !py-3" type="number" min="0" value={money[k]} onChange={(e) => setMoney({ ...money, [k]: e.target.value })} /></label>)}</> }
+      body: <>{[['revenue_eur', 'Ricavi o compensi (€)'], ['personnel_eur', 'Spese per il personale (€, 0 se nessuna)']].map(([k, l]) => <label key={k} className="block space-y-1"><span className="text-sm text-ink">{l}</span><NumberInput className="field !text-base !py-3" min="0" value={money[k]} onChange={(e) => setMoney({ ...money, [k]: e.target.value })} /></label>)}</> }
       : { id: 'balance', only: true, q: 'Carica l’ultimo bilancio', why: 'Da qui QUANTO legge ricavi, costi e personale.', next: ov.last_year == null ? 'Lo carico dopo' : 'Avanti', body: <Uploader auto fixedType="BALANCE_SHEET" hint="Bilancio in PDF" onUploaded={read} /> },
   ]
   const steps = only ? all.filter((s) => s.id === only) : all.filter((s) => !s.only && !skip.has(s.id))

@@ -9,10 +9,10 @@ import hashlib
 import json
 import mimetypes
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from app.core import crypto_store, events, expense_types, fonte_b
+from app.core import crypto_store, events, expense_types, fonte_b, numeri
 from app.core.db import connect
 from app.core.fonte_c import fatture_xml, ocr, other_pdf, parsers, sheets
 
@@ -53,6 +53,13 @@ def _public_field(r) -> Dict[str, Any]:
     return d
 
 
+def _own_vat(owner: str) -> str:
+    """La partita IVA dell'impresa, se il profilo la conosce già: serve a distinguere le fatture emesse da quelle ricevute."""
+    with connect() as conn:
+        r = conn.execute("SELECT data FROM company_profiles WHERE owner=?", (owner,)).fetchone()
+    return str(json.loads(r["data"]).get("vat_number") or "") if r else ""
+
+
 def upload(doc_type: str, filename: str, data: bytes, owner: str) -> Dict[str, Any]:
     if doc_type not in DOC_TYPES:
         raise DocumentError(f"Tipo di documento sconosciuto: {doc_type}")
@@ -81,7 +88,7 @@ def upload(doc_type: str, filename: str, data: bytes, owner: str) -> Dict[str, A
                 summary, fields, _seen = sheets.read_workbook(data)
                 kind = "xlsx"
             else:                                                           # un archivio di fatture elettroniche (XML)
-                summary, fields, _seen = fatture_xml.read_zip(data)
+                summary, fields, _seen = fatture_xml.read_zip(data, _own_vat(owner))
                 kind = "fatture-xml"
             if fields:
                 read = _SheetRead(summary, len(_seen), kind)
@@ -89,7 +96,7 @@ def upload(doc_type: str, filename: str, data: bytes, owner: str) -> Dict[str, A
             summary, fields, _seen = fatture_xml.read_xbrl(data)
             kind = "xbrl"
             if not fields:
-                summary, fields, _seen = fatture_xml.read_invoices([(filename, data)])
+                summary, fields, _seen = fatture_xml.read_invoices([(filename, data)], _own_vat(owner))
                 kind = "fattura-xml"
             if fields:
                 read = _SheetRead(summary, len(_seen), kind)
@@ -128,7 +135,8 @@ def upload(doc_type: str, filename: str, data: bytes, owner: str) -> Dict[str, A
         conn.executemany(
             "INSERT INTO client_document_fields (document_id, field_key, value, confidence, status, pii, page, snippet) VALUES (?,?,?,?,?,?,?,?)",
             [(did, f.key, f.value, f.conf, f.status, f.pii, f.page, f.snippet) for f in fields])
-    events.record("fonte_c.upload", f"{DOC_TYPES[doc_type]} «{filename[:60]}»: {status}, {len(fields)} campi" + (f" — {error}" if error else ""),
+    # nel diario il numero del documento, mai il nome del file: «Busta paga Rossi Mario.pdf» è un dato personale
+    events.record("fonte_c.upload", f"{DOC_TYPES[doc_type]} (documento {did}): {status}, {len(fields)} campi" + (f" — {error}" if error else ""),
                   status="WARN" if error else "OK", actor=owner, details={"document_id": did, "method": read.method if read else None})
     return get(did)
 
@@ -182,8 +190,8 @@ def _validate_correction(key: str, value: str) -> str:
         raise DocumentError("Valore vuoto")
     if key.endswith("_eur"):
         try:
-            return str(Decimal(value.replace(".", "").replace(",", ".") if "," in value else value).quantize(Decimal("0.01")))
-        except InvalidOperation:
+            return str(Decimal(str(numeri.leggi(value))).quantize(Decimal("0.01")))           # «85.000» corretto a mano vale 85.000 €, non 85
+        except ValueError:
             raise DocumentError("Importo non valido") from None
     if key in ("mensilita",):
         if not re.fullmatch(r"\d{1,2}", value):
@@ -201,12 +209,18 @@ def _validate_correction(key: str, value: str) -> str:
     if key == "expense_line":
         try:
             j = json.loads(value)
-            amount = Decimal(str(j["amount_eur"]))
-        except (ValueError, KeyError, InvalidOperation):
+            read = numeri.leggi(j["amount_eur"])
+            if read is None:
+                raise ValueError
+            amount = Decimal(str(read))
+        except (ValueError, KeyError, TypeError):
             raise DocumentError("Riga di costo non valida") from None
         if j.get("category") not in COST_CATEGORIES + ("OTHER", None):
             raise DocumentError("Categoria di costo non valida")
-        return json.dumps({"description": str(j.get("description", ""))[:200], "amount_eur": str(abs(amount)), "category": j.get("category")}, ensure_ascii=False)
+        if amount < 0 and j.get("category") != "OTHER":
+            raise DocumentError("Un costo ha un importo positivo. Se questa riga riduce i costi (uno storno, le rimanenze) scegli «Altro»")
+        line = {"description": str(j.get("description", ""))[:200], "amount_eur": str(abs(amount).quantize(Decimal("0.01"))), "category": j.get("category")}
+        return json.dumps({**line, "reduces": True} if j.get("category") == "OTHER" and (amount < 0 or j.get("reduces") is True) else line, ensure_ascii=False)
     return value[:200]
 
 

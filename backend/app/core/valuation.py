@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from app.core import benefit_extract
-from app.core.company_profile import CATEGORIES
+from app.core.company_profile import CATEGORIES, infer_company_type
 from app.core.db import connect
 
 KIND_LABEL = {
@@ -97,9 +97,17 @@ def _model_value(model: Dict[str, Any], by_cat: Dict[str, float], profile: Dict[
         hi = conventional_interest_share(model["annual_rate_high"], years) * share
         return {"kind": kind, "rate_low": lo, "rate_high": hi, "categories": cats, "assumptions": assumptions, "cap_low": None, "cap_high": None}
     if kind == "RISPARMIO_FISCALE":
-        legal = str(profile.get("legal_form") or "").upper()
-        if legal and not any(x in legal for x in ("RESPONSABILITA", "S.R.L", "SRL", "AZIONI", "S.P.A", "SPA", "ACCOMANDITA")):
-            assumptions = assumptions + [f"Forma giuridica «{profile.get('legal_form')}»: l'aliquota IRES del 24% vale per le società di capitali; per altre forme il risparmio cambia."]
+        doubts: List[Dict[str, Any]] = []                          # ciò che manca per dire che il risparmio c'è davvero: finché manca non si somma
+        kind_of = profile.get("company_type") or infer_company_type(profile.get("legal_form"))
+        if kind_of in ("PERSONE", "DITTA"):
+            who = "del titolare" if kind_of == "DITTA" else "dei soci"
+            doubts.append({"id": "tax_regime", "label": "Regime fiscale", "detail": f"Il reddito paga l'IRPEF {who}, non l'IRES: il risparmio dipende dallo scaglione e in regime forfettario è zero, "
+                           "perché i costi non si deducono. Chiedi al commercialista prima di contarci."})
+            assumptions = assumptions + [f"Importo indicativo, calcolato con il 24% dell'IRES: qui si applica l'IRPEF {who} (dal 23% al 43%)."]
+        elif kind_of is None:
+            doubts.append({"id": "tax_regime", "label": "Regime fiscale", "detail": "Il risparmio d'imposta cambia con il tipo di impresa (IRES, IRPEF, forfettario): indicalo nel profilo.", "missing": "company_type"})
+        if (profile.get("net_result_eur") or 0) < 0:
+            doubts.append({"id": "tax_capacity", "label": "Utile da tassare", "detail": "L'ultimo esercizio è in perdita: senza imposte da pagare il risparmio non arriva subito, si sposta agli anni con utile."})
         saving = 0.0
         left = base
         prev = 0.0
@@ -111,7 +119,7 @@ def _model_value(model: Dict[str, Any], by_cat: Dict[str, float], profile: Dict[
             if left <= 0:
                 break
         rate = saving / base if base else 0.0
-        return {"kind": kind, "rate_low": rate, "rate_high": rate, "categories": cats, "assumptions": assumptions, "cap_low": None, "cap_high": None}
+        return {"kind": kind, "rate_low": rate, "rate_high": rate, "categories": cats, "assumptions": assumptions, "cap_low": None, "cap_high": None, "doubts": doubts}
     if kind == "FONDO_PERDUTO":
         return {"kind": kind, "rate_low": model["rate_low"], "rate_high": model["rate_high"], "categories": cats, "assumptions": assumptions,
                 "cap_low": model.get("cap_low"), "cap_high": model.get("cap_high"), "de_minimis": bool(model.get("de_minimis"))}

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, ClipboardCopy, Download, Loader2, PenLine } from 'lucide-react'
 import { api, download } from '../lib/api'
-import { fmtEur } from '../lib/format'
+import { fmtEur, quanti } from '../lib/format'
 import { Fold, Info } from './ui'
 import ApplicationDocs from './ApplicationDocs'
 import Steps from './Steps'
@@ -91,7 +91,7 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
       {bandoId && !d && !error && <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Leggo il bando…</p>}
       {d && (
         <>
-          <Fold id="cand-premia" title="Cosa premia il bando" summary={d.criteria.length ? `${d.criteria.length} criteri letti${d.threshold ? ` · soglia ${d.threshold.points} punti` : ''}` : 'punteggi non trovati nei documenti letti'} open={!!open.premia} onToggle={() => toggle('premia', false)}>
+          <Fold id="cand-premia" title="Cosa premia il bando" summary={d.criteria.length ? `${quanti(d.criteria.length, 'criterio letto', 'criteri letti')}${d.threshold ? ` · soglia ${d.threshold.points} punti` : ''}` : 'punteggi non trovati nei documenti letti'} open={!!open.premia} onToggle={() => toggle('premia', false)}>
             {d.criteria.length === 0 && <p className="text-sm text-ink-2 pt-2">{d.documents === 0 ? 'Il bando non è ancora stato studiato: aprilo da «Bandi» e premi «Studia».' : 'Nei documenti letti non ci sono punteggi. Alcuni bandi non li usano, altri li mettono in un allegato: controlla la pagina ufficiale.'}</p>}
             <ul className="divide-y divide-line">
               {d.criteria.map((c) => (
@@ -107,7 +107,7 @@ export default function Application({ bandi, bandoId, onBando, onBudget }) {
 
           <section className="card p-6 text-center space-y-4">
             <div><h3 className="text-lg font-semibold text-ink">{told ? 'Il racconto del progetto' : 'Racconta il progetto'}</h3>
-              <p className="text-sm text-ink-2">{told ? `${told} di ${d.story_fields.length} risposte. Valgono per tutti i bandi di questo cliente.` : `${d.story_fields.length} domande, una alla volta. Poi QUANTO scrive la bozza.`}</p></div>
+              <p className="text-sm text-ink-2">{told ? `${told} di ${quanti(d.story_fields.length, 'risposta', 'risposte')}. Valgono per tutti i bandi di questo cliente.` : `${quanti(d.story_fields.length, 'domanda', 'domande')}, una alla volta. Poi QUANTO scrive la bozza.`}</p></div>
             <button className={told ? 'btn' : 'btn-primary'} onClick={() => setTelling(true)}>{told ? 'Cambia le risposte' : 'Inizia'}</button>
           </section>
 

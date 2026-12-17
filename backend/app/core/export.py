@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import io
 import os
+import re
 from urllib.parse import quote
+from xml.sax.saxutils import escape
 
 import qrcode
 from openpyxl import Workbook
@@ -11,6 +13,31 @@ from openpyxl.drawing.image import Image as XLImage
 from openpyxl.styles import Alignment, Font, PatternFill
 
 from app.models.schemas import BudgetValidationResponse
+
+
+STATUS_LABEL = {"APPROVED": "Ammessa", "CAP_EXCEEDED_ADJUSTED": "Ridotta", "REJECTED": "Respinta", "MISSING_DOCUMENTS": "In attesa"}
+CATEGORY_LABEL = {"PERSONNEL": "Personale", "CAPITAL_ASSETS": "Beni strumentali", "CONSULTING": "Consulenze", "OVERHEAD": "Spese generali", "TRAINING": "Formazione"}
+CHECK_LABEL = {"PASS": "Superato", "FAIL": "Non superato"}
+
+
+def _plain(text: str) -> str:
+    """Senza caratteri di controllo: Excel e il PDF li rifiutano e l'esportazione si fermava con un errore."""
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]|[\ud800-\udfff]", "", str(text))
+
+
+def _text(ws, row: int, column: int, value: str):
+    """Una cella di solo testo: una descrizione che comincia con «=» non deve diventare una formula nel foglio di chi lo apre."""
+    c = ws.cell(row=row, column=column, value=_plain(value))
+    c.data_type = "s"
+    return c
+
+
+def csv_cell(value: object) -> object:
+    """Una cella di un file CSV. Il nome di chi si iscrive o di un'azienda lo scrive chiunque: se comincia con «=», «+», «-» o «@» il foglio di chi apre il file lo eseguirebbe
+    come formula. Un apostrofo davanti lo lascia testo. I numeri restano numeri."""
+    if not isinstance(value, str) or not value or value[0] not in "=+-@\t\r":
+        return value
+    return value if re.fullmatch(r"[+-]?[\d.,]+", value) else "'" + value
 
 
 def verification_url(project_id: str, merkle_root: str) -> str:
@@ -24,10 +51,11 @@ def build_xlsx(resp: BudgetValidationResponse) -> bytes:
     ws.title = "Budget validato"
     bold = Font(bold=True)
     ws["A1"], ws["A2"], ws["A3"], ws["A4"] = "Progetto", "Bando", "CEP-ID", "Merkle Root"
-    ws["B1"], ws["B2"], ws["B3"], ws["B4"] = resp.project_id, resp.bando_id, resp.cep_id, resp.merkle_root
+    for r, v in enumerate((resp.project_id, resp.bando_id, resp.cep_id, resp.merkle_root), 1):
+        _text(ws, r, 2, v)
     for cell in ("A1", "A2", "A3", "A4"):
         ws[cell].font = bold
-    ws["A5"], ws["B5"] = "Conformity Score", f"{resp.conformity_score}/100"
+    ws["A5"], ws["B5"] = "Punteggio di conformità", f"{resp.conformity_score}/100"
     ws["A5"].font = bold
 
     header = ["ID", "Descrizione", "Categoria", "Stato", "Richiesto €", "Ammesso €", "Costo orario €/h", "Tetto €/h", "Hash riga (SHA-256)"]
@@ -37,9 +65,9 @@ def build_xlsx(resp: BudgetValidationResponse) -> bytes:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="1F2937")
     for r, i in enumerate(resp.items, start + 1):
-        for col, v in enumerate([i.item_id, i.description, i.category.value, i.status.value, i.original_cost_eur,
+        for col, v in enumerate([i.item_id, i.description, CATEGORY_LABEL[i.category.value], STATUS_LABEL[i.status.value], i.original_cost_eur,
                                  i.computed_cost_eur, i.hourly_rate_computed or None, i.hourly_rate_cap or None, i.item_hash_sha256], 1):
-            ws.cell(row=r, column=col, value=v)
+            _text(ws, r, col, v) if isinstance(v, str) else ws.cell(row=r, column=col, value=v)
         for col in (5, 6, 7, 8):
             ws.cell(row=r, column=col).number_format = "#,##0.00"
     total_row = start + len(resp.items) + 1
@@ -85,8 +113,8 @@ def build_pdf(resp: BudgetValidationResponse) -> bytes:
     qr_img.seek(0)
     head = Table([[
         [Paragraph("<b>QUANTO — Budget validato</b>", styles["Title"]),
-         Paragraph(f"Progetto: <b>{resp.project_id}</b> · Bando: <b>{resp.bando_id}</b>", styles["BodyText"]),
-         Paragraph(f"CEP-ID: <b>{resp.cep_id}</b> · Conformity Score: <b>{resp.conformity_score}/100</b> · Stato: <b>{resp.status}</b>", styles["BodyText"]),
+         Paragraph(f"Progetto: <b>{escape(_plain(resp.project_id))}</b> · Bando: <b>{escape(_plain(resp.bando_id))}</b>", styles["BodyText"]),
+         Paragraph(f"CEP-ID: <b>{resp.cep_id}</b> · Punteggio di conformità: <b>{resp.conformity_score}/100</b> · Esito: <b>{'tutte le voci ammesse' if resp.status == 'VALIDATED' else 'alcune voci da correggere'}</b>", styles["BodyText"]),
          Paragraph(f"Merkle Root: <font face='Courier' size='7'>{resp.merkle_root}</font>", styles["BodyText"])],
         Image(qr_img, 28 * mm, 28 * mm),
     ]], colWidths=[225 * mm, 35 * mm])
@@ -94,7 +122,7 @@ def build_pdf(resp: BudgetValidationResponse) -> bytes:
 
     rows = [["ID", "Descrizione", "Cat.", "Stato", "Richiesto €", "Ammesso €", "€/h", "Hash riga (SHA-256)"]]
     for i in resp.items:
-        rows.append([i.item_id, Paragraph(i.description, small), i.category.value, i.status.value, eur(i.original_cost_eur), eur(i.computed_cost_eur),
+        rows.append([Paragraph(escape(_plain(i.item_id)), small), Paragraph(escape(_plain(i.description)), small), CATEGORY_LABEL[i.category.value], Paragraph(STATUS_LABEL[i.status.value], small), eur(i.original_cost_eur), eur(i.computed_cost_eur),
                      eur(i.hourly_rate_computed) if i.hourly_rate_computed else "—", Paragraph(f"<font face='Courier'>{i.item_hash_sha256[:32]}…</font>", small)])
     rows.append(["", "", "", "TOTALE", eur(resp.total_requested_eur), eur(resp.total_approved_eur), "", ""])
     table = Table(rows, repeatRows=1, colWidths=[20 * mm, 62 * mm, 26 * mm, 40 * mm, 26 * mm, 26 * mm, 16 * mm, 50 * mm])
@@ -108,7 +136,7 @@ def build_pdf(resp: BudgetValidationResponse) -> bytes:
     evaluated = [c for c in resp.budget_checks if c.status != "NOT_EVALUATED"]
     if evaluated:
         story += [Spacer(1, 5 * mm), Paragraph("<b>Controlli sull'intero budget</b>", styles["Heading4"])]
-        story += [Paragraph(f"[{c.status}] criterio {c.criterion} — {c.message}", small) for c in evaluated]
+        story += [Paragraph(f"{CHECK_LABEL.get(c.status, c.status)} · criterio {c.criterion} — {escape(_plain(c.message))}", small) for c in evaluated]
     story += [Spacer(1, 5 * mm), Paragraph(
         "Verifica ex-post: inquadrare il QR (Auditor Portal) o inserire il CEP-ID. "
         "La verifica ricalcola l'Albero di Merkle e lo confronta con la registrazione firmata.", small)]

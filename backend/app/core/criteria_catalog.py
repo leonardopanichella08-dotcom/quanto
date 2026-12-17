@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Dict, Set
 
-from app.models.schemas import AssetNature, CostCategory, CostItemInput, ExpenseSubtype
+from app.models.schemas import AssetNature, ContractType, CostCategory, CostItemInput, ExpenseSubtype
 
 CRITERIA_TITLES: Dict[int, str] = {
     1: "Inquadramento CCNL e verifica della tabella ministeriale aggiornata",
@@ -85,6 +85,8 @@ def applicable_criteria(item: CostItemInput) -> Set[int]:
     cat, sub = item.category, item.expense_subtype
     crit = set(_GENERAL)
     if cat == CostCategory.PERSONNEL:
+        if item.contract_type == ContractType.OCCASIONAL:          # un compenso occasionale non ha CCNL, divisore orario, TFR, contributi da dipendente né superminimo
+            return crit | (_PERSONNEL - {1, 2, 3, 4, 5, 6, 11, 14})
         return crit | _PERSONNEL
     crit |= _NON_PERSONNEL_COMMON
     if cat == CostCategory.CAPITAL_ASSETS:

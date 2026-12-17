@@ -17,10 +17,12 @@ import time
 from dataclasses import dataclass, field
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from itertools import product
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from app.core.criteria_catalog import CRITERIA_TITLES, applicable_criteria
-from app.core import expense_types, fonte_b
+from app.core import expense_types, fonte_b, numeri
+from app.core.numeri import cifra, it as italiano
 from app.models.schemas import (
     ActivityType, AssetNature, BudgetCheck, ContractType, CostBreakdown, CostCategory, CostItemInput,
     CostItemValidated, ExpenseSubtype, FlatBase, GrantRuleSet, ItemValidationStatus as S, MerkleView, PipelineStage, TraceStep,
@@ -31,8 +33,9 @@ CENT = Decimal("0.01")
 TWELVE = Decimal(12)
 IMPLEMENTED_CRITERIA = CRITERIA_TITLES  # tutti e 60
 
-_CUP_RE = re.compile(r"^[A-Z0-9]{15}$")
-_CIG_RE = re.compile(r"^[A-Z0-9]{10}$")
+_CUP_RE = re.compile(r"^[A-Z]\d{2}[A-Z](?!0{11}$)[A-Z0-9]{11}$")          # lettera, anno, lettera, undici caratteri: «000000000000000» riempie il campo ma non è un CUP
+_CIG_RE = re.compile(r"^(?!(.)\1{9}$)[A-Z0-9]{10}$")                       # dieci caratteri, ma non dieci volte lo stesso («0000000000» è un segnaposto)
+MAX_VAT_RATE = Decimal("0.27")                                            # l'aliquota ordinaria più alta nell'Unione europea: oltre, l'IVA scritta è un errore
 _RANK = {S.APPROVED: 0, S.CAP_EXCEEDED_ADJUSTED: 1, S.MISSING_DOCUMENTS: 2, S.REJECTED: 3}
 
 
@@ -51,6 +54,20 @@ def dec(value) -> Decimal:
 
 def fmt(value: Decimal) -> str:
     return format(q(value), "f")
+
+
+def eu(value: Decimal) -> str:
+    """Un importo dentro una frase: «14.300,31». `fmt` resta la forma fissa che entra nelle impronte: non si tocca."""
+    return italiano(q(value))
+
+
+def perc(value) -> str:
+    """Una quota dentro una frase: 0.2 → «20», 0.125 → «12,5»."""
+    return cifra(q(dec(value) * 100))
+
+
+def giorno(d: date) -> str:
+    return d.strftime("%d/%m/%Y")
 
 
 def _f(value: Decimal) -> float:
@@ -120,11 +137,38 @@ class _Line:
         return taken
 
 
+_PAYMENT_WORDS = {"CONTANTI": "CASH", "CONTANTE": "CASH", "ASSEGNO": "CHECK", "ASSEGNI": "CHECK", "ASSEGNO BANCARIO": "CHECK"}
+CATEGORY_NAME = {CostCategory.PERSONNEL: "Personale", CostCategory.CAPITAL_ASSETS: "Beni strumentali", CostCategory.CONSULTING: "Consulenze", CostCategory.OVERHEAD: "Spese generali",
+                 CostCategory.TRAINING: "Formazione"}
+CAP_NAME = {"CONSULTING": "Consulenze", "OVERHEAD": "Spese generali", "COMMUNICATION": "Comunicazione e promozione", "IMMATERIAL": "Software e beni immateriali"}          # i gruppi di spesa che hanno un tetto in percentuale
+
+
+def _payment(word: str) -> str:
+    """«Contanti» in un file compilato in italiano è CASH: prima passava come pagamento tracciabile."""
+    w = " ".join(str(word).upper().split())
+    return _PAYMENT_WORDS.get(w, w)
+
+
+def engine_version() -> str:
+    """L'impronta del codice che fa i conti. L'impronta di un budget dipende dalle regole di calcolo: se il motore è cambiato dopo una registrazione, rifare i conti può dare
+    un'impronta diversa anche con gli stessi dati, e va detto a chi verifica (non è una manomissione)."""
+    global _VERSION
+    if _VERSION is None:
+        _VERSION = hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
+    return _VERSION
+
+
+_VERSION: Optional[str] = None
+
+
 class DeterministicEngine:
     # ------------------------------------------------------------------ per-line: personnel
     @classmethod
     def _compute_personnel(cls, line: _Line, rules: GrantRuleSet) -> None:
         item = line.item
+        if item.contract_type == ContractType.OCCASIONAL:
+            cls._compute_occasional(line, rules)
+            return
         fb = fonte_b.current()
         on = item.expense_date or fb.on
         ccnl = (item.ccnl_code or "").strip().upper()
@@ -136,7 +180,7 @@ class DeterministicEngine:
             return
         params = fb.ccnl(ccnl, item.employee_level, on)
         if params is None:
-            line.reject(1, f"Tabella CCNL non disponibile in Fonte B per {ccnl} livello {item.employee_level} alla data {on.isoformat()}: "
+            line.reject(1, f"Tabella CCNL non disponibile in Fonte B per {ccnl} livello {item.employee_level} alla data {giorno(on)}: "
                            "impossibile calcolare il costo senza una fonte tabellare ufficiale.",
                         f"CRITERION_01_CCNL_TABLE_NOT_FOUND:{ccnl}:LVL_{item.employee_level}")
             return
@@ -176,8 +220,16 @@ class DeterministicEngine:
             else:
                 line.rules.append(f"CRITERION_12_CONTRACT_TYPE:{item.contract_type.value}")
 
+        charges = params.social_charges_pct + surcharge
+        if item.social_charges_actual_pct is not None:                                   # criterio 5: aliquota effettiva ridotta (apprendistato, esoneri): mai più alta della tabella
+            if dec(item.social_charges_actual_pct) <= charges:
+                charges = dec(item.social_charges_actual_pct)
+                line.rules.append(f"CRITERION_05_ACTUAL_REDUCED_RATE:{q(charges * 100)}%")
+            else:
+                line.rules.append(f"CRITERION_05_ACTUAL_RATE_ABOVE_TABLE_IGNORED:{item.social_charges_actual_pct}")
+
         def annual(ral: Decimal) -> Tuple[Decimal, Decimal, Decimal]:
-            social = q(ral * (params.social_charges_pct + surcharge))
+            social = q(ral * charges)
             tfr = q(ral * params.tfr_pct)
             return social, tfr, ral + social + tfr
 
@@ -186,7 +238,7 @@ class DeterministicEngine:
         social_d, tfr_d, annual_decl = annual(declared)
         social, tfr, annual_eff = annual(effective)
         line.rules += ["CRITERION_02_ANNUAL_GROSS_COMPUTATION:(RAL+SOCIAL+TFR)", f"CRITERION_03_HOURLY_DIVISOR:{hours}_HOURS",
-                       f"CRITERION_04_TFR_RECOMPUTED:{q(params.tfr_pct * 100)}%", f"CRITERION_05_SOCIAL_CHARGES:{q((params.social_charges_pct + surcharge) * 100)}%"]
+                       f"CRITERION_04_TFR_RECOMPUTED:{q(params.tfr_pct * 100)}%", f"CRITERION_05_SOCIAL_CHARGES:{q(charges * 100)}%"]
         line.hourly = q(annual_eff / Decimal(hours))
 
         fte, ratio = dec(item.fte_allocation), Decimal(item.duration_months) / TWELVE
@@ -197,7 +249,7 @@ class DeterministicEngine:
 
         if superminimo_excluded > 0:
             line.cut(6, line.original - q(annual_eff * fte * ratio),
-                     f"Superminimo non assorbibile/unilaterale ({fmt(superminimo_excluded)} €) escluso dalla RAL ammissibile.",
+                     f"Superminimo non assorbibile/unilaterale ({eu(superminimo_excluded)} €) escluso dalla RAL ammissibile.",
                      f"CRITERION_06_SUPERMINIMO_EXCLUDED:{fmt(superminimo_excluded)}")
 
         # Criterio 7 — tetto orario (confronto senza divisione: annual/ore > cap  <=>  annual > cap*ore).
@@ -208,19 +260,91 @@ class DeterministicEngine:
             line.hourly_cap = cap
             if annual_eff > cap * Decimal(hours):
                 line.cut(7, q(annual_eff * fte * ratio) - q(cap * Decimal(hours) * fte * ratio),
-                         f"Costo orario calcolato ({line.hourly} €/h) superiore al tetto ammissibile dal bando "
-                         f"({rules.max_hourly_rate_personnel} €/h). Applicata decurtazione automatica al massimale.",
+                         f"Costo orario calcolato ({eu(line.hourly)} €/h) superiore al tetto ammissibile dal bando "
+                         f"({eu(dec(rules.max_hourly_rate_personnel))} €/h). Applicata decurtazione automatica al massimale.",
                          f"CRITERION_07_HOURLY_CAP_EXCEEDED:CAP_{rules.max_hourly_rate_personnel}_EUR/H")
             else:
                 line.rules.append("CRITERION_07_HOURLY_RATE_COMPLIANT")
 
         hourly_exact = annual_eff / Decimal(hours)
         line.breakdown.update(
-            ral_eur=_f(effective), social_charges_pct=float(params.social_charges_pct + surcharge), social_charges_eur=_f(social),
+            ral_eur=_f(effective), social_charges_pct=float(charges), social_charges_eur=_f(social),
             tfr_pct=float(params.tfr_pct), tfr_eur=_f(tfr), annual_cost_eur=_f(annual_eff), working_hours=hours,
             fte_allocation=item.fte_allocation, duration_months=item.duration_months, hourly_cap_eur=_f(cap) if cap is not None else None,
         )
 
+        cls._travel_and_activity(line)
+        if item.contract_type == ContractType.APPRENTICE and item.social_charges_actual_pct is None:          # criterio 5
+            line.reject(5, "Per un apprendista i contributi sono ridotti: scrivi l'aliquota effettiva del prospetto paghe. Con quella piena il costo sarebbe gonfiato. Riga sospesa.",
+                        "CRITERION_05_APPRENTICE_RATE_REQUIRED", S.MISSING_DOCUMENTS)
+
+        if item.overtime_hours is not None:                                              # criterio 11
+            if item.overtime_hours == 0 or rules.overtime_allowed:
+                line.ok(11, "CRITERION_11_OVERTIME_ALLOWED_OR_ABSENT")
+            else:
+                line.cut(11, q(hourly_exact * dec(item.overtime_hours)),
+                         f"Ore straordinarie ({cifra(item.overtime_hours)} ore) non previste dal regolamento: escluse.",
+                         f"CRITERION_11_OVERTIME_BLOCKED:{item.overtime_hours}_H")
+
+        if item.role_min_level is not None or item.role_max_level is not None:           # criterio 14
+            lvl, lo, hi = _level(item.employee_level), _level(item.role_min_level), _level(item.role_max_level)
+            if lvl is not None:
+                if (lo is not None and lvl < lo) or (hi is not None and lvl > hi):
+                    line.reject(14, f"Livello {item.employee_level} non congruo con il mansionario ({item.role_min_level or '-'}..{item.role_max_level or '-'}).",
+                                f"CRITERION_14_LEVEL_INCONGRUENT:{item.employee_level}")
+                else:
+                    line.ok(14, "CRITERION_14_LEVEL_CONGRUENT")
+
+        cls._personnel_document(line, rules, declared)
+
+    @classmethod
+    def _compute_occasional(cls, line: _Line, rules: GrantRuleSet) -> None:
+        """Prestazione occasionale: il costo è il compenso. Niente contributi da dipendente e niente TFR, che gonfierebbero la voce di oltre un terzo e che in istruttoria non si
+        possono documentare. Il tetto orario si controlla solo se si conoscono le ore."""
+        item = line.item
+        fb = fonte_b.current()
+        on = item.expense_date or fb.on
+        declared = q(dec(item.ral_eur))
+        fte, ratio = dec(item.fte_allocation), Decimal(item.duration_months) / TWELVE
+        line.check(12)
+        line.rules.append("CRITERION_12_CONTRACT_TYPE:OCCASIONAL_FEE_ONLY")
+        line.check(8)
+        line.rules.append(f"CRITERION_08_FTE_PRO_RATA:{item.fte_allocation}_FTE:{item.duration_months}_MONTHS")
+        line.original = q(declared * fte * ratio)
+        line.approved = line.original
+        hours = item.working_hours_override
+        line.breakdown.update(ral_eur=_f(declared), social_charges_pct=0.0, social_charges_eur=0.0, tfr_pct=0.0, tfr_eur=0.0, annual_cost_eur=_f(declared),
+                              working_hours=hours, fte_allocation=item.fte_allocation, duration_months=item.duration_months)
+        if hours:
+            line.hourly = q(declared / Decimal(hours))
+            if rules.max_hourly_rate_personnel is not None:                              # criterio 7
+                cap = dec(rules.max_hourly_rate_personnel)
+                line.check(7)
+                line.hourly_cap = cap
+                line.breakdown["hourly_cap_eur"] = _f(cap)
+                if declared > cap * Decimal(hours):
+                    line.cut(7, line.original - q(cap * Decimal(hours) * fte * ratio),
+                             f"Costo orario calcolato ({eu(line.hourly)} €/h) superiore al tetto ammissibile dal bando ({eu(dec(rules.max_hourly_rate_personnel))} €/h).",
+                             f"CRITERION_07_HOURLY_CAP_EXCEEDED:CAP_{rules.max_hourly_rate_personnel}_EUR/H")
+                else:
+                    line.rules.append("CRITERION_07_HOURLY_RATE_COMPLIANT")
+        cls._travel_and_activity(line)
+        income = None if item.occasional_annual_income_eur is None else dec(item.occasional_annual_income_eur)          # criterio 13
+        lim = fb.param("occasional_income_limit_eur", on)
+        if lim is None:
+            if income is not None:
+                line.reject(13, "Limite di reddito dei collaboratori occasionali non presente in Fonte B: impossibile verificare.",
+                            "CRITERION_13_PARAMETER_NOT_IN_FONTE_B", S.MISSING_DOCUMENTS)
+        elif max(income or ZERO, line.original) > lim.value:                             # il solo compenso di questa riga è già reddito: se supera il limite, il limite è superato
+            line.reject(13, f"Reddito del collaboratore occasionale oltre il limite di {eu(lim.value)} €.",
+                        f"CRITERION_13_OCCASIONAL_INCOME_EXCEEDED:{fmt(max(income or ZERO, line.original))}")
+        elif income is not None:
+            line.ok(13, f"CRITERION_13_OCCASIONAL_INCOME_WITHIN_LIMIT:{lim.ref}")
+        cls._personnel_document(line, rules, declared)
+
+    @classmethod
+    def _travel_and_activity(cls, line: _Line) -> None:
+        item = line.item
         if item.travel_allowance_eur is not None:                                        # criterio 9
             allowance = q(dec(item.travel_allowance_eur))
             line.original += allowance
@@ -236,37 +360,12 @@ class DeterministicEngine:
             if item.activity_type == ActivityType.PROJECT or item.activity_segregated is True:
                 line.ok(10, f"CRITERION_10_ACTIVITY_SEGREGATION_OK:{item.activity_type.value}")
             else:
-                line.reject(10, f"Attività {item.activity_type.value} senza segregazione contabile: riga respinta.",
+                line.reject(10, f"Attività commerciale {item.activity_type.value} senza segregazione contabile: riga respinta.",
                             f"CRITERION_10_ACTIVITY_NOT_SEGREGATED:{item.activity_type.value}")
 
-        if item.overtime_hours is not None:                                              # criterio 11
-            if item.overtime_hours == 0 or rules.overtime_allowed:
-                line.ok(11, "CRITERION_11_OVERTIME_ALLOWED_OR_ABSENT")
-            else:
-                line.cut(11, q(hourly_exact * dec(item.overtime_hours)),
-                         f"Ore straordinarie ({item.overtime_hours} h) non previste dal regolamento: escluse.",
-                         f"CRITERION_11_OVERTIME_BLOCKED:{item.overtime_hours}_H")
-
-        if item.contract_type == ContractType.OCCASIONAL and item.occasional_annual_income_eur is not None:  # criterio 13
-            lim = fb.param("occasional_income_limit_eur", on)
-            if lim is None:
-                line.reject(13, "Limite di reddito dei collaboratori occasionali non presente in Fonte B: impossibile verificare.",
-                            "CRITERION_13_PARAMETER_NOT_IN_FONTE_B", S.MISSING_DOCUMENTS)
-            elif dec(item.occasional_annual_income_eur) > lim.value:
-                line.reject(13, f"Reddito del collaboratore occasionale oltre il limite di {fmt(lim.value)} €.",
-                            f"CRITERION_13_OCCASIONAL_INCOME_EXCEEDED:{item.occasional_annual_income_eur}")
-            else:
-                line.ok(13, f"CRITERION_13_OCCASIONAL_INCOME_WITHIN_LIMIT:{lim.ref}")
-
-        if item.role_min_level is not None or item.role_max_level is not None:           # criterio 14
-            lvl, lo, hi = _level(item.employee_level), _level(item.role_min_level), _level(item.role_max_level)
-            if lvl is not None:
-                if (lo is not None and lvl < lo) or (hi is not None and lvl > hi):
-                    line.reject(14, f"Livello {item.employee_level} non congruo con il mansionario ({item.role_min_level or '-'}..{item.role_max_level or '-'}).",
-                                f"CRITERION_14_LEVEL_INCONGRUENT:{item.employee_level}")
-                else:
-                    line.ok(14, "CRITERION_14_LEVEL_CONGRUENT")
-
+    @classmethod
+    def _personnel_document(cls, line: _Line, rules: GrantRuleSet, declared: Decimal) -> None:
+        item = line.item
         line.check(15)                                                                    # criterio 15
         if not item.source_c_ref.strip():
             line.reject(15, "Riferimento al documento contabile (Fonte C) mancante: riga sospesa.",
@@ -276,7 +375,7 @@ class DeterministicEngine:
         if item.payslip_ral_eur is not None:
             slip = q(dec(item.payslip_ral_eur))
             if abs(declared - slip) > dec(rules.payroll_tolerance_pct) * slip:
-                line.reject(15, f"RAL dichiarata ({fmt(declared)} €) difforme dalla busta paga ({fmt(slip)} €) oltre la tolleranza.",
+                line.reject(15, f"RAL dichiarata ({eu(declared)} €) difforme dalla busta paga ({eu(slip)} €) oltre la tolleranza.",
                             f"CRITERION_15_PAYSLIP_MISMATCH:{fmt(declared)}!={fmt(slip)}")
             else:
                 line.rules.append("CRITERION_15_PAYSLIP_MATCH")
@@ -300,11 +399,15 @@ class DeterministicEngine:
         if fx_missing:
             line.reject(59, f"Valuta {it.currency.upper()} senza tasso di cambio: riga sospesa.", "CRITERION_59_FX_RATE_MISSING", S.MISSING_DOCUMENTS)
 
-        state = {"net": net}
+        state = {"net": net, "vat": ZERO}                       # «vat» è l'IVA che resta un costo (indetraibile): si conosce solo dopo i criteri 53-54
 
         def net_cut(n: int, excess: Decimal, reason: str, rule: str) -> None:
-            taken = line.cut(n, min(excess, state["net"]), reason, rule)
-            state["net"] -= taken
+            # l'IVA indetraibile segue l'imponibile: se di un bene si ammette solo la quota di ammortamento, vale anche per la sua IVA (prima restava ammessa per intero)
+            part = min(max(excess, ZERO), state["net"])
+            vat_part = q(state["vat"] * part / state["net"]) if state["vat"] > 0 and state["net"] > 0 else ZERO
+            if line.cut(n, part + vat_part, reason, rule) > 0:
+                state["net"] -= part
+                state["vat"] -= vat_part
 
         line.check(16)                                                                    # criterio 16
         line.rules.append(f"CRITERION_16_NATURE_CLASSIFIED:{it.category.value}")
@@ -330,11 +433,20 @@ class DeterministicEngine:
                 vat_left = ZERO
             else:
                 line.ok(53, "CRITERION_53_UNRECOVERABLE_VAT_ELIGIBLE")
+        if vat > q(net * MAX_VAT_RATE) + Decimal(1):
+            line.reject(54, f"IVA di {eu(vat)} € su un imponibile di {eu(net)} €: nessuna aliquota arriva a tanto. Controlla la fattura. Riga sospesa.",
+                        "CRITERION_54_VAT_IMPLAUSIBLE", S.MISSING_DOCUMENTS)
         if it.reverse_charge_applied is not None and it.category == CostCategory.CAPITAL_ASSETS:
             if it.reverse_charge_applied and vat_left > 0:
                 line.cut(25, vat_left, "Reverse charge: l'IVA non va imputata due volte.", "CRITERION_25_REVERSE_CHARGE_VAT_EXCLUDED")
             else:
                 line.ok(25, "CRITERION_25_REVERSE_CHARGE_OK")
+            if it.reverse_charge_applied:
+                vat_left = ZERO
+        if vat_left > 0 and it.vat_recoverable is None:                                   # non si sa se è recuperabile: nella maggior parte delle imprese lo è, quindi non è un costo
+            line.cut(54, vat_left, "Non hai indicato se questa IVA è recuperabile: resta fuori dai costi ammessi finché non lo dici.", "CRITERION_54_VAT_RECOVERABILITY_UNKNOWN")
+            vat_left = ZERO
+        state["vat"] = vat_left
 
         if it.category == CostCategory.CAPITAL_ASSETS:
             cls._assets(line, rules, net_cut, state)
@@ -379,7 +491,7 @@ class DeterministicEngine:
         if it.benchmark_category and rules.max_price_deviation_pct is not None:            # criterio 22: benchmark dalla tabella di Fonte B
             bm = fb.benchmark("PRICE", it.benchmark_category, on)
             if bm is None:
-                line.reject(22, f"Categoria di prezzo «{it.benchmark_category}» non presente in Fonte B alla data {on.isoformat()}: impossibile verificare la congruenza.",
+                line.reject(22, f"Categoria di prezzo «{it.benchmark_category}» non presente in Fonte B alla data {giorno(on)}: impossibile verificare la congruenza.",
                             f"CRITERION_22_BENCHMARK_NOT_IN_FONTE_B:{it.benchmark_category}", S.MISSING_DOCUMENTS)
                 market = None
             else:
@@ -396,7 +508,7 @@ class DeterministicEngine:
         if it.depreciation_category:                                      # criterio 17: aliquota dalla tabella di Fonte B
             tv = fb.amortization(it.depreciation_category, on)
             if tv is None:
-                line.reject(17, f"Categoria d'ammortamento «{it.depreciation_category}» non presente in Fonte B alla data {on.isoformat()}.",
+                line.reject(17, f"Categoria d'ammortamento «{it.depreciation_category}» non presente in Fonte B alla data {giorno(on)}.",
                             f"CRITERION_17_CATEGORY_NOT_IN_FONTE_B:{it.depreciation_category}", S.MISSING_DOCUMENTS)
                 dep_rate = None
             elif dep_rate is not None and dec(dep_rate) > tv.value:
@@ -451,7 +563,7 @@ class DeterministicEngine:
             if it.post_closure_commitment_months >= rules.min_durability_months:
                 line.ok(58, "CRITERION_58_DURABILITY_OK")
             else:
-                line.reject(58, f"Impegno post-chiusura ({it.post_closure_commitment_months} mesi) inferiore al minimo ({rules.min_durability_months}).",
+                line.reject(58, f"Impegno post-chiusura ({numeri.quanti(it.post_closure_commitment_months, 'mese', 'mesi')}) inferiore al minimo ({rules.min_durability_months}).",
                             "CRITERION_58_DURABILITY_TOO_SHORT")
 
     @classmethod
@@ -468,7 +580,7 @@ class DeterministicEngine:
         if it.benchmark_category and it.daily_rate_eur is not None:                       # criterio 33: tariffa di riferimento dalla tabella di Fonte B
             bm = fb.benchmark("DAILY_RATE", it.benchmark_category, on)
             if bm is None:
-                line.reject(33, f"Categoria di tariffa «{it.benchmark_category}» non presente in Fonte B alla data {on.isoformat()}: impossibile normalizzare.",
+                line.reject(33, f"Categoria di tariffa «{it.benchmark_category}» non presente in Fonte B alla data {giorno(on)}: impossibile normalizzare.",
                             f"CRITERION_33_BENCHMARK_NOT_IN_FONTE_B:{it.benchmark_category}", S.MISSING_DOCUMENTS)
                 bench_daily = None
             else:
@@ -481,8 +593,9 @@ class DeterministicEngine:
                         f"CRITERION_33_RATE_NORMALIZED:BENCHMARK_{bench_daily}_EUR/DAY")
             else:
                 line.ok(33, "CRITERION_33_RATE_WITHIN_BENCHMARK")
-        if rules.allowed_ateco_prefixes and it.supplier_ateco is not None:               # criterio 34
-            if any(it.supplier_ateco.startswith(p) for p in rules.allowed_ateco_prefixes):
+        if rules.supplier_ateco_prefixes and it.supplier_ateco is not None:              # criterio 34: i codici chiesti al FORNITORE, non quelli di chi fa domanda
+            digits = lambda code: re.sub(r"\D", "", str(code))          # noqa: E731
+            if any(digits(it.supplier_ateco).startswith(digits(p)) for p in rules.supplier_ateco_prefixes):
                 line.ok(34, f"CRITERION_34_ATECO_CONGRUENT:{it.supplier_ateco}")
             else:
                 line.reject(34, f"Codice ATECO {it.supplier_ateco} non congruo con l'attività ammessa.", f"CRITERION_34_ATECO_INCONGRUENT:{it.supplier_ateco}")
@@ -555,21 +668,21 @@ class DeterministicEngine:
             if it.category in rules.eligible_categories:
                 line.ok(16, f"CRITERION_16_CATEGORY_ELIGIBLE:{it.category.value}")
             else:
-                line.reject(16, f"La categoria {it.category.value} non è ammissibile in questo bando "
-                                f"(ammesse: {', '.join(c.value for c in rules.eligible_categories)}).",
+                line.reject(16, f"La categoria «{CATEGORY_NAME[it.category]}» non è ammissibile in questo bando "
+                                f"(ammesse: {', '.join(CATEGORY_NAME[c] for c in rules.eligible_categories)}).",
                             f"CRITERION_16_CATEGORY_NOT_ELIGIBLE:{it.category.value}")
         if it.expense_date is not None and (rules.eligibility_start or rules.eligibility_end):  # criterio 46
             before = rules.eligibility_start and it.expense_date < rules.eligibility_start
             after = rules.eligibility_end and it.expense_date > rules.eligibility_end
             if before or after:
-                line.reject(46, f"Spesa del {it.expense_date.isoformat()} fuori dalla finestra di ammissibilità del bando.",
+                line.reject(46, f"Spesa del {giorno(it.expense_date)} fuori dalla finestra di ammissibilità del bando.",
                             f"CRITERION_46_OUT_OF_WINDOW:{it.expense_date.isoformat()}")
             else:
                 line.ok(46, "CRITERION_46_DATE_ELIGIBLE")
         if it.funding_ids is not None:                                                    # criterio 47
             clash = sorted(set(it.funding_ids) & set(rules.non_cumulable_funding_ids))
             if clash:
-                line.reject(47, f"Double funding: la spesa è già coperta da {', '.join(clash)}, non cumulabile con questo bando.",
+                line.reject(47, f"Doppio finanziamento: la spesa è già coperta da {', '.join(clash)}, non cumulabile con questo bando.",
                             f"CRITERION_47_DOUBLE_FUNDING:{','.join(clash)}")
             else:
                 line.ok(47, "CRITERION_47_NO_DOUBLE_FUNDING")
@@ -579,8 +692,8 @@ class DeterministicEngine:
             else:
                 line.reject(50, "CUP obbligatorio mancante o non valido: riga sospesa.", "CRITERION_50_CUP_MISSING", S.MISSING_DOCUMENTS)
         if it.payment_method is not None:                                                 # criterio 52
-            blocked = {m.upper() for m in rules.blocked_payment_methods}
-            if it.payment_method.upper() in blocked:
+            blocked = {_payment(m) for m in rules.blocked_payment_methods}
+            if _payment(it.payment_method) in blocked:
                 line.reject(52, f"Metodo di pagamento {it.payment_method.upper()} non ammissibile (tracciabilità).",
                             f"CRITERION_52_PAYMENT_BLOCKED:{it.payment_method.upper()}")
             else:
@@ -684,6 +797,7 @@ class DeterministicEngine:
 
         # Criterio 36 — tasso forfettario: le spese generali non superano una quota di una base di costi diretti.
         flat = rules.overhead_flat_rate_pct
+        live.sort(key=lambda ln: ln.item.item_id)                                         # il centesimo di resto non deve dipendere dall'ordine in cui si scrivono le voci
         overhead_lines = [ln for ln in live if ln.item.category == CostCategory.OVERHEAD]
         if flat is not None and overhead_lines:
             if rules.overhead_flat_base == FlatBase.PERSONNEL:
@@ -699,12 +813,12 @@ class DeterministicEngine:
             if current > limit:
                 for ln, new in zip(overhead_lines, cls._apportion([ln.approved for ln in overhead_lines], limit)):
                     if new != ln.approved:
-                        ln.cut(36, ln.approved - new, f"Spese generali forfettarie limitate al {q(dec(flat) * 100)}% {base_label}.",
+                        ln.cut(36, ln.approved - new, f"Spese generali forfettarie limitate al {perc(dec(flat))}% {base_label}.",
                                f"CRITERION_36_FLAT_RATE:MAX_{q(dec(flat) * 100)}%_OF_{rules.overhead_flat_base.value}")
             else:
                 for ln in overhead_lines:
                     ln.rules.append(f"CRITERION_36_FLAT_RATE_COMPLIANT:MAX_{q(dec(flat) * 100)}%")
-            live = [ln for ln in lines if ln.is_live]
+            live = [ln for ln in live if ln.is_live]
 
         members: Dict[str, List[_Line]] = {k: [] for k in spec}
         base = ZERO
@@ -734,21 +848,22 @@ class DeterministicEngine:
             for ln, amount in zip(members[k], cls._apportion([ln.approved for ln in members[k]], new)):
                 if amount != ln.approved:
                     ln.cut(criterion, ln.approved - amount,
-                           f"Voce {k} riportata al massimale del {q(pct * 100)}% del budget totale previsto dal bando (importo ammesso {fmt(amount)} €).",
+                           f"«{CAP_NAME.get(k, k)}» riportata al massimale del {perc(pct)}% del budget totale previsto dal bando (importo ammesso {eu(amount)} €).",
                            f"CRITERION_{criterion}_{k}_CAP_EXCEEDED:MAX_{q(pct * 100)}%_OF_TOTAL_BUDGET")
         return info
 
     @classmethod
     def _apply_fte_aggregation(cls, lines: List[_Line]) -> None:
-        """Criterio 8: la somma degli FTE dello stesso lavoratore non supera il 100% (conservativo: righe concomitanti)."""
+        """Criterio 8: la somma degli FTE dello stesso lavoratore non supera il 100% (conservativo: righe concomitanti).
+        Si va in ordine di codice voce: scrivere le stesse righe in un altro ordine non deve cambiare il totale ammesso."""
         cumulative: Dict[str, Decimal] = {}
-        for ln in lines:
+        for ln in sorted(lines, key=lambda x: x.item.item_id):
             token = ln.item.employee_token
             if not token or ln.item.category != CostCategory.PERSONNEL or not ln.is_live:
                 continue
             total = cumulative.get(token, Decimal(0)) + dec(ln.item.fte_allocation)
             if total > 1:
-                ln.reject(8, f"FTE cumulato del lavoratore ({total}) superiore al 100% sul budget: riga respinta.",
+                ln.reject(8, f"FTE cumulato del lavoratore ({cifra(total * 100)}%) superiore al 100% sul budget: riga respinta.",
                           f"CRITERION_08_FTE_SUM_EXCEEDS_100:{total}")
             else:
                 cumulative[token] = total
@@ -770,46 +885,50 @@ class DeterministicEngine:
             limit = dec(rules.max_aid_intensity_pct)
             if intensity > limit:
                 max_rate = max(ZERO, limit - other_total / approved_total)
-                checks.append(chk(48, "FAIL", f"Intensità di aiuto cumulata {q(intensity * 100)}% oltre il massimo {q(limit * 100)}%: "
-                                              f"il contributo richiedibile non supera il {q_down(max_rate * 100)}% dei costi ammessi."))
+                checks.append(chk(48, "FAIL", f"Intensità di aiuto cumulata {perc(intensity)}% oltre il massimo {perc(limit)}%: "
+                                              f"il contributo richiedibile non supera il {cifra(q_down(max_rate * 100))}% dei costi ammessi."))
             else:
-                checks.append(chk(48, "PASS", f"Intensità di aiuto cumulata {q(intensity * 100)}% entro il massimo {q(limit * 100)}%."))
+                checks.append(chk(48, "PASS", f"Intensità di aiuto cumulata {perc(intensity)}% entro il massimo {perc(limit)}%."))
         else:
-            checks.append(chk(48, "NOT_EVALUATED", "Servono contribution_rate_pct, max_aid_intensity_pct e other_aid_eur sulle righe."))
+            checks.append(chk(48, "NOT_EVALUATED", "Non verificato: servono la percentuale di contributo e l'intensità massima del bando, e gli altri aiuti indicati sulle voci."))
 
         if rules.contribution_rate_pct is not None and rules.de_minimis_residual_eur is not None:               # 49
             contribution = q(approved_total * dec(rules.contribution_rate_pct))
             residual = q(dec(rules.de_minimis_residual_eur))
             if contribution > residual:
                 base_max = q_down(residual / dec(rules.contribution_rate_pct))
-                checks.append(chk(49, "FAIL", f"Contributo richiesto {fmt(contribution)} € oltre il plafond de minimis residuo {fmt(residual)} €: "
-                                              f"base di costi ammessi massima {fmt(base_max)} €."))
+                checks.append(chk(49, "FAIL", f"Contributo richiesto {eu(contribution)} € oltre il plafond de minimis residuo {eu(residual)} €: "
+                                              f"base di costi ammessi massima {eu(base_max)} €."))
             else:
-                checks.append(chk(49, "PASS", f"Contributo {fmt(contribution)} € entro il plafond de minimis residuo {fmt(residual)} €."))
+                checks.append(chk(49, "PASS", f"Contributo {eu(contribution)} € entro il plafond de minimis residuo {eu(residual)} €."))
         else:
-            checks.append(chk(49, "NOT_EVALUATED", "Servono contribution_rate_pct e de_minimis_residual_eur."))
+            checks.append(chk(49, "NOT_EVALUATED", "Non verificato: servono la percentuale di contributo del bando e quanto resta all'impresa nel plafond de minimis."))
 
         if rules.reimbursement_lag_months is not None and liquidity is not None:                                # 55
             duration = max((ln.item.duration_months for ln in lines), default=12)
-            exposure = q(approved_total * (1 - dec(rules.advance_pct)) * min(Decimal(1), Decimal(rules.reimbursement_lag_months) / Decimal(duration)))
+            # l'impresa paga ai fornitori l'importo intero, anche la parte che il bando taglia: è quella che deve saper anticipare. L'anticipo invece si calcola sull'ammesso
+            paid = sum((ln.original for ln in lines if ln.is_live), ZERO)
+            exposure = q(max(ZERO, paid - approved_total * dec(rules.advance_pct)) * min(Decimal(1), Decimal(rules.reimbursement_lag_months) / Decimal(duration)))
             if dec(liquidity) >= exposure:
-                checks.append(chk(55, "PASS", f"Liquidità {fmt(dec(liquidity))} € sufficiente a coprire l'esposizione {fmt(exposure)} € fino al rimborso."))
+                checks.append(chk(55, "PASS", f"Liquidità {eu(dec(liquidity))} € sufficiente a coprire l'esposizione {eu(exposure)} € fino al rimborso."))
             else:
-                checks.append(chk(55, "FAIL", f"Liquidità {fmt(dec(liquidity))} € inferiore all'esposizione {fmt(exposure)} € tra spesa e rimborso."))
+                checks.append(chk(55, "FAIL", f"Liquidità {eu(dec(liquidity))} € inferiore all'esposizione {eu(exposure)} € tra spesa e rimborso."))
         else:
-            checks.append(chk(55, "NOT_EVALUATED", "Servono reimbursement_lag_months e entity_liquidity_eur."))
+            checks.append(chk(55, "NOT_EVALUATED", "Non verificato: servono i mesi che il bando impiega a rimborsare e la liquidità dell'impresa."))
 
         if baseline and rules.max_inter_chapter_variation_pct is not None:                                      # 56
             tol, breaches = dec(rules.max_inter_chapter_variation_pct), []
-            for raw_cat, ref in baseline.items():
-                cat = CostCategory(raw_cat)
-                now = sum((ln.approved for ln in lines if ln.item.category == cat), ZERO)
-                if dec(ref) > 0 and abs(now - dec(ref)) / dec(ref) > tol:
-                    breaches.append(f"{cat.value} ({fmt(now)} € vs {fmt(dec(ref))} €)")
+            chapters = {CostCategory(k): dec(v) for k, v in baseline.items()}
+            for cat in CostCategory:
+                now, ref = sum((ln.approved for ln in lines if ln.item.category == cat), ZERO), chapters.get(cat, ZERO)
+                if ref > 0 and abs(now - ref) / ref > tol:
+                    breaches.append(f"{CATEGORY_NAME[cat]} ({eu(now)} € invece di {eu(ref)} €)")
+                elif ref <= 0 and now > 0:                                                                 # un capitolo che nel budget approvato non c'era è una variazione, non un dettaglio
+                    breaches.append(f"{CATEGORY_NAME[cat]} ({eu(now)} €, non c'era nel budget approvato)")
             checks.append(chk(56, "FAIL" if breaches else "PASS",
-                              ("Variazione oltre " + f"{q(tol * 100)}%: " + "; ".join(breaches)) if breaches else f"Variazioni tra capitoli entro {q(tol * 100)}%."))
+                              ("Variazione oltre " + f"{perc(tol)}%: " + "; ".join(breaches)) if breaches else f"Variazioni tra capitoli entro {perc(tol)}%."))
         else:
-            checks.append(chk(56, "NOT_EVALUATED", "Servono baseline_totals e max_inter_chapter_variation_pct."))
+            checks.append(chk(56, "NOT_EVALUATED", "Non verificato: servono il budget approvato in origine e la variazione tra capitoli ammessa dal bando."))
 
         coherent = all(ZERO <= ln.approved <= ln.original for ln in lines)                                      # 60
         reductions = sum((ln.original - ln.approved for ln in lines), ZERO)
@@ -891,9 +1010,9 @@ class DeterministicEngine:
             last = now
 
         lines = [cls._compute_line(item, rules) for item in items]
-        mark("LINE_CRITERIA", "Controlli su ogni voce (regole, tabelle, documenti)", f"{len(lines)} voci · {sum(len(ln.checked) for ln in lines)} controlli eseguiti")
+        mark("LINE_CRITERIA", "Controlli su ogni voce (regole, tabelle, documenti)", f"{numeri.quanti(len(lines), 'voce', 'voci')} · {numeri.quanti(sum(len(ln.checked) for ln in lines), 'controllo eseguito', 'controlli eseguiti')}")
         cls._apply_fte_aggregation(lines)
-        mark("FTE", "Tempo dedicato per persona (controllo 8)", f"{sum(1 for ln in lines if 8 in ln.failed)} voci respinte")
+        mark("FTE", "Tempo dedicato per persona (controllo 8)", f"{numeri.quanti(sum(1 for ln in lines if 8 in ln.failed), 'voce respinta', 'voci respinte')}")
         caps = cls._apply_share_caps(lines, rules)
         mark("SHARE_CAPS", "Limiti in % sul totale finale (controlli 26, 31, 36, 37)", f"{len(caps)} gruppi di spesa risolti")
         checks = cls._budget_checks(lines, rules, entity_liquidity_eur, baseline_totals)

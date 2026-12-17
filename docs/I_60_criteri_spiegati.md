@@ -94,7 +94,7 @@ Qui non conta solo cosa spendi, ma **quando, con quali soldi e con quali documen
 | 46 | Data di inizio ammissibilità | Si ammettono solo spese fatte dentro la finestra del bando | Fattura di dicembre per un bando che parte a gennaio: fuori |
 | 47 | Doppio finanziamento | La stessa spesa non può essere pagata da due fondi che si escludono | Stessa fattura su due bandi non cumulabili |
 | 48 | Crediti d'imposta e intensità massima | Il totale degli aiuti non può superare un massimo | Contributo + credito d'imposta oltre l'80% della spesa |
-| 49 | De minimis | C'è un tetto agli aiuti minori in tre anni per impresa | Massimale di 300.000 € in tre anni mobili |
+| 49 | De minimis | C'è un tetto agli aiuti minori in tre anni per impresa | Massimale di 300.000 € in tre anni mobili (50.000 € in agricoltura, 30.000 € nella pesca) |
 | 50 | Codice CUP | Ogni spesa deve portare il codice progetto | Fattura senza CUP: in attesa |
 | 51 | Codice CIG | Per gli acquisti in gara serve il codice | Appalto senza CIG |
 | 52 | Metodo di pagamento | Si accettano pagamenti tracciabili | Contanti e assegni sono respinti, bonifico va bene |

@@ -1,10 +1,13 @@
+import logging
 import os
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 import psycopg
 
-from app.core import db
+from app.core import db, errori
+from app.core.json_guard import JsonGuard
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
@@ -19,6 +22,7 @@ app = FastAPI(
 
 # Origini esplicite (mai "*" con credenziali). Configurabili via QUANTO_CORS_ORIGINS (separate da virgola).
 _origins = [o.strip() for o in os.getenv("QUANTO_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+app.add_middleware(JsonGuard)          # prima di CORS: così anche il rifiuto porta le intestazioni che il browser si aspetta
 app.add_middleware(
     CORSMiddleware, allow_origins=_origins, allow_credentials=False,
     allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization", "X-Quanto-Timestamp", "X-Quanto-Signature", "X-HQ-Token"],
@@ -35,9 +39,21 @@ if os.getenv("QUANTO_STATIC_DIR"):
     static_site.install(app, Path(os.environ["QUANTO_STATIC_DIR"]), Path(os.getenv("QUANTO_VERCEL_JSON", "/app/vercel.json")))
 
 
+@app.exception_handler(RequestValidationError)
+async def _bad_request(_: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": errori.in_italiano(exc.errors())})
+
+
 @app.exception_handler(db.DatabaseNotConfigured)
 async def _db_missing(_: Request, exc: db.DatabaseNotConfigured):
     return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.exception_handler(psycopg.DataError)
+async def _bad_value(request: Request, exc: psycopg.DataError):
+    """Un valore che il database non sa scrivere (un numero enorme, una data impossibile): è un dato sbagliato, non un guasto. Nei log resta il motivo, senza il valore."""
+    logging.getLogger("quanto").warning("valore rifiutato dal database su %s: %s", request.scope.get("route").path if request.scope.get("route") else "?", type(exc).__name__)
+    return JSONResponse(status_code=422, content={"detail": "Un dato della richiesta non si può salvare: controlla numeri, date e testi"})
 
 
 @app.exception_handler(psycopg.OperationalError)

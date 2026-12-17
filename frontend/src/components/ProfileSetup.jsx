@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardCheck, FileText, FolderOpen, HelpCircle, Landmark, Loader2, PartyPopper, Receipt, Upload, X } from 'lucide-react'
 import { api, fileToBase64 } from '../lib/api'
-import { fmtEur } from '../lib/format'
+import { fmtEur, quanti } from '../lib/format'
+import NumberInput from './NumberInput'
 import { FieldInput } from './CompanyProfile'
 import { FIELD_LABEL } from './Documents'
 import { docWords } from '../lib/words'
@@ -36,7 +37,7 @@ export function Uploader({ fixedType, onUploaded, hint, auto }) {
       next[i] = { ...next[i], state: 'busy' }; setItems([...next])
       try {
         const d = await api.fcUpload({ doc_type: next[i].type, filename: next[i].file.name, content_base64: await fileToBase64(next[i].file) })
-        next[i] = { ...next[i], state: 'done', message: `${STATUS[d.status] || d.status}${d.fields?.length ? ` · ${d.fields.length} campi` : ''}` }
+        next[i] = { ...next[i], state: 'done', message: `${STATUS[d.status] || d.status}${d.fields?.length ? ` · ${quanti(d.fields.length, 'campo', 'campi')}` : ''}` }
       } catch (e) { next[i] = { ...next[i], state: 'error', message: e.message } }
       setItems([...next])
     }
@@ -188,7 +189,7 @@ function TaxReturnForm({ ov, onSaved, older = false }) {
           <select className="field" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[now - 1, now - 2, now - 3, now - 4].map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
         {rows.map(([k, hint]) => (
           <label key={k} className="space-y-1 block"><span className="label">{labels[k] || k}</span>
-            <input className="field text-right tabular-nums" type="number" min="0" step={k === 'employees_avg' ? 1 : 0.01} value={vals[k] ?? ''} placeholder="€" onChange={(e) => setVals((v) => ({ ...v, [k]: e.target.value }))} />
+            <NumberInput keepInvalid className="field text-right tabular-nums" min="0" value={vals[k] ?? ''} placeholder="€" onChange={(e) => setVals((v) => ({ ...v, [k]: e.target.value }))} />
             <span className="block text-[11px] text-mute leading-snug">{hint}</span></label>
         ))}
       </div>

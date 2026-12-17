@@ -27,8 +27,16 @@ let activeClientId = null
 export const workspace = {
   id: () => activeClientId,
   set: (id) => { activeClientId = id },
-  remembered: (user) => { try { return Number(localStorage.getItem(`quanto_client_${user?.email}`)) || null } catch { return null } },
-  remember: (user, id) => { try { if (id) localStorage.setItem(`quanto_client_${user?.email}`, String(id)); else localStorage.removeItem(`quanto_client_${user?.email}`) } catch { /* localStorage non disponibile */ } },
+  // l'ultimo cliente aperto, ricordato nel browser con il numero dell'account. Prima il nome conteneva l'e-mail: la voce vecchia si legge un'ultima volta e si toglie
+  remembered: (user) => {
+    try {
+      const key = `quanto_client_${user?.id}`, old = `quanto_client_${user?.email}`
+      const before = localStorage.getItem(old)
+      if (before !== null) { localStorage.removeItem(old); if (localStorage.getItem(key) === null) localStorage.setItem(key, before) }
+      return Number(localStorage.getItem(key)) || null
+    } catch { return null }
+  },
+  remember: (user, id) => { try { if (id) localStorage.setItem(`quanto_client_${user?.id}`, String(id)); else localStorage.removeItem(`quanto_client_${user?.id}`) } catch { /* localStorage non disponibile */ } },
 }
 
 async function call(path, options = {}) {
@@ -38,13 +46,13 @@ async function call(path, options = {}) {
   try {
     res = await fetch(`${BASE}${path}`, { ...options, headers })
   } catch {
-    throw new ApiError(0, 'Backend non raggiungibile. Avviare uvicorn su :8000.')
+    throw new ApiError(0, 'Non riesco a collegarmi a QUANTO. Controlla la connessione e riprova: quello che hai scritto è ancora qui.')
   }
   if (!res.ok) {
     let detail = res.statusText
     try {
       const body = await res.json()
-      detail = Array.isArray(body.detail) ? body.detail.map((d) => `${(d.loc || []).slice(1).join('.')}: ${d.msg}`).join('; ') : body.detail ?? detail
+      detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join('; ') : body.detail ?? detail
     } catch { /* corpo non JSON */ }
     if (res.status === 402 && detail && typeof detail === 'object') window.dispatchEvent(new CustomEvent('quanto-tokens-needed', { detail }))          // token finiti: si propone la ricarica
     if (res.status === 401 && token && !path.startsWith('/auth/login')) { session.clear(); window.dispatchEvent(new Event('quanto-logout')) }   // sessione scaduta o revocata

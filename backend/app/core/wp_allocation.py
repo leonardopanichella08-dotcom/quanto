@@ -22,6 +22,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
+from app.core import numeri
 from app.models.schemas import CostCategory
 from app.models.wp import WPRequest
 
@@ -192,20 +193,20 @@ def _report(req: WPRequest, parts: List[List[int]], split_used: int) -> Dict[str
                         "target_share_pct": wp.target_share_pct, "deviation_pp": None if wp.target_share_pct is None else round(100 * (share - wp.target_share_pct), 2)})
         if wp.min_share_pct:
             ok = s_c + tol >= wp.min_share_pct * total
-            checks.append({"wp_id": wp.wp_id, "rule": "quota minima", "ok": ok, "detail": f"{share * 100:.2f}% contro un minimo del {wp.min_share_pct * 100:g}%"})
+            checks.append({"wp_id": wp.wp_id, "rule": "quota minima", "ok": ok, "detail": f"{numeri.it(share * 100)}% contro un minimo del {numeri.cifra(wp.min_share_pct * 100)}%"})
         if wp.max_share_pct is not None:
             ok = s_c <= wp.max_share_pct * total + tol
-            checks.append({"wp_id": wp.wp_id, "rule": "quota massima", "ok": ok, "detail": f"{share * 100:.2f}% contro un massimo del {wp.max_share_pct * 100:g}%"})
+            checks.append({"wp_id": wp.wp_id, "rule": "quota massima", "ok": ok, "detail": f"{numeri.it(share * 100)}% contro un massimo del {numeri.cifra(wp.max_share_pct * 100)}%"})
         for cat, cap in wp.category_max_share.items():
             v = by_cat.get(_cat(cat), 0)
             ok = v <= cap * s_c + tol
             checks.append({"wp_id": wp.wp_id, "rule": f"tetto {_label(cat)} nel WP", "ok": ok,
-                           "detail": f"{(100 * v / s_c) if s_c else 0:.2f}% del WP contro un massimo del {cap * 100:g}%"})
+                           "detail": f"{numeri.it((100 * v / s_c) if s_c else 0)}% del WP contro un massimo del {numeri.cifra(cap * 100)}%"})
         if wp.allowed_categories is not None:
             bad = [k for k in by_cat if k not in {_cat(c) for c in wp.allowed_categories}]
             checks.append({"wp_id": wp.wp_id, "rule": "categorie ammesse", "ok": not bad, "detail": "solo categorie ammesse" if not bad else "contiene " + ", ".join(_label(b) for b in bad)})
     checks.append({"wp_id": None, "rule": "ogni euro ammesso ha un WP", "ok": sum(sum(r) for r in parts) == sum(_cents(i.amount_eur) for i in items),
-                   "detail": f"{eur(total):,.2f} € ripartiti su {len(items)} voci".replace(",", "X").replace(".", ",").replace("X", ".")})
+                   "detail": f"{numeri.it(eur(total))} € ripartiti su {numeri.quanti(len(items), 'voce', 'voci')}"})
     return {"assignments": assignments, "work_packages": summary, "checks": checks, "total_eur": eur(total), "all_checks_ok": all(c["ok"] for c in checks)}
 
 

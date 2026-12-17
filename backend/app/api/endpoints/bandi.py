@@ -31,7 +31,7 @@ class UploadRequest(BaseModel):
     @model_validator(mode="after")
     def _one_source(self) -> "UploadRequest":
         if not self.text and not self.content_base64:
-            raise ValueError("Fornire text oppure content_base64")
+            raise ValueError("Carica il file del bando oppure incollane il testo")
         return self
 
 

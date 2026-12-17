@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Loader2, Radar } from 'lucide-react'
 import { api } from '../lib/api'
+import { quanti } from '../lib/format'
 
 const KIND = { OBBLIGO: 'obblighi', DIVIETO: 'divieti', LIMITE: 'limiti', INFO: 'informazioni', DA_REVISIONARE: 'da rivedere' }
 
@@ -17,7 +18,7 @@ export function StudyResult({ study, report }) {
           <button type="button" className="text-[11px] text-mute underline" onClick={() => setMore(!more)}>{more ? 'Nascondi i dettagli della lettura' : 'Dettagli della lettura'}</button>
           {more && (
             <div className="text-ink-2 space-y-1">
-              <p>{report.documents_official} document{report.documents_official === 1 ? 'o ufficiale' : 'i ufficiali'} ({report.official_chars.toLocaleString('it-IT')} caratteri) · {report.requirements} requisiti ({Object.entries(report.requirements_by_kind).map(([k, n]) => `${n} ${KIND[k] || k}`).join(', ') || 'nessuno'}) · {report.figures} cifre · {report.rules_published} regole numeriche · {report.seconds} s</p>
+              <p>{report.documents_official} document{report.documents_official === 1 ? 'o ufficiale' : 'i ufficiali'} ({report.official_chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri) · {quanti(report.requirements, 'requisito', 'requisiti')} ({Object.entries(report.requirements_by_kind).map(([k, n]) => `${n} ${KIND[k] || k}`).join(', ') || 'nessuno'}) · {report.figures} cifre · {quanti(report.rules_published, 'regola numerica', 'regole numeriche')} · {report.seconds} s</p>
               {report.gaps.length > 0 && <ul className="list-disc pl-5 space-y-0.5">{report.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
             </div>
           )}

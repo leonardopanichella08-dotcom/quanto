@@ -20,6 +20,17 @@ function Verdict({ r }) {
       </div>
     )
   }
+  if (r.note && !r.registered_merkle_root) {                     // lo stesso codice usato da più studi: non si accusa nessuno, si spiega cosa manca
+    return (
+      <div className="p-4 border border-amber-500/30 rounded-xl flex items-center gap-3">
+        <HelpCircle className="w-7 h-7 text-amber-700 shrink-0" />
+        <div>
+          <h4 className="font-semibold text-amber-700 text-sm">Nessun budget registrato con questo codice ha questa impronta</h4>
+          <p className="text-xs text-amber-800">{r.note}</p>
+        </div>
+      </div>
+    )
+  }
   const ok = r.is_valid_and_unaltered
   const Icon = ok ? CheckCircle2 : AlertOctagon
   const t = ok
@@ -27,7 +38,8 @@ function Verdict({ r }) {
     : { box: 'border-red-500/30', icon: 'text-red-700', title: 'text-red-700', text: 'text-red-800', pill: 'text-red-700 border-red-500/30' }
   let why = 'L’impronta ricalcolata coincide con quella registrata; la firma e la catena del registro sono integre.'
   if (!ok) {
-    if (!r.chain_intact) why = 'Il registro è stato alterato dopo la registrazione.'
+    if (r.note) why = r.note
+    else if (!r.chain_intact) why = 'Il registro è stato alterato dopo la registrazione.'
     else if (!r.signature_valid) why = 'La firma non è valida oppure è di una chiave di cui non ci si fida.'
     else why = 'L’impronta è diversa da quella registrata: il budget è stato modificato dopo la registrazione, oppure è un altro budget.'
   }
@@ -115,7 +127,7 @@ export default function AuditorPortal({ request, defaultProject, defaultRoot }) 
         {result ? (
           <div className="space-y-4">
             <Verdict r={result} />
-            {result.registration_found && (
+            {result.registration_found && result.registered_merkle_root && (
               <div className="flex flex-wrap gap-2">
                 <Chip ok={result.registered_merkle_root === result.provided_merkle_root} label="Impronta coincidente" />
                 <Chip ok={result.signature_valid} label="Firma digitale valida" />
@@ -132,7 +144,7 @@ export default function AuditorPortal({ request, defaultProject, defaultRoot }) 
                 <p className="text-emerald-700 break-all p-2 bg-tint rounded">{result.registered_merkle_root || '—'}</p>
               </div>
             </div>
-            {result.registration_found && (
+            {result.registration_found && result.registered_merkle_root && (
               <p className="text-[11px] text-mute font-code break-all">Registrazione n. {result.seq} del {result.registered_at} · chiave {result.key_id} · impronta della registrazione {result.entry_hash}</p>
             )}
           </div>

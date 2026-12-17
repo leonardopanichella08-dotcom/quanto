@@ -8,7 +8,7 @@ motivo si legge in chiaro. Se il bando non nomina nessun settore, non si esclude
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.core.company_profile import REGIONS
 
@@ -18,24 +18,29 @@ _PLACES: Dict[str, List[str]] = {
     "Basilicata": ["matera", "basilicata"],
     "Calabria": ["catanzaro", "cosenza", "crotone", "reggio calabria", "vibo valentia", "calabria"],
     "Campania": ["napoli", "salerno", "caserta", "avellino", "benevento", "campania"],
-    "Emilia-Romagna": ["bologna", "modena", "parma", "reggio emilia", "ravenna", "forli", "cesena", "rimini", "ferrara", "piacenza", "romagna"],
+    "Emilia-Romagna": ["bologna", "modena", "parma", "emilia", "ravenna", "forli", "cesena", "rimini", "ferrara", "piacenza", "romagna"],
     "Friuli Venezia Giulia": ["trieste", "udine", "gorizia", "pordenone", "friuli", "fvg"],
     "Lazio": ["roma", "latina", "frosinone", "viterbo", "rieti", "lazio"],
     "Liguria": ["genova", "savona", "la spezia", "imperia", "liguria"],
-    "Lombardia": ["milano", "bergamo", "brescia", "cremona", "lecco", "mantova", "monza", "pavia", "sondrio", "varese", "lombardia"],
-    "Marche": ["ancona", "pesaro", "urbino", "macerata", "ascoli piceno", "marche"],
+    "Lombardia": ["milano", "como", "bergamo", "brescia", "cremona", "lecco", "mantova", "monza", "pavia", "sondrio", "varese", "lombardia"],
+    "Marche": ["ancona", "pesaro", "urbino", "macerata", "ascoli", "marche"],
     "Molise": ["campobasso", "isernia", "molise"],
-    "Piemonte": ["torino", "alessandria", "asti", "biella", "cuneo", "novara", "verbania", "vercelli", "ossola", "piemonte"],
-    "Puglia": ["bari", "taranto", "brindisi", "lecce", "foggia", "barletta", "puglia"],
+    "Piemonte": ["torino", "alessandria", "asti", "biella", "cuneo", "novara", "verbania", "vercelli", "verbano", "ossola", "piemonte"],
+    "Puglia": ["bari", "taranto", "brindisi", "lecce", "foggia", "barletta", "andria", "trani", "puglia"],
     "Sardegna": ["cagliari", "sassari", "nuoro", "oristano", "sud sardegna", "gallura", "sardegna"],
-    "Sicilia": ["palermo", "catania", "messina", "agrigento", "caltanissetta", "ragusa", "siracusa", "trapani", "sicilia"],
-    "Toscana": ["firenze", "pisa", "livorno", "lucca", "arezzo", "siena", "grosseto", "pistoia", "prato", "massa carrara", "toscana"],
+    "Sicilia": ["palermo", "catania", "messina", "agrigento", "enna", "caltanissetta", "ragusa", "siracusa", "trapani", "sicilia"],
+    "Toscana": ["firenze", "pisa", "livorno", "lucca", "arezzo", "siena", "grosseto", "pistoia", "prato", "carrara", "toscana"],
     "Trentino-Alto Adige": ["trento", "bolzano", "trentino", "alto adige", "sudtirol"],
     "Umbria": ["perugia", "terni", "umbria"],
     "Valle d'Aosta": ["aosta", "valle d'aosta", "vallee d'aoste"],
     "Veneto": ["venezia", "verona", "padova", "vicenza", "treviso", "belluno", "rovigo", "veneto"],
 }
 _PLACE_RX = [(region, re.compile(r"(?<![a-z])(?:" + "|".join(re.escape(p) for p in names) + r")(?![a-z])")) for region, names in _PLACES.items()]
+# capoluoghi che in italiano sono anche parole comuni («potenza installata», «fermo restando», «lodi», «massa»): contano solo dopo un ente («Camera di commercio di Ancona, Fermo e Macerata»)
+_AFTER_BODY = re.compile(r"(?<![a-z])(?:comun[ei]|provinci[ae]|citta|camera di commercio|cciaa|confindustria|confcommercio|questura|prefettura)(?![a-z])[^.;:()]{0,50}?(?<![a-z])(potenza|fermo|lodi|massa)(?![a-z])")
+_COMMON_WORD_PLACES = {"potenza": "Basilicata", "fermo": "Marche", "lodi": "Lombardia", "massa": "Toscana"}
+# parole che sembrano un territorio e non lo sono: «America Latina», «marche da bollo», e la banca che gestisce il Fondo di garanzia in tutta Italia
+_NOT_PLACES = re.compile(r"america latina|marche (?:da bollo|collettive|e brevetti|e modelli)|marche d'impresa|banca del mezzogiorno")
 
 
 def _fold(text: str) -> str:
@@ -45,23 +50,58 @@ def _fold(text: str) -> str:
 
 # misure il cui nome indica una zona e non una regione. Elenchi ed età dalle pagine ufficiali di Invitalia (lette l'8/12/2026).
 _SOUTH = {"Abruzzo", "Basilicata", "Calabria", "Campania", "Molise", "Puglia", "Sardegna", "Sicilia"}
-_AREAS = [(re.compile(r"resto al sud 2"), _SOUTH), (re.compile(r"centro[\s-]*nord"), set(_PLACES) - _SOUTH)]
+_ZES = _SOUTH | {"Marche", "Umbria"}                          # la ZES unica comprende anche Marche e Umbria (stesso elenco di ``measures.ZES_UNICA``)
+_AREAS = [(re.compile(r"(?:resto|cresci) al sud|decontribuzione sud|mezzogiorno"), _SOUTH), (re.compile(r"(?<![a-z])zes(?![a-z])|zona economica speciale"), _ZES),
+          (re.compile(r"centro[\s-]*nord"), set(_PLACES) - _SOUTH)]
 _UNDER_35 = re.compile(r"resto al sud 2|autoimpiego centro[\s-]*nord")
 
 
 def regions_in(text: str) -> Set[str]:
     """Regioni nominate nel testo, direttamente, con una loro provincia o capoluogo, o con la zona («Centro-Nord»)."""
-    t = re.sub(r"friuli[ -]venezia giulia", " fvg ", _fold(text))           # «Venezia» dentro il nome della regione non è la provincia veneta
+    t = re.sub(r"(?:friuli[^a-z]*)?venezia giulia", " fvg ", _fold(text))   # «Venezia» dentro il nome della regione non è la provincia veneta
+    t = _NOT_PLACES.sub(" ", t)
     found = {region for region, rx in _PLACE_RX if rx.search(t)}
+    rest, m = t, _AFTER_BODY.search(t)
+    while m:                                               # «Comuni di Lodi e Potenza»: si toglie il nome trovato e si ricerca
+        found.add(_COMMON_WORD_PLACES[m.group(1)])
+        rest = rest[:m.start(1)] + rest[m.end(1):]
+        m = _AFTER_BODY.search(rest)
     for rx, area in _AREAS:
         if rx.search(t):
             found |= area
     return found
 
 
+_TAA = "Trentino-Alto Adige"
+_TRENTO = re.compile(r"(?<![a-z])(?:trento|trentino|trentin[aei])(?![a-z])")
+_BOLZANO = re.compile(r"(?<![a-z])(?:bolzano|bozen|alto adige|altoatesin[oaei]|sudtirol\w*)(?![a-z])")
+PROVINCE_NAMES = {"TN": "Trento", "BZ": "Bolzano"}
+
+
+def only_province(text: str) -> Optional[str]:
+    """«TN» o «BZ» se il testo nomina una sola delle due province autonome. Ognuna ha i suoi bandi e le sue regole: quello di Trento non vale a Bolzano,
+    anche se la regione è la stessa. ``None`` se le nomina entrambe, se dice «Trentino-Alto Adige» o se non ne parla."""
+    t = re.sub(r"trentino(?:[\s/-]+(?:alto adige|sudtirol\w*))+", " ", _fold(text))
+    trento, bolzano = bool(_TRENTO.search(t)), bool(_BOLZANO.search(t))
+    return None if trento == bolzano else "TN" if trento else "BZ"
+
+
+def province_gap(text: str, profile: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+    """Per un'impresa del Trentino-Alto Adige: («FAIL» o «UNKNOWN», frase) se il bando è di una sola provincia autonoma e non è la sua, o la sua non si conosce."""
+    only = only_province(text) if profile.get("region") == _TAA else None
+    mine = profile.get("province") if profile.get("province") in PROVINCE_NAMES else None          # una provincia di un'altra regione contraddice la regione: si chiede
+    if only is None or mine == only:
+        return None
+    if not mine:
+        return "UNKNOWN", f"Vale solo per la provincia di {PROVINCE_NAMES[only]}: indica la provincia della tua sede nel profilo."
+    return "FAIL", f"Vale solo per la provincia di {PROVINCE_NAMES[only]}; la tua sede è in provincia di {PROVINCE_NAMES[mine]}."
+
+
 def area_names(regions: List[str]) -> List[str]:
     """«Centro-Nord» o «Mezzogiorno» al posto di una fila di regioni."""
     given = set(regions)
+    if given == _ZES:
+        return ["ZES unica (Mezzogiorno, Marche e Umbria)"]
     if given == _SOUTH:
         return ["Mezzogiorno"]
     if given == set(_PLACES) - _SOUTH:
@@ -82,6 +122,7 @@ SECTOR_LEXICON: List[Dict[str, Any]] = [
      "ateco": ["58", "59", "60", "73", "74", "90", "91", "92", "93", "4761", "4762"]},
     {"label": "sanità e assistenza", "rx": r"sanitari[ao]|socio-?sanitar|ospedal|assistenza sociale|farmacie", "ateco": ["21", "32", "86", "87", "88", "4773", "4774"]},
     {"label": "ricerca industriale e produzione", "rx": r"ricerca industriale|sviluppo sperimentale|\bhorizon\b|\btrl\b|ricerca e sviluppo|ricerca,? sviluppo e innovazione|progetti di ricerca|contratti? di sviluppo|programmi? di sviluppo industriale",
+     "not_rx": r"credito d.?imposta",                       # il credito d'imposta per ricerca e sviluppo spetta a ogni settore: non è un bando per l'industria
      "ateco": _MANUF + ["35", "36", "37", "38", "39", "58", "59", "60", "61", "62", "63", "69", "70", "71", "72", "73", "74", "85", "86", "87", "88"]},
     {"label": "sport", "rx": r"impianti sportivi|natator|oratori|societ[aà] sportive|palestr|\bsport\b", "ateco": ["93", "85"]},
     {"label": "commercio e servizi alla persona", "rx": r"distrett[oi] del commercio|centri commerciali naturali|esercizi commerciali|negozi di vicinato|commercio al dettaglio|botteghe",
@@ -104,12 +145,27 @@ def sector_fails(text: str, ateco: Optional[str]) -> List[str]:
     d = _digits(ateco)
     if not d:
         return []
-    named = [e for e in SECTOR_LEXICON if e["_rx"].search(_fold(text))]
+    folded = _fold(text)
+    named = [e for e in SECTOR_LEXICON if e["_rx"].search(folded) and not (e.get("not_rx") and re.search(e["not_rx"], folded))]
     if not named:
         return []
     if any(d.startswith(p) for e in named for p in e["ateco"]):
         return []
     return [e["label"] for e in named]
+
+
+def ateco_allowed(ateco: Optional[str], codes: List[str]) -> Optional[bool]:
+    """L'attività rientra tra i codici ammessi? None se l'impresa ha scritto solo la divisione («62») e il bando ne ammette una parte («62.01»): si chiede, non si esclude."""
+    mine, allowed = _digits(ateco), [_digits(c) for c in codes if _digits(c)]
+    if not mine or not allowed or any(mine.startswith(c) for c in allowed):
+        return True if mine and allowed else None
+    return None if any(c.startswith(mine) for c in allowed) else False
+
+
+def size_code(profile: Dict[str, Any]) -> Optional[str]:
+    """La dimensione dell'impresa quando è certa. Oltre 50 milioni di fatturato ma con meno di 250 addetti decide il totale dell'attivo: finché non si sa, non si esclude."""
+    size = profile.get("size") or {}
+    return None if size.get("code") == "LARGE" and size.get("provisional") else size.get("code")
 
 
 def applicant_fails(text: str) -> Optional[str]:
@@ -124,7 +180,7 @@ def meta_fails(meta: Dict[str, Any], profile: Dict[str, Any]) -> List[Dict[str, 
     """Esclusioni dalla scheda del catalogo (regioni, soggetti, dimensione, ATECO, settori elencati)."""
     from app.core import catalog_meta
     out: List[Dict[str, str]] = []
-    region, size_code, ateco = profile.get("region"), (profile.get("size") or {}).get("code"), profile.get("ateco_code")
+    region, size, ateco = profile.get("region"), size_code(profile), profile.get("ateco_code")
     if meta.get("official_state") == "CHIUSO":
         out.append({"id": "closed", "label": "Apertura", "detail": "La pagina ufficiale lo indica come chiuso."})
     if meta.get("inv_v") and meta.get("not_a_grant"):
@@ -137,10 +193,10 @@ def meta_fails(meta: Dict[str, Any], profile: Dict[str, Any]) -> List[Dict[str, 
         kinds = []                                            # per chi deve ancora aprire decide new_company_fit
     if kinds and not [k for k in kinds if "impresa" in k and "da costituire" not in k]:
         out.append({"id": "applicant", "label": "Chi può presentare domanda", "detail": f"La scheda ufficiale lo riserva a: {', '.join(meta['applicant_type'][:3])}. Non a un'impresa già costituita."})
-    if catalog_meta._size_ok(meta.get("sizes") or [], size_code) is False:
+    if catalog_meta._size_ok(meta.get("sizes") or [], size) is False:
         out.append({"id": "size", "label": "Dimensione", "detail": f"La scheda ammette solo: {', '.join(meta['sizes'][:3])}."})
     codes = meta.get("ateco_codes") or []
-    if codes and ateco and not any(_digits(ateco).startswith(_digits(c)) for c in codes):
+    if codes and ateco and ateco_allowed(ateco, codes) is False:
         out.append({"id": "ateco", "label": "Settore (ATECO)", "detail": f"La scheda ammette solo i codici {', '.join(codes[:6])}; il tuo è {ateco}."})
     listed = [s for s in (meta.get("sectors") or [])]
     d = _digits(ateco)
@@ -206,6 +262,9 @@ def text_fails(name: str, issuer: str, applicants: str, profile: Dict[str, Any],
     named = regions_in(f"{name} {issuer}")
     if named and region and region not in named:
         out.append({"id": "territory", "label": "Territorio", "detail": f"Bando di {' / '.join(sorted(named))}; la tua sede è in {region}."})
+    gap = province_gap(f"{name} {issuer}", profile)
+    if gap and gap[0] == "FAIL":
+        out.append({"id": "territory", "label": "Territorio", "detail": gap[1]})
     out += locality_fails(name, issuer, meta, profile)
     bad = sector_fails(f"{name} {issuer} {applicants}", ateco)
     if bad:

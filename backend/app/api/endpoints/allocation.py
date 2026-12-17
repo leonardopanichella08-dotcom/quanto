@@ -7,12 +7,13 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import actor_of, client_of, scope_of, require_hq, user_of
 from app.api.endpoints.tokens import not_enough
-from app.core import allocation_budgets, allocation_reality, budget_basis, company_profile, events, funds, llm, tokens, webhooks
+from app.core import allocation_budgets, allocation_reality, budget_basis, company_profile, events, funds, llm, numeri, tokens, webhooks
 from app.core.db import connect
 from app.core.renderer import render_with_grounding
 from app.core.fonte_c import service as fonte_c
 from app.core.allocation_engine import AllocationOptimizerEngine
 from app.models.allocation import AllocationOptimizationRequest, AllocationResponse, ExpenseLine
+from app.core.numeri import Numero
 
 router = APIRouter()
 logger = logging.getLogger("quanto.allocation")
@@ -52,7 +53,7 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
     source = "spese fornite"
     if request.historical_balance_ref is not None:          # spese lette dal bilancio caricato (Fonte C): solo righe sicure o confermate
         try:
-            ex = fonte_c.balance_expenses(request.historical_balance_ref)
+            ex = fonte_c.balance_expenses(request.historical_balance_ref, scope_of(http))          # solo i bilanci di questo studio e di questo lavoro: senza la chiave si leggevano quelli di chiunque
         except KeyError:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bilancio non trovato") from None
         except fonte_c.DocumentError as exc:
@@ -60,7 +61,7 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
         pending = ex["needs_review"] + ex["needs_category"]
         if pending:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={
-                "message": f"{len(pending)} righe del bilancio vanno verificate (lettura incerta o categoria mancante) prima di pianificare", "lines": pending})
+                "message": f"{'1 riga del bilancio va verificata' if len(pending) == 1 else str(len(pending)) + ' righe del bilancio vanno verificate'} (lettura incerta o categoria mancante) prima di pianificare", "lines": pending})
         years = max(1, request.fiscal_year - ex["fiscal_year"]) if ex["fiscal_year"] else 1       # anni da proiettare: la variazione si compone
         growth = {k.value: v for k, v in request.growth_pct.items()}
         request.historical_expenses = [ExpenseLine(item_id=f"EXP-{ln['field_id']}", category=ln["category"],
@@ -81,7 +82,7 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
         if not request.available_funding_lines:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nessuna linea di finanziamento attiva: creala dai bandi (Quartier Generale → Fondi) prima di pianificare")
     if request.de_minimis_residual_eur is None and any(f.de_minimis for f in request.available_funding_lines):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="de_minimis_residual_eur è obbligatorio se almeno un fondo è in regime de minimis")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Almeno un bando è in regime de minimis: indica quanto tetto de minimis resta all'impresa")
     paid = _charge_allocation(http, request)
     try:
         result = AllocationOptimizerEngine.optimize_annual_allocation(request)
@@ -95,7 +96,7 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
     result.summary, result.summary_source = render_with_grounding(ctx, result.summary, llm.get_client())
     run_id = events.save_run("ALLOCATION", None, None, request.model_dump(mode="json"), result.model_dump(mode="json"))
     events.record("allocation.optimize",
-                  f"Piano {result.fiscal_year} da {source}: coperto {result.covered_by_public_funds_eur:,.2f} € su {result.total_gross_expense_eur:,.2f} € ({result.optimization_target.value})",
+                  f"Piano {result.fiscal_year} da {source}: coperto {numeri.it(result.covered_by_public_funds_eur)} € su {numeri.it(result.total_gross_expense_eur)} € ({result.optimization_target.value})",
                   actor=actor_of(http), duration_ms=timer.ms, run_id=run_id,
                   details={"target": result.optimization_target.value, "excluded_funds": result.excluded_funds, "funds_involved": result.funds_involved,
                            "net_cost_to_entity_eur": result.net_cost_to_entity_eur, "solver": result.solver, "status": result.status})
@@ -111,9 +112,9 @@ class FundBody(BaseModel):
     name: Optional[str] = None
     bando_id: Optional[str] = None
     allowed_categories: List[str]
-    coverage_pct: float
+    coverage_pct: Numero
     category_coverage_pct: dict = Field(default_factory=dict)
-    max_total_eur: Optional[float] = None
+    max_total_eur: Optional[Numero] = None
     category_max_share: dict = Field(default_factory=dict)
     de_minimis: bool = False
     excludes: List[str] = Field(default_factory=list)
@@ -126,7 +127,7 @@ class FundBody(BaseModel):
 class DeriveBody(BaseModel):
     bando_id: str
     fiscal_year: int = Field(..., ge=2020, le=2100)
-    max_total_eur: Optional[float] = Field(default=None, gt=0, description="Dotazione massima erogabile all'ente: il bando non la dice, la indica una persona (vuoto = nessun tetto dichiarato)")
+    max_total_eur: Optional[Numero] = Field(default=None, gt=0, description="Dotazione massima erogabile all'ente: il bando non la dice, la indica una persona (vuoto = nessun tetto dichiarato)")
     de_minimis: bool = False
     fund_id: Optional[str] = None
 

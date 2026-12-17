@@ -8,6 +8,8 @@ from app.api.deps import actor_of, scope_of
 from app.core import company_profile as cp
 from app.core import bandi as bandi_core
 from app.core import aids_register, budget_basis, company_facts, de_minimis, events, expense_types, growth_needs, matching, measures, project_ideas, project_types
+from app.core import numeri
+from app.core.numeri import Numero
 
 router = APIRouter()
 
@@ -21,6 +23,10 @@ def _guard(fn, *a, **kw):
     return cp.localize(owner, out) if owner else out            # per società di persone e ditte «bilancio» si legge «dichiarazione dei redditi»
 
 
+def _overview(owner: str) -> dict:
+    return cp.localize(owner, cp.overview(owner))
+
+
 class ProfileBody(BaseModel):
     fields: Dict[str, Any] = Field(..., description="Campi del profilo da salvare; un valore vuoto lo cancella")
 
@@ -31,18 +37,18 @@ class FinancialsBody(BaseModel):
 
 class ForecastBody(BaseModel):
     year: int = Field(..., ge=2020, le=2100)
-    growth: Dict[str, float] = Field(default_factory=dict, description="Variazione annua per categoria o per i ricavi (REVENUE) (0,05 = +5%); ha la precedenza sul modello salvato")
+    growth: Dict[str, Numero] = Field(default_factory=dict, description="Variazione annua per categoria o per i ricavi (REVENUE) (0,05 = +5%); ha la precedenza sul modello salvato")
 
 
 class ForecastTemplateBody(BaseModel):
-    growth: Dict[str, float] = Field(..., description="Variazione annua per categoria di spesa e per i ricavi (REVENUE): 0,05 = +5%, -0,03 = -3%")
+    growth: Dict[str, Numero] = Field(..., description="Variazione annua per categoria di spesa e per i ricavi (REVENUE): 0,05 = +5%, -0,03 = -3%")
     label: str = Field(default="", max_length=80, description="Chi l'ha indicata, per esempio «Cliente», «CFO» o «Studio»")
     note: str = Field(default="", max_length=500)
 
 
 class TemplateBody(BaseModel):
     bando_id: str = Field(..., max_length=64)
-    scale_pct: float = Field(default=100, gt=0, le=100, description="Quota del totale annuale da dedicare al progetto")
+    scale_pct: Numero = Field(default=100, gt=0, le=100, description="Quota del totale annuale da dedicare al progetto")
     fit: bool = Field(default=True, description="Riduci le voci sopra i tetti del bando alla parte ammissibile")
     year: Optional[int] = Field(default=None, ge=2020, le=2100, description="Anno del progetto (default: quello dopo l'ultimo bilancio, dentro la finestra del bando)")
     project_start: Optional[str] = Field(default=None, description="Data di avvio del progetto (AAAA-MM-GG): su ogni voce il controllo 46 verifica la finestra di ammissibilità del bando")
@@ -50,28 +56,28 @@ class TemplateBody(BaseModel):
 
 @router.get("", summary="Il profilo aziendale: dati, bilanci per esercizio, cosa manca e quanto è completo")
 def get_profile(request: Request) -> dict:
-    return cp.overview(scope_of(request))
+    return _overview(scope_of(request))
 
 
 @router.put("", summary="Salva i dati dell'impresa inseriti a mano")
 def put_profile(body: ProfileBody, request: Request) -> dict:
     owner = scope_of(request)
     _guard(cp.update_profile, owner, body.fields, owner)
-    return cp.overview(owner)
+    return _overview(owner)
 
 
 @router.put("/financials/{year}", summary="Salva i dati di un esercizio inseriti a mano")
 def put_financials(year: int, body: FinancialsBody, request: Request) -> dict:
     owner = scope_of(request)
     _guard(cp.update_financials, owner, year, body.values, owner)
-    return cp.overview(owner)
+    return _overview(owner)
 
 
 @router.post("/sync", summary="Rileggi i documenti caricati e aggiorna il profilo (i valori inseriti a mano restano)")
 def sync(request: Request) -> dict:
     owner = scope_of(request)
     changed = cp.sync_from_documents(owner, owner)
-    return {"changed": changed, "profile": cp.overview(owner)}
+    return {"changed": changed, "profile": _overview(owner)}
 
 
 @router.get("/forecast-template", summary="Il modello di previsione salvato dall'utente (percentuali annue di crescita o calo di costi e ricavi)")
@@ -133,7 +139,7 @@ def template(body: TemplateBody, request: Request) -> dict:
         out = _guard(matching.budget_template, owner, body.bando_id, body.scale_pct, body.fit, body.year, body.project_start)
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato") from None
-    events.record("profile.template", f"Bozza di budget per {body.bando_id}: {len(out['cost_items'])} voci, {out['total_eur']:,.2f} €", actor=owner, bando_id=body.bando_id)
+    events.record("profile.template", f"Bozza di budget per {body.bando_id}: {len(out['cost_items'])} voci, {numeri.it(out['total_eur'])} €", actor=owner, bando_id=body.bando_id)
     return out
 
 
@@ -282,7 +288,8 @@ def aids_confirm(body: ConfirmBody, request: Request) -> dict:
 # ------------------------------------------------------------------------------------------------ coerenza tra i documenti, preventivi, soci
 @router.get("/consistency", summary="Controlli di coerenza tra i documenti (IVA e bilancio, libro soci, DURC, visura aiuti, preventivi…)")
 def consistency(request: Request) -> dict:
-    return {"checks": company_facts.consistency(scope_of(request))}
+    owner = scope_of(request)
+    return cp.localize(owner, {"checks": company_facts.consistency(owner)})
 
 
 @router.get("/quotes", summary="I preventivi dei fornitori caricati")

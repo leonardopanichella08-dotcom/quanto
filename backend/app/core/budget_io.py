@@ -13,6 +13,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import ValidationError
 
+from app.core import errori
 from app.core.field_catalog import FIELDS, coerce_value
 from app.models.schemas import CostItemInput
 
@@ -90,6 +91,9 @@ def parse_import(filename: str, data: bytes) -> Dict[str, Any]:
 
     items: List[Dict[str, Any]] = []
     errors: List[Dict[str, Any]] = []
+    seen: Dict[str, int] = {}
+    if len(rows) - 1 > MAX_ROWS:
+        errors.append({"row": MAX_ROWS + 2, "message": f"Il file ha {len(rows) - 1} righe: ho letto le prime {MAX_ROWS}. Dividilo in più file per non perdere le altre"})
     for r_no, row in enumerate(rows[1:MAX_ROWS + 1], start=2):
         first = str(row[0]).strip() if row and row[0] is not None else ""
         if not any(c is not None and str(c).strip() for c in row) or first.startswith(("(", "#")):
@@ -101,9 +105,13 @@ def parse_import(filename: str, data: bytes) -> Dict[str, Any]:
                     v = coerce_value(f, row[idx])
                     if v is not None:
                         raw[f["name"]] = v
-            items.append(CostItemInput.model_validate(raw).model_dump(mode="json", exclude_none=True))
+            item = CostItemInput.model_validate(raw).model_dump(mode="json", exclude_none=True)
+            if item["item_id"] in seen:
+                raise ValueError(f"il codice «{item['item_id']}» è già usato alla riga {seen[item['item_id']]}: ogni voce deve averne uno diverso")
+            seen[item["item_id"]] = r_no
+            items.append(item)
         except ValidationError as exc:
-            errors.append({"row": r_no, "message": "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())})
+            errors.append({"row": r_no, "message": "; ".join(e["msg"] for e in errori.in_italiano(exc.errors()))})
         except ValueError as exc:
             errors.append({"row": r_no, "message": str(exc)})
     return {"items": items, "errors": errors, "rows_read": len(rows) - 1, "ignored_columns": unknown}

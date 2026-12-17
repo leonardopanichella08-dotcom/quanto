@@ -3,7 +3,8 @@ import { Fold, Info } from './ui'
 import TutorialVideo from './TutorialVideo'
 import { AlertTriangle, CheckCircle2, Loader2, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
-import { fmtEur, fmtNum } from '../lib/format'
+import { fmtEur, fmtNum, quanti } from '../lib/format'
+import NumberInput from './NumberInput'
 import { fmtTok } from './Tokens'
 import { flashTo, takePublishRequest } from '../lib/nav'
 import Guide from './Guide'
@@ -210,7 +211,7 @@ export default function Confronto({ validation, client, bando }) {
   const verdict = rec?.status === 'OK' && rec.rules_check?.available ? (rec.rules_check.outcome === 'CONFORME' ? ' Il consiglio rispetta le regole di quota del bando.' : (rec.rules_check.fitted ? ' Il consiglio non rispetta tutte le regole del bando: ho preparato la versione che le rispetta.' : ' Il consiglio non rispetta tutte le regole del bando.')) : ''
   const agent = (
     <AgentBar current="pattern"
-      did={rec?.status === 'OK' ? `Ho cercato budget simili al tuo: ${rec.real_templates} reali${rec.example_templates ? ` e ${rec.example_templates} esempi` : ''} (${rec.basis_label}).` : (rec?.status === 'NO_DATA' ? 'Ho cercato budget simili al tuo ma ce ne sono ancora pochi.' : null)}
+      did={rec?.status === 'OK' ? `Ho cercato budget simili al tuo: ${quanti(rec.real_templates, 'reale', 'reali')}${rec.example_templates ? ` e ${quanti(rec.example_templates, 'esempio', 'esempi')}` : ''} (${rec.basis_label}).` : (rec?.status === 'NO_DATA' ? 'Ho cercato budget simili al tuo ma ce ne sono ancora pochi.' : null)}
       found={rec?.status === 'OK' ? `Fiducia ${rec.confidence.toLowerCase()}.${rec.comparison ? ` Il tuo budget dista il ${fmtNum(rec.comparison.distance * 100, 1)}% dal consiglio.` : ''}${verdict}` : (rec?.status === 'NO_DATA' ? 'Servono almeno 3 budget simili per dare un consiglio: ogni budget che pubblichi lo avvicina.' : null)}
       need={needs.length ? <span className="space-y-1 block">{needs.map((n) => <span key={n} className="block">{n}</span>)}</span> : null}
       busy={saving}
@@ -279,7 +280,7 @@ export default function Confronto({ validation, client, bando }) {
           {sum > 0 && Math.abs(sum - 1) > 0.0005 && <button className="btn" onClick={() => setForm((f) => ({ ...f, shares: Object.fromEntries(Object.entries(draftPct).map(([k, v]) => [k, Math.round((v / sum) * 1000) / 10])) }))}>Porta a 100%</button>}
         </div>
         <div className="grid sm:grid-cols-4 gap-3">
-          {shareMeta.map((m) => <label key={m.key} className="space-y-1"><span className="label">{m.label} %</span><input type="number" step="0.1" min="0" className="field" value={form.shares[m.key] ?? ''} onChange={(e) => setShare(m.key, e.target.value)} /></label>)}
+          {shareMeta.map((m) => <label key={m.key} className="space-y-1"><span className="label">{m.label} %</span><NumberInput min="0" max="100" value={form.shares[m.key] ?? ''} onChange={(e) => setShare(m.key, e.target.value)} /></label>)}
         </div>
         {sum > 0 && <div className="space-y-1.5"><ShareBar shares={draftPct} meta={shareMeta} /><p className={`text-[11px] ${Math.abs(sum - 1) <= 0.0205 ? 'text-ink-2' : 'text-amber-700'}`}>Totale {pct(sum)}{Math.abs(sum - 1) > 0.0205 ? ' — deve fare 100%' : ''}</p></div>}
         {rec?.status === 'OK' && sum > 0 && Math.abs(sum - 1) <= 0.0205 && (
@@ -292,8 +293,8 @@ export default function Confronto({ validation, client, bando }) {
           <button type="button" className="text-xs underline text-ink-2" onClick={() => toggleFold('altri')} aria-expanded={!!fold.altri}>{fold.altri ? 'Nascondi gli altri dati' : 'Aggiungi altri dati (facoltativi: importo, punteggio, regione, nota)'}</button>
           <div className={fold.altri ? 'mt-3 space-y-3' : 'hidden'}>
             <div className="grid sm:grid-cols-3 gap-3">
-              <label className="space-y-1"><span className="label">Importo del budget (€)</span><input type="number" className="field" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} /></label>
-              <label className="space-y-1"><span className="label">Punteggio</span><input type="number" className="field" value={form.score} onChange={(e) => setForm({ ...form, score: e.target.value })} /></label>
+              <label className="space-y-1"><span className="label">Importo del budget (€)</span><NumberInput min="0" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} /></label>
+              <label className="space-y-1"><span className="label">Punteggio</span><NumberInput min="0" value={form.score} onChange={(e) => setForm({ ...form, score: e.target.value })} /></label>
               <label className="space-y-1"><span className="label">Regione</span><input className="field" value={region} onChange={(e) => setRegion(e.target.value)} /></label>
             </div>
             <label className="space-y-1 block"><span className="label">Nota (resta tua)</span><input className="field" maxLength={500} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Per esempio: progetto di meccanizzazione, cofinanziamento 40%" /></label>
@@ -322,7 +323,7 @@ export default function Confronto({ validation, client, bando }) {
       </div>
 
       {learning && (
-        <Fold id="fold-learning" title="Come sta imparando l’algoritmo" summary={`${engine === 'INTERNO' ? 'Motore interno' : 'Motore collettivo'} · ${learning.templates_pool} template reali · ${learning.niches} nicchie · ${learning.bandi} bandi${engine !== 'INTERNO' && learning.examples?.count ? ` · ${learning.examples.count} esempi` : ''}`}
+        <Fold id="fold-learning" title="Come sta imparando l’algoritmo" summary={`${engine === 'INTERNO' ? 'Motore interno' : 'Motore collettivo'} · ${quanti(learning.templates_pool, 'template reale', 'template reali')} · ${learning.niches} nicchie · ${quanti(learning.bandi, 'bando', 'bandi')}${engine !== 'INTERNO' && learning.examples?.count ? ` · ${quanti(learning.examples.count, 'esempio', 'esempi')}` : ''}`}
           open={!!fold.learning} onToggle={() => toggleFold('learning')}>
           <div className="flex flex-wrap gap-x-8 gap-y-2 pt-3">
             {[['Template tuoi', learning.templates_mine], [engine === 'INTERNO' ? 'Nel motore' : 'Nel campione', learning.templates_pool], ['Nicchie', learning.niches], ['Bandi', learning.bandi], ['Ammessi', learning.outcomes.AMMESSO], ...(engine === 'INTERNO' ? [] : [['Esempi', learning.examples?.count || 0]])].map(([l, v]) => (
@@ -331,13 +332,13 @@ export default function Confronto({ validation, client, bando }) {
           </div>
           <p className="text-[11px] text-ink-2 leading-relaxed">{learning.feedback.message} Più template e più esiti inserisci, più il consiglio diventa preciso: si ricalcola da solo a ogni salvataggio.</p>
           {engine !== 'INTERNO' && learning.examples?.count > 0 && (
-            <Info label="Cosa sono gli esempi">{learning.examples.count} budget costruiti sulle regole di {learning.examples.bandi} bandi e verificati con esse ({learning.examples.conformi} conformi, {learning.examples.con_riduzioni} con riduzioni, {learning.examples.non_conformi} non conformi). Non sono budget di aziende reali e non hanno un esito di bando: servono a far partire il consiglio. Pesano la metà e escono dal calcolo quando in un gruppo ci sono {learning.examples.fade_at} template reali.</Info>
+            <Info label="Cosa sono gli esempi">{learning.examples.count} budget costruiti sulle regole di {quanti(learning.examples.bandi, 'bando', 'bandi')} e verificati con esse ({learning.examples.conformi} conformi, {learning.examples.con_riduzioni} con riduzioni, {learning.examples.non_conformi} non conformi). Non sono budget di aziende reali e non hanno un esito di bando: servono a far partire il consiglio. Pesano la metà e escono dal calcolo quando in un gruppo ci sono {quanti(learning.examples.fade_at, 'template reale', 'template reali')}.</Info>
           )}
         </Fold>
       )}
 
       <Fold id="consiglio" title="Il budget consigliato" open={!!fold.consiglio} onToggle={() => toggleFold('consiglio')}
-        summary={rec?.status === 'OK' ? `Fiducia ${rec.confidence.toLowerCase()} · ${rec.real_templates} reali${rec.example_templates ? ` + ${rec.example_templates} esempi` : ''} · ${rec.basis_label}` : rec?.status === 'NO_DATA' ? 'Ancora pochi dati' : (ateco || bandoId ? 'Calcolo…' : 'Scegli nicchia e bando nel riquadro in alto')}>
+        summary={rec?.status === 'OK' ? `Fiducia ${rec.confidence.toLowerCase()} · ${quanti(rec.real_templates, 'reale', 'reali')}${rec.example_templates ? ` + ${quanti(rec.example_templates, 'esempio', 'esempi')}` : ''} · ${rec.basis_label}` : rec?.status === 'NO_DATA' ? 'Ancora pochi dati' : (ateco || bandoId ? 'Calcolo…' : 'Scegli nicchia e bando nel riquadro in alto')}>
         <div className="space-y-4 pt-3">
         <div>
           <p className="text-xs text-ink-2 mt-1">{ateco || bandoId ? <>Per ATECO <span className="font-medium text-ink">{ateco || '—'}</span> e il bando <span className="font-medium text-ink">{bandoId ? bandoName(bandoId) : '—'}</span>.</> : 'Indica il codice ATECO e il bando nel riquadro «Salva il tuo budget» qui sopra.'}</p>
@@ -350,7 +351,7 @@ export default function Confronto({ validation, client, bando }) {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`px-2 py-0.5 text-[11px] font-medium rounded border ${CONF[rec.confidence]}`}>Fiducia {rec.confidence.toLowerCase()}</span>
-              <span className="text-xs text-ink-2">{rec.real_templates} reali{rec.example_templates ? ` + ${rec.example_templates} esempi` : ''} · {rec.basis_label}{rec.wins ? ` · ${rec.wins} ammessi` : ''}{rec.average_total_eur ? ` · budget medio ${fmtEur(rec.average_total_eur)}` : ''}</span>
+              <span className="text-xs text-ink-2">{quanti(rec.real_templates, 'reale', 'reali')}{rec.example_templates ? ` + ${quanti(rec.example_templates, 'esempio', 'esempi')}` : ''} · {rec.basis_label}{rec.wins ? ` · ${rec.wins} ammessi` : ''}{rec.average_total_eur ? ` · budget medio ${fmtEur(rec.average_total_eur)}` : ''}</span>
             </div>
             <ShareBar shares={rec.recommended} meta={shareMeta} height="h-7" />
             <Legend meta={shareMeta} />
@@ -372,16 +373,16 @@ export default function Confronto({ validation, client, bando }) {
       </Fold>
 
       <Fold id="fold-mappa" title="Mappa: quali nicchie partecipano a quali bandi" open={!!fold.mappa} onToggle={() => toggleFold('mappa')}
-        summary={niches.length ? `${niches.length} nicchie · ${niches.reduce((a, n) => a + n.bandi.length, 0)} bandi` : 'Nessun template ancora'}>
+        summary={niches.length ? `${niches.length} nicchie · ${quanti(niches.reduce((a, n) => a + n.bandi.length, 0), 'bando', 'bandi')}` : 'Nessun template ancora'}>
         <div className="space-y-3 pt-3">
         <Info label="Come funziona">Per ogni nicchia, i bandi scelti con la ripartizione media del budget e quanti sono stati ammessi. Clicca un bando per vedere il consiglio.</Info>
         {niches.length === 0 && <p className="text-xs text-mute">Nessun template ancora: salvane uno qui sopra e la mappa si costruisce.</p>}
         {niches.map((n) => (
           <div key={n.division} className="rounded-2xl border border-line bg-field p-4 space-y-2">
-            <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold text-ink">{n.niche}</span><span className="text-xs text-mute">{n.templates} template{n.examples ? ` + ${n.examples} esempi` : ''} · {n.wins} ammessi</span></div>
+            <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold text-ink">{n.niche}</span><span className="text-xs text-mute">{n.templates} template{n.examples ? ` + ${quanti(n.examples, 'esempio', 'esempi')}` : ''} · {n.wins} ammessi</span></div>
             {n.bandi.map((b) => (
               <button key={b.bando_id} className="w-full text-left space-y-1 hover:bg-white/60 rounded-lg p-1.5" onClick={() => { setAteco(n.division); setBandoId(b.bando_id); setFold((f) => ({ ...f, consiglio: true })); setTimeout(() => document.getElementById('consiglio')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120) }}>
-                <div className="flex flex-wrap justify-between gap-2 text-xs"><span className="text-ink-2 min-w-0 break-words">{b.bando_name}</span><span className="text-mute">{b.templates} template{b.examples ? ` + ${b.examples} esempi` : ''} · {b.submitted} presentati · {b.wins} ammessi{b.regions.length ? ` · ${b.regions.join(', ')}` : ''}</span></div>
+                <div className="flex flex-wrap justify-between gap-2 text-xs"><span className="text-ink-2 min-w-0 break-words">{b.bando_name}</span><span className="text-mute">{b.templates} template{b.examples ? ` + ${quanti(b.examples, 'esempio', 'esempi')}` : ''} · {b.submitted} presentati · {b.wins} ammessi{b.regions.length ? ` · ${b.regions.join(', ')}` : ''}</span></div>
                 <ShareBar shares={b.shares} meta={shareMeta} height="h-3" />
               </button>
             ))}

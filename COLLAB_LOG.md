@@ -10,6 +10,14 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-16 · Campagna di 1.000 prove su 3.000 utenti simulati, e correzione di ciò che ha trovato
+- `backend/tests/campagna/` (10 blocchi da 100, `LEGGIMI.md`), lavoro di CI a parte; le prove ordinarie girano con `--ignore=tests/campagna`.
+- **Sicurezza**: l'Allocazione leggeva il bilancio di un altro studio conoscendone il codice (`fonte_c.balance_expenses(ref, scope)`); formule nei CSV; controllo del titolare sui lavori periodici; corpi JSON scritti male → 4xx (`core/json_guard.py`, `errori.py`); al massimo 20 iscrizioni all'ora dalla stessa rete (migrazione 30, `access.count_signup`); Verifica del registro incrementale (`registry._CHECKPOINT`); pagine caricate a parte (`LazyPage.jsx`, primo caricamento 473 KB).
+- **Registro**: voce per codice di progetto **e** studio. Migrazione 29 (`anchors.project_ref`, `studio_ref`); le voci di prima restano valide. La Verifica dice se il motore è cambiato dopo la registrazione.
+- **Numeri**: `core/numeri.py` e `frontend/src/lib/numero.js` leggono «85.000» allo stesso modo; importi nelle pagine con `components/NumberInput.jsx`, mai `type="number"`. Plurali con `numeri.quanti` / `format.quanti`.
+- **Regole**: de minimis per settore (50.000 € agricoltura, 30.000 € pesca), apprendisti, occasionali, IVA indetraibile, DURC, Decontribuzione Sud (circolare INPS 32/2025), Trento e Bolzano come due territori, numeri a parole nella Candidatura, ordine delle voci, persone una volta sola per budget.
+- **Pagine**: `frontend/src/lib/address.js`, ogni pagina ha un indirizzo e «indietro» funziona. Manuale §33-35.
+
 ### 2026-12-16 · Riassunto e dossier si generano da soli, anche nella Guida
 - `core/documents.py` li costruisce al download da `docs/` + manuale + numeri vivi (solo catalogo e codice); rotte `/documents` (tutti) e `/hq/files` (titolare); font DejaVu nel repository. Manuale §32.
 - CI `manuale-aggiornato`: se cambia `backend/app/core` senza un capitolo nel manuale, errore (`[senza manuale]` nel commit per le modifiche senza effetti).

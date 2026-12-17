@@ -10,8 +10,8 @@ import { BarList, Big, ChartTitle, LineChart, Pills } from './charts'
 const VIEWS = [['overview', 'Panoramica'], ['posts', 'Post'], ['campaigns', 'Campagne'], ['accounts', 'Account LinkedIn']]
 const STATE = { BOZZA: 'Bozza', DA_APPROVARE: 'Da approvare', APPROVATO: 'Approvato', PROGRAMMATO: 'Programmato', PUBBLICATO: 'Pubblicato', ERRORE: 'Errore' }
 const CSTATE = { BOZZA: 'Bozza', ATTIVA: 'Attiva', IN_PAUSA: 'In pausa', CONCLUSA: 'Conclusa' }
-const eur = (n) => (n == null ? '—' : `${Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`)
-const num = (n) => (n == null ? '—' : Number(n).toLocaleString('it-IT'))
+const eur = (n) => (n == null ? '—' : `${Number(n).toLocaleString('it-IT', { useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`)
+const num = (n) => (n == null ? '—' : Number(n).toLocaleString('it-IT', { useGrouping: 'always' }))
 const Err = ({ e }) => (e ? <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 text-xs">{e}</div> : null)
 
 function Overview({ days, setDays }) {

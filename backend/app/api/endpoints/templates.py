@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import actor_of, client_of, user_of
 from app.core import template_learning as tl, tokens
+from app.core.numeri import Numero
 
 router = APIRouter()
 
@@ -15,10 +16,10 @@ class TemplateBody(BaseModel):
 
     ateco_code: str = Field(..., max_length=12, description="Codice ATECO dell'azienda: la nicchia")
     bando_id: str = Field(..., max_length=80, description="Il bando scelto")
-    shares: Dict[str, float] = Field(..., description="Ripartizione del budget del progetto (quote da 0 a 1 o in %, somma 100%)")
+    shares: Dict[str, Numero] = Field(..., description="Ripartizione del budget del progetto (quote da 0 a 1 o in %, somma 100%)")
     outcome: str = Field(default="BOZZA", description="BOZZA, PRESENTATO, AMMESSO, NON_AMMESSO")
-    score: Optional[float] = Field(default=None, ge=0, le=1000)
-    total_eur: Optional[float] = Field(default=None, gt=0)
+    score: Optional[Numero] = Field(default=None, ge=0, le=1000)
+    total_eur: Optional[Numero] = Field(default=None, gt=0)
     company_size: Optional[str] = Field(default=None, max_length=20)
     region: Optional[str] = Field(default=None, max_length=40)
     note: str = Field(default="", max_length=500)
@@ -29,10 +30,10 @@ class TemplatePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     outcome: Optional[str] = None
-    score: Optional[float] = Field(default=None, ge=0, le=1000)
-    total_eur: Optional[float] = Field(default=None, gt=0)
+    score: Optional[Numero] = Field(default=None, ge=0, le=1000)
+    total_eur: Optional[Numero] = Field(default=None, gt=0)
     note: Optional[str] = Field(default=None, max_length=500)
-    shares: Optional[Dict[str, float]] = None
+    shares: Optional[Dict[str, Numero]] = None
     shared: Optional[bool] = None
 
 
@@ -41,7 +42,7 @@ class RecommendBody(BaseModel):
 
     ateco_code: Optional[str] = Field(default=None, max_length=12)
     bando_id: Optional[str] = Field(default=None, max_length=80)
-    draft: Optional[Dict[str, float]] = Field(default=None, description="Il tuo budget bozza da confrontare con il consiglio")
+    draft: Optional[Dict[str, Numero]] = Field(default=None, description="Il tuo budget bozza da confrontare con il consiglio")
     engine: str = Field(default="COLLETTIVO", description="COLLETTIVO (tutti i template) o INTERNO (solo quelli del tuo studio)")
 
 
