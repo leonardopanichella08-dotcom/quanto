@@ -94,7 +94,7 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
            "net_cost_to_entity_eur": result.net_cost_to_entity_eur, "coverage_percentage": result.overall_coverage_percentage,
            "funds_involved": result.funds_involved, "items_covered": result.items_covered, "items_total": len(result.allocation_plan)}
     result.summary, result.summary_source = render_with_grounding(ctx, result.summary, llm.get_client())
-    run_id = events.save_run("ALLOCATION", None, None, request.model_dump(mode="json"), result.model_dump(mode="json"))
+    run_id = events.save_run("ALLOCATION", None, None, request.model_dump(mode="json"), result.model_dump(mode="json"), owner=events.owner_ref(scope_of(http)))
     events.record("allocation.optimize",
                   f"Piano {result.fiscal_year} da {source}: coperto {numeri.it(result.covered_by_public_funds_eur)} € su {numeri.it(result.total_gross_expense_eur)} € ({result.optimization_target.value})",
                   actor=actor_of(http), duration_ms=timer.ms, run_id=run_id,

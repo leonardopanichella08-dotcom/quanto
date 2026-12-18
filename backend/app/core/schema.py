@@ -781,6 +781,12 @@ CREATE INDEX signup_hits_network ON signup_hits (network, at);
 ALTER TABLE signup_hits ENABLE ROW LEVEL SECURITY;
 """
 
+# Il codice di progetto lo sceglie lo studio («PRJ-2026-001»): due studi possono usare lo stesso. Ogni esecuzione dice di chi è. Quelle di prima restano senza proprietario.
+_RUNS_OWNER = """
+ALTER TABLE runs ADD COLUMN owner TEXT;
+CREATE INDEX runs_owner_project ON runs (owner, project_id, id);
+"""
+
 MIGRATIONS: List[Tuple[int, str, str]] = [
     (1, "init", _INIT),
     (2, "fonte_b", _FONTE_B),
@@ -812,4 +818,5 @@ MIGRATIONS: List[Tuple[int, str, str]] = [
     (28, "open_signup", _OPEN_SIGNUP),
     (29, "registry_scope", _REGISTRY_SCOPE),
     (30, "signup_hits", _SIGNUP_HITS),
+    (31, "runs_owner", _RUNS_OWNER),
 ]

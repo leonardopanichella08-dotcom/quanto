@@ -2,8 +2,9 @@ name: Lavori notturni
 run-name: "lavori notturni del catalogo"
 
 # Prima li lanciava Vercel Cron (vercel.json). Ora li chiede GitHub al server su Google Cloud Run.
-# Servono: il segreto CRON_SECRET (lo stesso valore del server) e la variabile QUANTO_URL (indirizzo del sito, senza / finale).
-# Orari in UTC, uguali a prima.
+# Serve il segreto CRON_SECRET (lo stesso valore del server). La variabile QUANTO_URL è facoltativa: senza, si usa l'indirizzo scritto qui sotto.
+# Se manca il segreto il lavoro FALLISCE, così GitHub avvisa: fino al 18/12/2026 risultava riuscito anche se non partiva.
+# Orari in UTC.
 
 on:
   schedule:
@@ -11,12 +12,13 @@ on:
     - cron: "30 3 * * *"    # fonti ufficiali e schede
     - cron: "0 4 * * *"     # controllo notturno
     - cron: "0 5 * * *"     # secondo controllo
+    - cron: "20 5-19 * * *" # post di LinkedIn già approvati e programmati: una volta l'ora, di giorno
   workflow_dispatch:
     inputs:
       lavoro:
         description: "Quale lavoro lanciare"
         type: choice
-        options: [catalog-refresh, catalog-describe, catalog-check, catalog-check-2]
+        options: [catalog-refresh, catalog-describe, catalog-check, catalog-check-2, marketing]
         default: catalog-refresh
 
 concurrency:
@@ -30,7 +32,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      QUANTO_URL: ${{ vars.QUANTO_URL }}
+      QUANTO_URL: ${{ vars.QUANTO_URL || 'https://quanto-641224983400.europe-west1.run.app' }}
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
       ORARIO: ${{ github.event.schedule }}
       SCELTO: ${{ inputs.lavoro }}
@@ -42,8 +44,12 @@ jobs:
             "30 3 * * *") LAVORO=catalog-describe ;;
             "0 4 * * *")  LAVORO=catalog-check ;;
             "0 5 * * *")  LAVORO=catalog-check-2 ;;
+            "20 5-19 * * *") LAVORO=marketing ;;
             *)            LAVORO="$SCELTO" ;;
           esac
-          if [ -z "$QUANTO_URL" ] || [ -z "$CRON_SECRET" ]; then echo "::warning::Mancano QUANTO_URL o CRON_SECRET nelle impostazioni del repository: lavoro saltato"; exit 0; fi
+          if [ -z "$CRON_SECRET" ]; then
+            if [ "$LAVORO" = marketing ]; then echo "::warning::Manca CRON_SECRET: post non controllati"; exit 0; fi   # una volta l'ora: basta l'avviso dei lavori della notte
+            echo "::error::Manca il segreto CRON_SECRET (Settings → Secrets and variables → Actions): il lavoro non è partito"; exit 1
+          fi
           echo "Lavoro: $LAVORO"
           printf 'header = "Authorization: Bearer %s"\n' "$CRON_SECRET" | curl --fail-with-body --silent --show-error --max-time 300 -K - "$QUANTO_URL/api/v2/cron/$LAVORO"

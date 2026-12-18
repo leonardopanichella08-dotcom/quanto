@@ -255,6 +255,7 @@ def collect(bando_id: str, budget_s: float = 40.0, actor: str = "sistema") -> Di
         if not b:
             raise LookupError(bando_id)
         stored = conn.execute("SELECT sha256, name, url, text FROM bando_sources WHERE bando_id=?", (bando_id,)).fetchall()
+    stored = [s for s in stored if not s["url"] or official_sources.is_official_for(s["url"], dict(b))]      # i moduli si cercano solo sui siti degli enti
     known = {research.normalize_url(s["url"]) for s in stored if s["url"]}
     pages = [u for u in dict.fromkeys([b["source_url"], *[s["url"] for s in stored if s["url"] and not _EXT.search(s["url"])]]) if u][:4]
     cands: List[Dict[str, Any]] = []

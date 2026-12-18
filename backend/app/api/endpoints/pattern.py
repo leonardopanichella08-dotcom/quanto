@@ -14,7 +14,7 @@ router = APIRouter()
 
 class ImportBody(BaseModel):
     filename: str = Field(..., max_length=200)
-    content_base64: str
+    content_base64: str = Field(..., max_length=3_000_000)
 
 
 def _caps(bando_id):

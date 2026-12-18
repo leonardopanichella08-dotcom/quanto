@@ -49,9 +49,22 @@ OFFICIAL_SUFFIXES = (
     # agenzie nazionali e ministeri con dominio proprio
     "erasmusplus.it", "agenziagiovani.it", "indire.it", "eurodesk.it", "gse.it", "enea.it", "inail.it", "esteri.it", "ice.it", "istruzione.it", "difesa.it",
     "giustizia.it", "reterurale.it", "agea.gov.it", "opencoesione.gov.it", "italiadomani.gov.it", "cordis.europa.eu", "eib.org", "eif.org", "acn.gov.it",
-    "fondimpresa.it", "fondoforte.it", "for.med.it", "formazienda.it", "sviluppoitalia.it", "confidi.eu", "artigiancassa.it", "bancaditalia.it",
+    "fondimpresa.it", "fondoforte.it", "for.med.it", "formazienda.it", "artigiancassa.it",
 )
-_OFFICIAL_RE = re.compile(r"(^|\.)(regione|comune|provincia|cittametropolitana)\.[a-z0-9\-]+\.it$|(^|\.)regione\.[a-z\-]+\.it$")
+# «regione.», «comune.», «provincia.» davanti a un dominio non bastano: «regione.un-nome-qualsiasi.it» lo può registrare chiunque. Valgono solo i nomi veri di regioni, province e capoluoghi.
+# I siti degli altri comuni contano se li indica una fonte ufficiale (``official_sources.is_official_for``).
+_REGIONI = ("abruzzo basilicata calabria campania emilia-romagna emiliaromagna fvg friuliveneziagiulia friuli-venezia-giulia lazio liguria lombardia marche molise piemonte puglia sardegna sicilia "
+            "siciliana toscana taa trentino-alto-adige trentinoaltoadige trentino umbria vda valledaosta valle-daosta veneto")
+_PROVINCE = ("agrigento alessandria ancona aosta arezzo ascolipiceno ascoli-piceno ap asti avellino bari barletta andria trani barletta-andria-trani belluno benevento bergamo biella bologna bolzano brescia "
+             "brindisi cagliari caltanissetta campobasso caserta catania catanzaro chieti como cosenza cremona crotone cuneo enna fermo ferrara firenze foggia forli cesena forli-cesena frosinone genova gorizia "
+             "grosseto imperia isernia laspezia la-spezia laquila l-aquila latina lecce lecco livorno lodi lucca macerata mantova massa carrara massa-carrara massacarrara matera messina milano modena monza "
+             "monzabrianza monza-brianza napoli novara nuoro oristano padova palermo parma pavia perugia pesaro urbino pesarourbino pesaro-urbino pescara piacenza pisa pistoia pordenone potenza prato ragusa "
+             "ravenna reggio-calabria reggiocalabria reggio-emilia reggioemilia reggionellemilia rieti rimini roma rovigo salerno sassari savona siena siracusa sondrio sudsardegna taranto teramo terni torino "
+             "trapani trento treviso trieste udine varese venezia verbania vco vercelli verona vibovalentia vibo-valentia vicenza viterbo")
+_SIGLE = ("ag al an ao ap aq ar at av ba bg bi bl bn bo br bs bt bz ca cb ce ch cl cn co cr cs ct cz en fc fe fg fi fm fr ge go gr im is kr lc le li lo lt lu mb mc me mi mn mo ms mt na no nu or pa pc pd pe "
+          "pg pi pn po pr pt pu pv pz ra rc re rg ri rm rn ro sa si so sp sr ss su sv ta te tn to tp tr ts tv ud va vb vc ve vi vr vt vv")
+_alt = lambda nomi: "|".join(re.escape(n) for n in sorted(set(nomi.split()), key=len, reverse=True))      # noqa: E731
+_OFFICIAL_RE = re.compile(rf"(?:^|\.)(?:regione\.(?:{_alt(_REGIONI)})|(?:comune|provincia|cittametropolitana)\.(?:(?:{_alt(_PROVINCE)})(?:\.(?:{_alt(_SIGLE)}))?|{_alt(_SIGLE)}))\.it$")
 STOPWORDS = {"il", "lo", "la", "le", "gli", "un", "una", "di", "del", "della", "dei", "delle", "al", "alla", "ai", "alle", "per", "con", "in", "su", "the", "and", "bando", "avviso"}
 
 

@@ -10,6 +10,13 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-18 · Permessi delle parti in comune, solo fonti ufficiali, lavori notturni, misure INPS rilette
+- **Permessi**: le rotte di `ingestion` sono del titolare; la scheda di un bando non mostra calcoli e documenti di altri studi (`bandi.for_studio`); `_same_as_last` guarda solo lo stesso studio (migrazione 31, `runs.owner`); limiti orari in `core/limits.py`. `tests/test_permessi.py` prova ogni rotta con cinque tipi di utente e `tests/permessi_rotte.txt` dichiara a chi è aperta: **una rotta nuova va aggiunta lì**, altrimenti la prova fallisce.
+- **Fonti**: regole solo da indirizzi ufficiali (`official_sources.is_official_for`) e da documenti che parlano di quel bando (`pipeline.refusal`). `core/rules_guard.py` ripassa le regole già salvate all'avvio e ogni notte e rimette in revisione quelle che non potevano esserci (`QUANTO_RULES_GUARD=0` lo spegne).
+- **Lavori notturni**: senza `CRON_SECRET` il lavoro fallisce invece di risultare riuscito; ogni giro lascia `cron.run`, letto in Sistema → Salute; post di LinkedIn programmati ogni ora.
+- **Misure**: circolari INPS 55, 56, 57, 72 lette per intero; Bonus Donne a 800 € secondo la residenza della lavoratrice (`home_zes`), non la sede dell'impresa. Da rileggere con la legge di bilancio 2027.
+- **Documenti**: dossier e manuale allineati al codice (affinità, Fonte B, cinque voci del Quartier Generale, sette attività dell'assistente). Indirizzo pubblico: quantoeu.it. Manuale §37-38.
+
 ### 2026-12-18 · I budget salvati si rifanno da soli quando cambiano le regole di calcolo
 - `core/budget_refresh.py`: stessi valori, tabelle di allora; all'avvio del server (thread), all'apertura del lavoro e nel controllo notturno, una volta per `engine_version`. I certificati non si toccano. Esito in HQ → Sistema → Salute. Nei test è spento (`QUANTO_BUDGET_REFRESH=0`). Manuale §36.
 

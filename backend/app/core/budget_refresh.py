@@ -107,7 +107,7 @@ def refresh_registered(merkle_root: str) -> str:
     with connect() as conn:
         if conn.execute("SELECT 1 FROM runs WHERE kind='VALIDATE' AND project_id=? AND merkle_root=?", (r["project_id"], new["merkle_root"])).fetchone():
             return "cambiato"                                               # già rifatto da un altro server o in un giro interrotto
-    run_id = events.save_run("VALIDATE", r["project_id"], r["bando_id"], request, new, new["merkle_root"])
+    run_id = events.save_run("VALIDATE", r["project_id"], r["bando_id"], request, new, new["merkle_root"], owner=r["owner"])
     events.record("budget.refreshed", "Budget certificato rifatto con le regole di oggi: il certificato di allora resta nel registro", project_id=r["project_id"], bando_id=r["bando_id"],
                   actor="system", run_id=run_id, details={**diff, "certified_root": "0x" + merkle_root, "merkle_root": new["merkle_root"]})
     return "cambiato"

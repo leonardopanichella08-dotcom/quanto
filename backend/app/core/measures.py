@@ -3,8 +3,8 @@
 Un commercialista che segue società di persone, ditte individuali e piccole srl non ha bisogno solo di bandi: per far crescere l'impresa assumere costa, e parte del costo si
 recupera con strumenti che non passano da un bando (un esonero INPS) o passano da un bando della Regione (un tirocinio rimborsato). Qui stanno tutti, in un solo posto, con le stesse regole di sempre:
 
-- **ogni numero ha la sua fonte e il suo grado di verifica**: ``verified`` dice se la regola è stata letta su una fonte secondaria ("SECONDARIA": circolari INPS riportate dalla stampa
-  specializzata, da confermare sul sito INPS prima di presentare la domanda) o se è solo una famiglia di misure di cui i parametri cambiano per Regione ("DA_VERIFICARE");
+- **ogni numero ha la sua fonte e il suo grado di verifica**: ``verified`` dice se la regola è stata letta sul testo dell'ente ("CIRCOLARE"), su una fonte secondaria ("SECONDARIA": riportata
+  dalla stampa specializzata, da confermare sul sito dell'ente prima di presentare la domanda) o se è solo una famiglia di misure di cui i parametri cambiano per Regione ("DA_VERIFICARE");
 - **nessun importo è inventato**: per le misure regionali non c'è un importo, c'è il modo di trovarle nel catalogo e le condizioni generali; i parametri stanno nel bando della Regione;
 - **le regole sull'impresa si controllano da sole sui dati del profilo** (regione, dipendenti, DURC, tipo di impresa); quelle sul lavoratore si mostrano come «chi assumere»: è la scelta
   del datore, non un dato che l'impresa ha già;
@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional
 
 from app.core import numeri
 
-VERIFIED_ON = "2026-10-24"
+VERIFIED_ON = "2026-12-18"      # misure nazionali rilette sui testi INPS (circolari 55, 56, 57 e 72 del 2026, pagina INPS sulla 82) e sulla circolare 1/E/2025 delle Entrate
 STALE_DAYS = 45             # oltre questi giorni dall'ultimo controllo le circolari potrebbero essere cambiate: lo si dice
 #: Le otto regioni della legge 207/2024, comma 406. Marche e Umbria sono entrate dopo nella ZES unica: per loro la decontribuzione resta da verificare, non si dà per certa.
 SUD = {"Abruzzo", "Basilicata", "Calabria", "Campania", "Molise", "Puglia", "Sardegna", "Sicilia"}
@@ -34,56 +34,83 @@ FAMILIES = [
     {"id": "NUOVE_IMPRESE", "label": "Nuove imprese e autoimpiego", "text": "Misure per chi sta per costituire un'impresa o l'ha costituita da poco: giovani, donne, disoccupati.", "no_project": False},
 ]
 
-# Condizioni sull'impresa uguali per tutti gli esoneri 2026 (circolari INPS 55, 56 e 57 del 14 maggio 2026, riportate da stampa specializzata)
+_INPS = "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2026/"
+# Condizioni sull'impresa uguali per gli esoneri del d.l. 62/2026, dal testo delle circolari INPS 55, 56, 57 e 72 del 2026
+NO_DISMISSALS = ("Nessun licenziamento collettivo o per giustificato motivo oggettivo nella stessa unità produttiva nei 6 mesi prima. Nei 6 mesi dopo non si può licenziare per lo stesso motivo "
+                 "chi è stato assunto, né chi ha la stessa qualifica in quella sede: l'INPS revoca l'esonero e recupera quanto già goduto.")
+SIISL = ("Dal 1° dicembre 2026 la posizione va pubblicata sul portale SIISL (messaggio INPS n. 3661 del 10 novembre 2026, letto su fonti secondarie): se la si pubblica dopo l'assunzione, l'esonero parte da quel mese. "
+         "Si parla di un rinvio: controllare prima di assumere.")
 COMMON_COMPANY = [
-    "Datore di lavoro privato (esclusa la pubblica amministrazione).",
+    "Datore di lavoro privato (esclusa la pubblica amministrazione), anche agricolo.",
     "DURC regolare e rispetto del contratto collettivo e delle norme su lavoro e sicurezza.",
     "Incremento occupazionale netto (in unità di lavoro annue) rispetto alla media dei dodici mesi prima.",
-    "Nessun licenziamento per giustificato motivo oggettivo o collettivo nei 6 mesi prima e dopo l'assunzione (altrimenti l'esonero si recupera).",
+    NO_DISMISSALS,
     "Retribuzione non inferiore a quella dei contratti collettivi più rappresentativi.",
+    SIISL,
 ]
 COMMON_AID = "È un aiuto di Stato (Reg. UE 651/2014): non supera il 50% del costo salariale, si registra nel Registro nazionale aiuti, sono escluse le imprese in difficoltà."
-EXCLUSIVE = "Non cumulabile con gli altri esoneri sul costo del lavoro, con la Decontribuzione Sud, con l'incentivo per i disabili né con l'incentivo NASpI; compatibile con la maggiorazione del costo deducibile per nuove assunzioni (l. 207/2024, commi 399-400)."
+EXCLUSIVE = ("Non cumulabile con gli altri esoneri sul costo del lavoro, con la Decontribuzione Sud, con l'incentivo per i disabili né con l'incentivo NASpI; "
+             "compatibile con la maggiorazione del costo deducibile per nuove assunzioni (l. 207/2024, commi 399-400) e con l'1% della parità di genere.")
+NEXT_YEAR = "La manovra in discussione in Parlamento propone di prorogarla al 2027. Al 18 dicembre 2026 non è legge: per le assunzioni dopo il 31/12/2026 QUANTO non conta nulla."
+ZES_TEXT = "Abruzzo, Molise, Campania, Basilicata, Sicilia, Puglia, Calabria, Sardegna, Marche, Umbria"
 
 MEASURES: List[Dict[str, Any]] = [
     {"id": "BONUS_GIOVANI_2026", "family": "ESONERI_INPS", "name": "Bonus Giovani 2026", "group": "ESONERI_2026",
      "tagline": "Esonero del 100% dei contributi del datore per assumere un under 35 a tempo indeterminato.",
-     "worker": ["Meno di 35 anni alla data dell'assunzione (fino a 34 anni e 364 giorni).", "Senza impiego regolarmente retribuito da almeno 6, 12 o 24 mesi secondo la categoria di svantaggio (24 mesi: «molto svantaggiato»)."],
-     "contract": "Tempo indeterminato, anche in somministrazione. Esclusi tempo determinato, apprendistato, intermittente, occasionale, domestico.",
+     "worker": ["Meno di 35 anni alla data dell'assunzione (fino a 34 anni e 364 giorni).",
+                "24 mesi di esonero: senza impiego regolarmente retribuito da almeno 24 mesi; oppure da almeno 12 se senza diploma, adulto solo con persone a carico, in un settore con forte disparità di genere o di minoranza etnica.",
+                "12 mesi di esonero: senza impiego da almeno 6 mesi; oppure tra 15 e 24 anni, o in una delle categorie qui sopra, anche senza i 6 mesi."],
+     "contract": "Tempo indeterminato, anche part-time o in somministrazione. Esclusi tempo determinato, trasformazioni di un contratto a termine, apprendistato, intermittente, domestico.",
      "period": "Assunzioni dal 1° gennaio al 31 dicembre 2026.", "valid_to": "2026-12-31",
-     "cap_month_eur": 500, "cap_month_zes_eur": 650, "months": {"MOLTO_SVANTAGGIATO": 24, "SVANTAGGIATO": 12}, "worker_rule": {"age_max": 34, "min_unemployed_months": 6},
-     "company": COMMON_COMPANY, "aid": COMMON_AID, "cumulation": EXCLUSIVE,
-     "how": "Domanda online sul Portale delle Agevolazioni INPS (ex DiResCo) prima dell'assunzione; poi la comunicazione obbligatoria entro 10 giorni dall'avviso dell'INPS.",
-     "source": {"label": "Circolare INPS n. 55 del 14 maggio 2026 (d.l. 62/2026, art. 2)", "url": None}, "verified": "SECONDARIA"},
+     "cap_month_eur": 500, "cap_month_zes_eur": 650, "zes_by": "WORKPLACE", "months": {"MOLTO_SVANTAGGIATO": 24, "SVANTAGGIATO": 12},
+     "worker_rule": {"age_max": 34, "min_unemployed_months": 6, "or_category": "se ha tra 15 e 24 anni, o è senza diploma, o vive solo con persone a carico",
+                     "longer": "Con almeno 12 mesi senza impiego i mesi diventano 24 se è senza diploma, o vive solo con persone a carico."},
+     "company": COMMON_COMPANY, "aid": COMMON_AID, "cumulation": EXCLUSIVE, "note": "I 650 € valgono per chi lavora in una sede della ZES unica. " + NEXT_YEAR,
+     "how": "Domanda online sul Portale delle Agevolazioni INPS (ex DiResCo), sezione «Bonus giovani 2026» (messaggio INPS n. 1966 dell'11 giugno 2026).",
+     "source": {"label": "Circolare INPS n. 55 del 14 maggio 2026 (d.l. 62/2026, art. 2)", "url": _INPS + "05/Circolare_15258/Allegati/16770_Circolare-numero-55-del-14-05-2026.pdf"}, "verified": "CIRCOLARE"},
     {"id": "BONUS_DONNE_2026", "family": "ESONERI_INPS", "name": "Bonus Donne 2026", "group": "ESONERI_2026",
      "tagline": "Esonero del 100% dei contributi del datore per assumere una donna svantaggiata a tempo indeterminato, a ogni età.",
-     "worker": ["Donna, senza limiti di età.", "Senza impiego regolarmente retribuito da almeno 6, 12 o 24 mesi secondo la categoria di svantaggio."],
-     "contract": "Tempo indeterminato.", "period": "Assunzioni dal 1° gennaio al 31 dicembre 2026.", "valid_to": "2026-12-31",
-     "cap_month_eur": 650, "cap_month_zes_eur": 800, "months": {"MOLTO_SVANTAGGIATO": 24, "SVANTAGGIATO": 12}, "worker_rule": {"gender": "F", "min_unemployed_months": 6},
-     "company": COMMON_COMPANY, "aid": COMMON_AID, "cumulation": EXCLUSIVE,
-     "how": "Domanda online sul Portale delle Agevolazioni INPS prima dell'assunzione (messaggi INPS sulle domande dall'11 giugno 2026).",
-     "source": {"label": "Circolare INPS n. 57 del 14 maggio 2026", "url": None}, "verified": "SECONDARIA"},
+     "worker": ["Donna, senza limiti di età.",
+                "24 mesi di esonero: senza impiego regolarmente retribuito da almeno 24 mesi; oppure da almeno 12 se ha tra 15 e 24 anni o più di 50, è senza diploma, vive sola o con persone a carico, "
+                "lavora in un settore con forte disparità di genere o è di minoranza etnica.",
+                "12 mesi di esonero: senza impiego da almeno 6 mesi; oppure in una delle categorie qui sopra, anche senza i 6 mesi.",
+                f"Il tetto sale a 800 € al mese se la lavoratrice abita nella ZES unica ({ZES_TEXT}) alla data dell'assunzione: conta la sua residenza, non la sede dell'impresa."],
+     "contract": "Tempo indeterminato, anche part-time o in somministrazione. Esclusi apprendistato, intermittente, occasionale, domestico.", "period": "Assunzioni dal 1° gennaio al 31 dicembre 2026.", "valid_to": "2026-12-31",
+     "cap_month_eur": 650, "cap_month_zes_eur": 800, "zes_by": "RESIDENCE", "months": {"MOLTO_SVANTAGGIATO": 24, "SVANTAGGIATO": 12},
+     "worker_rule": {"gender": "F", "min_unemployed_months": 6, "or_category": "se ha tra 15 e 24 anni o più di 50, o è senza diploma, o vive sola o con persone a carico",
+                     "longer": "Con almeno 12 mesi senza impiego i mesi diventano 24 se ha tra 15 e 24 anni o più di 50, è senza diploma, o vive sola o con persone a carico."},
+     "company": COMMON_COMPANY, "aid": COMMON_AID, "cumulation": EXCLUSIVE, "note": NEXT_YEAR,
+     "how": "Domanda online sul Portale delle Agevolazioni INPS (ex DiResCo), sezione «Bonus donne 2026» (messaggio INPS n. 1970 dell'11 giugno 2026).",
+     "source": {"label": "Circolare INPS n. 57 del 14 maggio 2026 (d.l. 62/2026, art. 1)", "url": _INPS + "05/Circolare_15260/Allegati/16772_Circolare-numero-57-del-14-05-2026.pdf"}, "verified": "CIRCOLARE"},
     {"id": "BONUS_ZES_2026", "family": "ESONERI_INPS", "name": "Bonus ZES 2026 (Mezzogiorno)", "group": "ESONERI_2026",
      "tagline": "Esonero del 100% dei contributi per assumere un disoccupato di lunga durata (35 anni o più) in una sede della ZES unica.",
-     "worker": ["35 anni o più, non dirigente.", "Disoccupato da almeno 24 mesi."],
-     "contract": "Tempo indeterminato.", "period": "Assunzioni nel 2026.", "valid_to": "2026-12-31", "needs_zes": True, "max_employees": 10,
+     "worker": ["35 anni o più, non dirigente.", "Disoccupato da almeno 24 mesi.", "Deve lavorare davvero in una regione della ZES unica: la sua residenza e la sede legale dell'impresa non contano."],
+     "contract": "Tempo indeterminato.", "period": "Assunzioni dal 1° gennaio al 31 dicembre 2026.", "valid_to": "2026-12-31", "needs_zes": True, "max_employees": 10,
      "cap_month_eur": 650, "cap_month_zes_eur": 650, "months": {"ANY": 24}, "worker_rule": {"age_min": 35, "min_unemployed_months": 24},
-     "company": COMMON_COMPANY + ["Sede o unità produttiva nella ZES unica (Abruzzo, Molise, Campania, Basilicata, Sicilia, Puglia, Calabria, Sardegna, Marche, Umbria).", "Fino a 10 dipendenti nel mese dell'assunzione, al netto dei lavoratori agevolati."],
-     "aid": COMMON_AID, "cumulation": EXCLUSIVE, "how": "Domanda online sul Portale delle Agevolazioni INPS.",
-     "source": {"label": "Circolare INPS n. 56 del 14 maggio 2026", "url": None}, "verified": "SECONDARIA"},
+     "company": COMMON_COMPANY + [f"Sede o unità produttiva nella ZES unica ({ZES_TEXT}).", "Fino a 10 dipendenti nel mese dell'assunzione."],
+     "aid": "È un aiuto di Stato (Reg. UE 651/2014): si registra nel Registro nazionale aiuti, sono escluse le imprese in difficoltà.", "cumulation": EXCLUSIVE, "note": NEXT_YEAR,
+     "how": "Domanda online sul Portale delle Agevolazioni INPS (ex DiResCo), sezione «Bonus ZES 2026» (messaggio INPS n. 1968 dell'11 giugno 2026).",
+     "source": {"label": "Circolare INPS n. 56 del 14 maggio 2026 (d.l. 62/2026, art. 3)", "url": _INPS + "05/Circolare_15259/Allegati/16771_Circolare-numero-56-del-14-05-2026.pdf"}, "verified": "CIRCOLARE"},
     {"id": "BONUS_STABILIZZAZIONE_2026", "family": "ESONERI_INPS", "name": "Bonus Stabilizzazione 2026", "group": "ESONERI_2026",
      "tagline": "Esonero per trasformare in tempo indeterminato il contratto a termine di un giovane under 35.",
-     "worker": ["Meno di 35 anni, mai assunto a tempo indeterminato.", "Contratto a termine di durata non superiore a 12 mesi, stipulato entro il 30 aprile 2026."],
-     "contract": "Trasformazione in tempo indeterminato tra il 1° agosto e il 31 dicembre 2026.", "period": "Trasformazioni dal 1° agosto al 31 dicembre 2026.", "valid_to": "2026-12-31", "only_existing_contract": True,
-     "cap_month_eur": 500, "cap_month_zes_eur": 500, "months": {"ANY": 24}, "worker_rule": {"age_max": 34},
-     "company": COMMON_COMPANY, "aid": COMMON_AID, "cumulation": EXCLUSIVE, "how": "Domanda online sul Portale delle Agevolazioni INPS (procedura attivata a fine luglio 2026).",
-     "source": {"label": "Circolare INPS n. 72 del 3 luglio 2026", "url": None}, "verified": "SECONDARIA"},
+     "worker": ["Meno di 35 anni, mai assunto a tempo indeterminato in tutta la vita, non dirigente.", "Contratto a termine di durata complessiva non superiore a 12 mesi, cominciato entro il 30 aprile 2026 e trasformato senza interruzioni."],
+     "contract": "Trasformazione in tempo indeterminato tra il 1° agosto e il 31 dicembre 2026. Non vale per le nuove assunzioni.", "period": "Trasformazioni dal 1° agosto al 31 dicembre 2026.",
+     "valid_to": "2026-12-31", "only_existing_contract": True, "cap_month_eur": 500, "cap_month_zes_eur": 500, "months": {"ANY": 24}, "worker_rule": {"age_max": 34},
+     "company": COMMON_COMPANY, "aid": "Secondo l'INPS non è un aiuto di Stato: vale per tutti i datori privati, in tutta Italia.",
+     "cumulation": "Non cumulabile con gli altri esoneri sul costo del lavoro, con la Decontribuzione Sud né con l'incentivo per i disabili; compatibile con la maggiorazione del costo deducibile per nuove assunzioni (l. 207/2024, commi 399-400).",
+     "how": "Domanda online sul Portale delle Agevolazioni INPS (messaggio INPS n. 2518 del 29 luglio 2026).",
+     "source": {"label": "Circolare INPS n. 72 del 3 luglio 2026 (d.l. 62/2026, art. 4)", "url": _INPS + "07/Circolare_15307/Allegati/16847_Circolare-numero-72-del-03-07-2026.pdf"}, "verified": "CIRCOLARE"},
     {"id": "BONUS_MADRI_2026", "family": "ESONERI_INPS", "name": "Assunzione di madri con almeno tre figli", "group": "ESONERI_2026",
-     "tagline": "Esonero dei contributi per assumere lavoratrici madri con tre o più figli.",
-     "worker": ["Donna con almeno tre figli, nelle condizioni previste dalla circolare."], "contract": "Da verificare sulla circolare.", "period": "Da verificare sulla circolare.", "valid_to": None,
-     "cap_year_eur": 8000, "worker_rule": {"gender": "F"}, "company": COMMON_COMPANY, "aid": COMMON_AID, "cumulation": EXCLUSIVE,
-     "how": "Istruzioni nella circolare INPS n. 82 del 29 luglio 2026: leggerla prima di assumere.",
-     "source": {"label": "Circolare INPS n. 82 del 29 luglio 2026", "url": None}, "verified": "DA_VERIFICARE", "note": "Importo massimo annuo riportato da una sola fonte secondaria: confermarlo sulla circolare."},
+     "tagline": "Esonero del 100% dei contributi, fino a 8.000 € l'anno, per assumere una madre di almeno tre figli minorenni.",
+     "worker": ["Madre di almeno tre figli con meno di 18 anni.", "Senza impiego regolarmente retribuito da almeno 6 mesi."],
+     "contract": "Tempo determinato, anche in somministrazione: 12 mesi. Trasformazione di un contratto a termine già agevolato: 18 mesi. Tempo indeterminato: 24 mesi. Esclusi apprendistato e lavoro domestico.",
+     "period": "Assunzioni dal 1° gennaio 2026.", "valid_to": None, "cap_year_eur": 8000, "worker_rule": {"gender": "F"},
+     "company": ["Datore di lavoro privato (esclusa la pubblica amministrazione).", "DURC regolare e rispetto del contratto collettivo e delle norme su lavoro e sicurezza.", "Le altre condizioni si leggono nella circolare."],
+     "aid": "Regime di aiuto: da leggere nella circolare.", "cumulation": "Non cumulabile con altri esoneri sul costo del lavoro per la stessa persona: i casi sono elencati nella circolare.",
+     "how": "Domanda online con il modulo «ELM3» sul Portale delle Agevolazioni INPS (ex DiResCo).", "asks": ["La persona ha almeno tre figli sotto i 18 anni ed è senza impiego da almeno 6 mesi?"],
+     "source": {"label": "Pagina INPS del 30 luglio 2026 sulla circolare n. 82 del 29 luglio 2026 (l. 199/2025, art. 1, commi 210-213)",
+                "url": "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2026.07.decontribuzione-under-35-e-madri-con-almeno-tre-figli-novit.html"},
+     "verified": "CIRCOLARE", "note": "Non entra nei totali: QUANTO non chiede quanti figli ha la persona."},
     # misure regionali e di famiglia: nessun importo qui, perché cambia per Regione e per bando
     {"id": "INCENTIVI_OCCUPAZIONE_FSE", "family": "OCCUPAZIONE_REGIONALE", "name": "Bonus occupazione e incentivi all'assunzione (Regione, FSE+)", "group": None,
      "tagline": "Contributi a fondo perduto della Regione a chi assume: l'importo dipende dal tipo di contratto e dal lavoratore.",
@@ -124,9 +151,15 @@ MEASURES: List[Dict[str, Any]] = [
      "asks": ["Quante persone erano già assunte a tempo indeterminato al 31 dicembre dell'anno prima, e in quale sede?", "Quanto tetto de minimis resta all'impresa?"],
      "note": "Non entra nei totali: serve l'elenco dei contratti già in corso. Le imprese con più di 250 dipendenti hanno uno sgravio diverso (commi 413 e seguenti)."},
     {"id": "MAGGIORAZIONE_DEDUCIBILE", "family": "FISCALI", "name": "Maggiorazione del costo deducibile per nuove assunzioni", "group": None,
-     "tagline": "Il costo delle nuove assunzioni si deduce con una maggiorazione (l. 207/2024, commi 399-400): è compatibile con i nuovi esoneri.",
-     "worker": ["Secondo la norma."], "contract": "Tempo indeterminato.", "period": "Da verificare.", "valid_to": None, "company": ["Incremento occupazionale e condizioni della norma."], "aid": "Misura fiscale.", "cumulation": "Compatibile con Bonus Giovani, Donne, ZES.",
-     "how": "Si usa in dichiarazione dei redditi: chiedere al consulente fiscale.", "source": {"label": "Legge 207/2024, commi 399-400 (citata nella circolare INPS n. 55/2026)", "url": None}, "verified": "DA_VERIFICARE", "note": "La misura è citata come compatibile; la maggiorazione e i limiti vanno letti nella norma."},
+     "tagline": "Il costo dei nuovi assunti a tempo indeterminato si deduce dal reddito con il 20% in più, il 30% in più per le categorie protette.",
+     "worker": ["Nuovi assunti a tempo indeterminato.", "Il 30% vale per le categorie di maggiore tutela indicate dalla norma (per esempio persone con disabilità)."], "contract": "Tempo indeterminato.",
+     "period": "Periodi d'imposta 2025, 2026 e 2027.", "valid_to": None,
+     "company": ["Attività esercitata per tutto il periodo d'imposta precedente (almeno 365 giorni).", "Più dipendenti a tempo indeterminato, e più dipendenti in totale, rispetto alla media dell'anno prima.",
+                 "Esclusi il regime forfetario e le imprese in liquidazione o in crisi."],
+     "aid": "Misura fiscale: riduce il reddito su cui si calcolano IRES o IRPEF, non l'IRAP.", "cumulation": "Compatibile con Bonus Giovani, Donne, ZES e Stabilizzazione.",
+     "how": "Si usa in dichiarazione dei redditi: chiedere al consulente fiscale.", "asks": ["L'impresa ha lavorato per tutto l'anno precedente e non è nel regime forfetario?"],
+     "source": {"label": "Circolare Agenzia delle Entrate n. 1/E del 20 gennaio 2025 (l. 207/2024, art. 1, commi 399-400)", "url": None}, "verified": "CIRCOLARE",
+     "note": "Non entra nei totali: il risparmio dipende dalle imposte dell'impresa. Per il 2027 la manovra in discussione propone percentuali più alte per under 36 e madri: non è ancora legge."},
     {"id": "NUOVE_IMPRESE_BANDI", "family": "NUOVE_IMPRESE", "name": "Bandi per nuove imprese e autoimpiego", "group": None,
      "tagline": "Misure per chi vuole avviare un'attività: giovani, donne, disoccupati (esempi: Resto al Sud 2.0, Autoimpiego Centro-Nord, Smart&Start, microcredito).",
      "worker": ["Secondo il bando: spesso età, genere o stato di disoccupazione dei soci."], "contract": "Impresa da costituire o costituita da poco.", "period": "A bando.", "valid_to": None, "company": ["Impresa da costituire o neocostituita."], "aid": "Dipende dal bando.", "cumulation": "Dipende dal bando.",
@@ -206,18 +239,33 @@ def evaluate(measure: Dict[str, Any], profile: Dict[str, Any], today: Optional[d
     return {"status": status, "why": why_not, "to_check": to_check, "ok": ok}
 
 
-def value_per_hire(measure: Dict[str, Any], profile: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def counts_for_hires(measure: Dict[str, Any]) -> bool:
+    """La misura ha un tetto mensile letto su una fonte e vale per chi si assume ora? (La stabilizzazione trasforma un contratto che c'è già.)"""
+    return measure["verified"] in ("CIRCOLARE", "SECONDARIA") and measure.get("cap_month_eur") is not None and not measure.get("only_existing_contract")
+
+
+def cap_for(measure: Dict[str, Any], profile: Dict[str, Any], home_zes: Optional[bool] = None) -> int:
+    """Il tetto mensile. Il Bonus Donne sale se la LAVORATRICE abita nella ZES unica (circolare INPS 57/2026); gli altri se ci LAVORA. Fino al 18/12/2026 si guardava sempre la sede
+    dell'impresa: a una ditta di Bari che assume una donna di Milano si promettevano 150 € al mese in più. Se la residenza non si sa vale il tetto ordinario."""
+    zes = home_zes is True if measure.get("zes_by") == "RESIDENCE" else company_view(profile)["zes"]
+    return measure["cap_month_zes_eur"] if zes and measure.get("cap_month_zes_eur") else measure["cap_month_eur"]
+
+
+def value_per_hire(measure: Dict[str, Any], profile: Dict[str, Any], home_zes: Optional[bool] = None) -> Optional[Dict[str, Any]]:
     """Quanto può valere per una assunzione, al massimo: tetto mensile × mesi. Non è un incasso: l'esonero non supera i contributi davvero dovuti."""
     if measure.get("cap_month_eur") is None:
         if measure.get("cap_year_eur"):
             return {"max_eur": measure["cap_year_eur"], "text": f"fino a {numeri.it(measure['cap_year_eur'], 0)} € l'anno"}
         return None
-    zes = company_view(profile)["zes"]
-    cap = measure["cap_month_zes_eur"] if zes and measure.get("cap_month_zes_eur") else measure["cap_month_eur"]
+    cap = cap_for(measure, profile, home_zes)
+    by_home = measure.get("zes_by") == "RESIDENCE"
+    zes = home_zes if by_home else company_view(profile)["zes"]
     months = sorted(set(measure["months"].values()))
     lo, hi = cap * months[0], cap * months[-1]
     text = (f"fino a {cap} € al mese per {months[0]} mesi: {numeri.it(lo, 0)} €" if lo == hi else
             f"fino a {cap} € al mese per {months[0]}-{months[-1]} mesi: {numeri.it(lo, 0)}-{numeri.it(hi, 0)} €")
+    if by_home and home_zes is None:
+        text += f" ({measure['cap_month_zes_eur']} € al mese se la lavoratrice abita nella ZES unica)"
     return {"cap_month_eur": cap, "months": months, "min_eur": lo, "max_eur": hi, "text": text, "zes": bool(zes)}
 
 
@@ -255,7 +303,7 @@ def for_company(profile: Dict[str, Any], today: Optional[date] = None) -> Dict[s
             counts[it["status"]] = counts.get(it["status"], 0) + 1
     age = (today - date.fromisoformat(VERIFIED_ON)).days
     return {"verified_on": VERIFIED_ON, "verified_age_days": age, "stale": age > STALE_DAYS, "company": company_view(profile), "families": fams, "counts": counts,
-            "warning": "Le circolari INPS cambiano ogni anno: i dati qui sono riportati da fonti secondarie e vanno confermati sul sito INPS prima di presentare la domanda."}
+            "warning": "Le circolari INPS cambiano ogni anno: tetti, mesi e condizioni vanno confermati sul sito INPS prima di presentare la domanda."}
 
 
 def best_for_hires(profile: Dict[str, Any], hires: int, today: Optional[date] = None) -> List[Dict[str, Any]]:
@@ -263,7 +311,7 @@ def best_for_hires(profile: Dict[str, Any], hires: int, today: Optional[date] = 
     today = _today(today)
     out = []
     for m in MEASURES:
-        if m["verified"] != "SECONDARIA" or m.get("only_existing_contract"):         # la stabilizzazione trasforma un contratto che c'è già: non vale per una persona nuova
+        if not counts_for_hires(m):
             continue
         ev = evaluate(m, profile, today)
         if ev["status"] in ("NON_APPLICABILE", "SCADUTA", "DOPO_LA_COSTITUZIONE"):
@@ -291,9 +339,12 @@ def selection(profile: Dict[str, Any], items: List[Dict[str, Any]], today: Optio
         v = value_per_hire(m, profile)
         months_list = [int(x) for x in (it.get("months") or []) if isinstance(x, (int, float)) and 0 < int(x) <= 60][:hires]
         exact = bool(it.get("assigned")) and len(months_list) == hires and v is not None and v.get("cap_month_eur") is not None       # mesi noti persona per persona: il valore non è più un intervallo
+        allowed = {m.get("cap_month_eur"), m.get("cap_month_zes_eur")} if m.get("zes_by") == "RESIDENCE" else set()             # dalla pagina arriva solo uno dei due tetti della circolare, mai un'altra cifra
+        caps = [c for c in (it.get("caps") or []) if c in allowed][:hires]
+        known = sum(c * n for c, n in zip(caps if len(caps) == hires else [v["cap_month_eur"]] * hires, months_list)) if exact else None
         rows.append({"id": m["id"], "name": m["name"], "family": m["family"], "group": m.get("group"), "tagline": m["tagline"], "hires": hires, "status": ev["status"], "ok": ev["ok"],
-                     "why_not": ev["why"], "to_check": ev["to_check"], "value": v, "max_eur": (v["cap_month_eur"] * sum(months_list) if exact else (v["max_eur"] * hires)) if v and "max_eur" in v else None,
-                     "min_eur": (v["cap_month_eur"] * sum(months_list) if exact else (v.get("min_eur", v["max_eur"]) * hires)) if v and "max_eur" in v else None,
+                     "why_not": ev["why"], "to_check": ev["to_check"], "value": v, "max_eur": (known if exact else (v["max_eur"] * hires)) if v and "max_eur" in v else None,
+                     "min_eur": (known if exact else (v.get("min_eur", v["max_eur"]) * hires)) if v and "max_eur" in v else None,
                      "assigned": bool(it.get("assigned")), "exact": exact, "worker": m["worker"], "contract": m["contract"], "period": m["period"],
                      "company": m["company"], "aid": m["aid"], "cumulation": m["cumulation"], "how": m["how"], "source": m["source"], "verified": m["verified"],
                      "counted": False, "reason": None})
@@ -325,7 +376,7 @@ MAX_POSITIONS = 50
 
 
 def clean_position(raw: Dict[str, Any], today: Optional[date] = None) -> Dict[str, Any]:
-    """Una persona da assumere: sesso, età (sotto o dai 35 anni in su), da quanto è senza impiego e in che anno la si assume. Ogni dato può mancare: non si indovina."""
+    """Una persona da assumere: sesso, età (sotto o dai 35 anni in su), da quanto è senza impiego, in che anno la si assume e se abita nella ZES unica. Ogni dato può mancare: non si indovina."""
     today = _today(today)
     gender = str(raw.get("gender") or "").upper()[:1]
     age = str(raw.get("age") or "").upper()
@@ -336,7 +387,8 @@ def clean_position(raw: Dict[str, Any], today: Optional[date] = None) -> Dict[st
         year = None
     if year is not None and not today.year <= year <= today.year + 3:
         year = None
-    return {"gender": gender if gender in ("F", "M") else None, "age": age if age in ("UNDER35", "OVER35") else None, "unemployed": band if band in UNEMPLOYED else None, "year": year}
+    home = str(raw.get("home_zes") or "").upper()
+    return {"home_zes": {"SI": True, "NO": False}.get(home), "gender": gender if gender in ("F", "M") else None, "age": age if age in ("UNDER35", "OVER35") else None, "unemployed": band if band in UNEMPLOYED else None, "year": year}
 
 
 def months_for(measure: Dict[str, Any], band: Optional[str]) -> Optional[int]:
@@ -348,6 +400,16 @@ def months_for(measure: Dict[str, Any], band: Optional[str]) -> Optional[int]:
         return None
     u = UNEMPLOYED[band]
     return table.get("MOLTO_SVANTAGGIATO") if u >= 24 else table.get("SVANTAGGIATO")
+
+
+def hint_for(measure: Dict[str, Any], pos: Dict[str, Any]) -> Optional[str]:
+    """Quando la stessa agevolazione può valere di più: si scrive, non si conta."""
+    out = []
+    if measure.get("zes_by") == "RESIDENCE" and pos["gender"] == "F" and pos["home_zes"] is None:          # il campo compare dopo aver scelto «Donna»
+        out.append(f"Se abita nella ZES unica (Sud, Marche, Umbria) il tetto sale a {measure['cap_month_zes_eur']} € al mese: indicalo.")
+    if pos["unemployed"] == "12_24" and (measure.get("worker_rule") or {}).get("longer"):
+        out.append(measure["worker_rule"]["longer"])
+    return " ".join(out) or None
 
 
 def worker_fit(measure: Dict[str, Any], pos: Dict[str, Any]) -> Dict[str, Any]:
@@ -373,6 +435,8 @@ def worker_fit(measure: Dict[str, Any], pos: Dict[str, Any]) -> Dict[str, Any]:
     if need:
         if pos["unemployed"] is None:
             missing.append("da quanto è senza impiego")
+        elif UNEMPLOYED[pos["unemployed"]] < need and rule.get("or_category"):       # le circolari ammettono anche chi lavora da poco, se è in una categoria che QUANTO non conosce: si dice, non si esclude
+            missing.append(rule["or_category"])
         elif UNEMPLOYED[pos["unemployed"]] < need:
             return {"ok": False, "why": f"Serve essere senza impiego da almeno {need} mesi.", "missing": []}
     return {"ok": None if missing else True, "why": None, "missing": missing}
@@ -391,7 +455,7 @@ def assign(profile: Dict[str, Any], positions: List[Dict[str, Any]], today: Opti
         rejected: List[Dict[str, str]] = []
         late = 0                                                   # misure perse solo perché l'assunzione è dopo la loro scadenza
         for m in MEASURES:
-            if m["verified"] != "SECONDARIA" or m.get("only_existing_contract"):
+            if not counts_for_hires(m):
                 continue
             ev = evaluate(m, profile, today)
             if ev["status"] in ("NON_APPLICABILE", "SCADUTA", "DOPO_LA_COSTITUZIONE"):
@@ -409,7 +473,7 @@ def assign(profile: Dict[str, Any], positions: List[Dict[str, Any]], today: Opti
                     late += 1
                     rejected.append({"id": m["id"], "name": m["name"], "why": f"Vale per le assunzioni fatte entro il {end.strftime('%d/%m/%Y')}: questa persona entra nel {pos['year']}."})
                     continue
-            v = value_per_hire(m, profile)
+            v = value_per_hire(m, profile, pos["home_zes"])
             if not v or v.get("cap_month_eur") is None:
                 continue
             months = months_for(m, pos["unemployed"])
@@ -418,7 +482,7 @@ def assign(profile: Dict[str, Any], positions: List[Dict[str, Any]], today: Opti
             to_check = list(fit["missing"]) + [c["label"] for c in ev["to_check"]]
             cands.append({"id": m["id"], "name": m["name"], "months": months, "cap_month_eur": v["cap_month_eur"], "value_eur": value, "exact": exact,
                           "value_text": (f"{v['cap_month_eur']} € al mese per {months} mesi = {numeri.it(value, 0)} €" if exact else v["text"]),
-                          "sure": fit["ok"] is True and ev["status"] == "APPLICABILE", "to_check": to_check, "cumulation": m["cumulation"]})
+                          "sure": fit["ok"] is True and ev["status"] == "APPLICABILE", "to_check": to_check, "cumulation": m["cumulation"], "hint": hint_for(m, pos)})
         cands.sort(key=lambda c: (-c["value_eur"], c["id"]))
         certain = [c for c in cands if c["sure"] and c["exact"]]
         best = certain[0] if certain else (cands[0] if cands else None)      # conta la migliore CERTA; una più ricca ma con un dato mancante si mostra a parte
@@ -426,7 +490,7 @@ def assign(profile: Dict[str, Any], positions: List[Dict[str, Any]], today: Opti
         if best:
             message = None
         elif late:
-            message = "Gli esoneri 2026 valgono solo per le assunzioni fatte entro il 31/12/2026. Per le assunzioni dopo quella data serve una nuova norma, che oggi QUANTO non ha: non si conta nulla."
+            message = "Gli esoneri 2026 valgono solo per le assunzioni fatte entro il 31/12/2026. Per le assunzioni dopo quella data serve una nuova norma: la manovra in discussione in Parlamento la propone, ma al 18 dicembre 2026 non è approvata, quindi non si conta nulla."
         else:
             message = "Nessuna agevolazione senza bando vale per questa persona e questa impresa."
         out_pos.append({"index": k, "position": pos, "best": best, "late": bool(late and not best), "better_if": ({"id": better["id"], "name": better["name"], "value_eur": better["value_eur"], "missing": better["to_check"]} if better else None),
@@ -435,9 +499,10 @@ def assign(profile: Dict[str, Any], positions: List[Dict[str, Any]], today: Opti
     for p in out_pos:
         b = p["best"]
         if b and b["sure"] and b["exact"]:                      # entra nel piano solo ciò che è certo: impresa a posto e persona con tutti i dati
-            g = grouped.setdefault(b["id"], {"id": b["id"], "name": b["name"], "hires": 0, "months": [], "assigned": True})
+            g = grouped.setdefault(b["id"], {"id": b["id"], "name": b["name"], "hires": 0, "months": [], "caps": [], "assigned": True})
             g["hires"] += 1
             g["months"].append(b["months"])
+            g["caps"].append(b["cap_month_eur"])
     total = sum(p["best"]["value_eur"] for p in out_pos if p["best"] and p["best"]["sure"] and p["best"]["exact"])
     open_total = sum(p["best"]["value_eur"] for p in out_pos if p["best"] and not (p["best"]["sure"] and p["best"]["exact"]))
     return {"positions": out_pos, "items": list(grouped.values()), "total_eur": round(total, 2), "uncertain_max_eur": round(open_total, 2), "counted": sum(g["hires"] for g in grouped.values()),

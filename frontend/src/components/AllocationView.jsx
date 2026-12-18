@@ -777,7 +777,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
     if (!chosenLoaded) return undefined
     if (chosen.length === 0) { setSel(null); return undefined }
     let live = true
-    api.measuresSelection(chosen.map((x) => ({ id: x.id, hires: x.hires ?? defaultHires, ...(x.assigned ? { assigned: true, months: x.months } : {}) }))).then((r) => { if (live) setSel(r) }).catch(() => { if (live) setSel(null) })
+    api.measuresSelection(chosen.map((x) => ({ id: x.id, hires: x.hires ?? defaultHires, ...(x.assigned ? { assigned: true, months: x.months, caps: x.caps } : {}) }))).then((r) => { if (live) setSel(r) }).catch(() => { if (live) setSel(null) })
     return () => { live = false }
   }, [chosen, chosenLoaded, defaultHires, match])        // eslint-disable-line react-hooks/exhaustive-deps
   const setHires = (id, n) => setChosen((c) => c.map((x) => (x.id === id ? { ...x, hires: Math.max(1, Math.min(50, n)) } : x)))

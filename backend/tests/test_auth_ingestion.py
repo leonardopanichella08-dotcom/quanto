@@ -7,8 +7,15 @@ from fastapi.testclient import TestClient
 from app.core import auth
 from app.core.ingestion import Ingestion, extract_deterministic, normalize_value
 from main import app
+from tests.conftest import manager_token
 
 client = TestClient(app)
+
+
+def capo() -> dict:
+    """Catalogare, estrarre e decidere le regole sono operazioni del titolare: valgono per tutti gli studi."""
+    return {"X-HQ-Token": manager_token()}
+
 
 VALIDATE_BODY = {
     "project_id": "PRJ-AUTH", "grant_rules": {"bando_id": "B", "bando_name": "B", "rule_version_hash": "a8f3b129c9e840134012480a2"},
@@ -121,14 +128,14 @@ def test_normalize_value_typing():
 
 # ------------------------------------------------------------------ ingestion: flusso via API
 def _catalog(bando="TR5"):
-    assert client.post("/api/v2/ingestion/catalog", json={"bando_id": bando, "name": "Transizione 5.0", "issuer": "MIMIT"}).status_code == 201
+    assert client.post("/api/v2/ingestion/catalog", json={"bando_id": bando, "name": "Transizione 5.0", "issuer": "MIMIT"}, headers=capo()).status_code == 201
 
 
 def test_full_pipeline_cache_and_grant_rules():
     _catalog()
     assert client.get("/api/v2/ingestion/grant-rules/TR5").status_code == 409                  # nessuna regola ancora
     assert client.post("/api/v2/ingestion/confirm/TR5").json()["cache_hit"] is False
-    first = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": TEXT}).json()
+    first = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": TEXT}, headers=capo()).json()
     assert first["cache_hit"] is False and first["coverage_activated"] is True and not first["pending_human_review"]
 
     assert client.post("/api/v2/ingestion/confirm/TR5").json()["cache_hit"] is True            # secondo cliente: cache
@@ -145,7 +152,7 @@ def test_full_pipeline_cache_and_grant_rules():
 
 def test_rule_version_hash_changes_when_a_rule_changes():
     _catalog()
-    client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": TEXT})
+    client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": TEXT}, headers=capo())
     h1 = client.get("/api/v2/ingestion/grant-rules/TR5").json()["rule_version_hash"]
     Ingestion.resolve_review("TR5", "max_hourly_rate_personnel", "40")
     h2 = client.get("/api/v2/ingestion/grant-rules/TR5").json()["rule_version_hash"]
@@ -154,8 +161,8 @@ def test_rule_version_hash_changes_when_a_rule_changes():
 
 def test_published_rules_are_not_overwritten_by_later_extractions():
     _catalog()
-    client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": "max_hourly_rate_personnel: 35"})
-    again = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": "max_hourly_rate_personnel: 99"}).json()
+    client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": "max_hourly_rate_personnel: 35"}, headers=capo())
+    again = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": "max_hourly_rate_personnel: 99"}, headers=capo()).json()
     assert again["published"] == {} and again["cache_hit"] is True
     Ingestion.build_rule_set("TR5")
     assert Ingestion.status("TR5")["rules_extracted_total"] == 1
@@ -165,34 +172,34 @@ def test_multi_pass_agreement_publishes_and_disagreement_goes_to_human_review():
     _catalog()
     passes = [{"max_hourly_rate_personnel": "35", "max_consulting_percentage": "20%", "max_overhead_percentage": 0.07},
               {"max_hourly_rate_personnel": 35.0, "max_consulting_percentage": 0.25, "max_overhead_percentage": "0,07"}]
-    out = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "ai_passes": passes}).json()
+    out = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "ai_passes": passes}, headers=capo()).json()
     assert out["published"] == {"max_hourly_rate_personnel": "35", "max_overhead_percentage": "0.07"}
     assert out["pending_human_review"] == ["max_consulting_percentage"] and out["coverage_activated"] is False
 
-    queue = client.get("/api/v2/ingestion/review-queue").json()
+    queue = client.get("/api/v2/ingestion/review-queue", headers=capo()).json()
     assert [q["rule_key"] for q in queue] == ["max_consulting_percentage"] and queue[0]["passes"] == ["0.2", "0.25"]
     st = client.get("/api/v2/ingestion/status/TR5").json()
     assert st["extraction_status"] == "PARTIAL" and st["rules_pending_human_review"] == 1 and st["rules_with_pass_agreement"] == 2
 
-    done = client.post("/api/v2/ingestion/review", json={"bando_id": "TR5", "rule_key": "max_consulting_percentage", "value": "0,20"}).json()
+    done = client.post("/api/v2/ingestion/review", json={"bando_id": "TR5", "rule_key": "max_consulting_percentage", "value": "0,20"}, headers=capo()).json()
     assert done["value"] == "0.2" and done["origin"] == "HUMAN_REVIEW"
-    assert client.get("/api/v2/ingestion/review-queue").json() == []
+    assert client.get("/api/v2/ingestion/review-queue", headers=capo()).json() == []
     assert client.get("/api/v2/ingestion/status/TR5").json()["extraction_status"] == "COMPLETED"
     assert client.get("/api/v2/ingestion/grant-rules/TR5").json()["max_consulting_percentage"] == 0.2
 
 
 def test_single_pass_is_never_enough_for_publication():
     _catalog()
-    out = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "ai_passes": [{"max_hourly_rate_personnel": "35"}]}).json()
+    out = client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "ai_passes": [{"max_hourly_rate_personnel": "35"}]}, headers=capo()).json()
     assert out["published"] == {} and out["pending_human_review"] == ["max_hourly_rate_personnel"]
 
 
 def test_ingestion_errors():
     assert client.get("/api/v2/ingestion/status/NOPE").status_code == 404
     assert client.post("/api/v2/ingestion/confirm/NOPE").status_code == 404
-    assert client.post("/api/v2/ingestion/extract", json={"bando_id": "NOPE", "source_text": "x"}).status_code == 404
+    assert client.post("/api/v2/ingestion/extract", json={"bando_id": "NOPE", "source_text": "x"}, headers=capo()).status_code == 404
     _catalog()
-    assert client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5"}).status_code == 400
-    assert client.post("/api/v2/ingestion/review", json={"bando_id": "TR5", "rule_key": "max_hourly_rate_personnel", "value": "35"}).status_code == 404
-    client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": "max_hourly_rate_personnel: 35"})
-    assert client.post("/api/v2/ingestion/review", json={"bando_id": "TR5", "rule_key": "max_hourly_rate_personnel", "value": "molto"}).status_code == 422
+    assert client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5"}, headers=capo()).status_code == 400
+    assert client.post("/api/v2/ingestion/review", json={"bando_id": "TR5", "rule_key": "max_hourly_rate_personnel", "value": "35"}, headers=capo()).status_code == 404
+    client.post("/api/v2/ingestion/extract", json={"bando_id": "TR5", "source_text": "max_hourly_rate_personnel: 35"}, headers=capo())
+    assert client.post("/api/v2/ingestion/review", json={"bando_id": "TR5", "rule_key": "max_hourly_rate_personnel", "value": "molto"}, headers=capo()).status_code == 422

@@ -25,7 +25,7 @@ from app.core.db import connect
 
 LEVELS = {"USER": "Utente", "MANAGER": "Manager"}
 LEVEL_HELP = {"USER": "Lavora sui propri clienti: profilo, agevolazioni, allocazione, budget e confronto.",
-              "MANAGER": "Come l'Utente, in più può avviare a mano gli aggiornamenti automatici dei dati. Il Quartier Generale resta riservato al titolare."}
+              "MANAGER": "Oggi ha gli stessi poteri dell'Utente: gli aggiornamenti dei dati sono solo del titolare. Il Quartier Generale resta riservato al titolare."}
 MAX_PENDING = 200                       # tetto alle richieste in attesa: il modulo è pubblico e non deve poter riempire il database
 
 
@@ -69,7 +69,7 @@ def count_signup(client: str, now: Optional[datetime] = None) -> None:
 
 
 def public_url() -> str:
-    return (os.getenv("QUANTO_PUBLIC_URL") or "https://quanto-641224983400.europe-west1.run.app").rstrip("/")
+    return (os.getenv("QUANTO_PUBLIC_URL") or "https://quantoeu.it").rstrip("/")
 
 
 # ------------------------------------------------------------------------------------------------ l'e-mail già pronta
@@ -79,7 +79,6 @@ def build_mail(kind: str, name: str, level: Optional[str] = None, reason: str = 
     url = public_url()
     if kind == "approved":
         lvl = LEVELS.get(level or "USER", "Utente")
-        extra = ("\nCon il livello Manager puoi anche avviare a mano gli aggiornamenti automatici dei dati.\n" if level == "MANAGER" else "")
         return {"subject": "La tua richiesta di accesso a QUANTO è stata approvata",
                 "body": (f"Ciao {first},\n\n"
                          f"la tua richiesta di accesso a QUANTO è stata approvata: il tuo livello è «{lvl}».\n\n"
@@ -87,7 +86,7 @@ def build_mail(kind: str, name: str, level: Optional[str] = None, reason: str = 
                          f"1. vai su {url}\n"
                          f"2. premi «Accedi»\n"
                          f"3. usa questa e-mail e la password che hai scelto quando hai fatto la richiesta.\n"
-                         f"{extra}\n"
+                         f"\n"
                          f"In questa fase l'uso è gratuito. Se hai dubbi o qualcosa non funziona, rispondi a questo messaggio.\n\n"
                          f"A presto,\nil team di QUANTO\n")}
     why = f"\n{reason.strip()}\n" if reason.strip() else ""

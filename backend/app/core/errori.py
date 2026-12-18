@@ -29,6 +29,8 @@ def _message(e: Dict[str, Any]) -> str:
     if kind == "string_too_short":
         return "non può essere vuoto" if ctx.get("min_length") == 1 else f"servono almeno {ctx.get('min_length')} caratteri"
     if kind == "string_too_long":
+        if (e.get("loc") or ("",))[-1] == "content_base64":          # il file viaggia come testo, un terzo più lungo: allo studio si dicono i MB, non i caratteri
+            return f"è troppo grande (massimo {int(ctx.get('max_length', 0)) * 3 // 4 // 1_000_000} MB)"
         return f"al massimo {ctx.get('max_length')} caratteri"
     if kind in ("too_long", "too_short"):
         return f"al massimo {ctx.get('max_length')} elementi" if kind == "too_long" else f"ne servono almeno {ctx.get('min_length')}"

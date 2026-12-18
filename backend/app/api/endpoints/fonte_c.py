@@ -18,7 +18,7 @@ router = APIRouter()
 class UploadBody(BaseModel):
     doc_type: str = Field(..., description="PAYSLIP | BALANCE_SHEET | F24 | APPLICATION_DRAFT | COMPANY_REGISTRY | OTHER")
     filename: str = Field(..., max_length=500)
-    content_base64: str
+    content_base64: str = Field(..., max_length=21_000_000)          # 15 MB di file: oltre, si rifiuta prima di decodificare
 
 
 class ReviewBody(BaseModel):
@@ -70,7 +70,7 @@ def file(document_id: int, request: Request) -> Response:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Documento non trovato")
     ascii_name = f["name"].encode("ascii", "ignore").decode().replace('"', "") or "documento"
     return Response(f["data"], media_type=f.get("content_type") or "application/pdf",
-                    headers={"Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(f['name'])}"})      # nomi con accenti: forma ASCII + forma UTF-8 (RFC 5987)
+                    headers={"Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(f['name'])}", "X-Content-Type-Options": "nosniff"})      # nomi con accenti: forma ASCII + forma UTF-8 (RFC 5987)
 
 
 @router.delete("/documents/{document_id}", summary="Elimina il documento e i suoi campi")

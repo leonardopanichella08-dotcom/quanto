@@ -1,6 +1,6 @@
 import React from 'react'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
-import { fmtBytes } from '../../lib/format'
+import { fmtBytes, quanti } from '../../lib/format'
 import Activity from './Activity'
 import Manual from './Manual'
 import { Pills } from './charts'
@@ -12,6 +12,20 @@ const refreshText = (r) => {
   return `rifatti il ${new Date(r.ts).toLocaleDateString('it-IT')} con le regole di oggi · cambiati ${sum('cambiato')} (certificati ${r.certified?.cambiato || 0}) · invariati ${sum('invariato')} · da rivedere ${sum('da_rivedere')} · senza i valori originali ${sum('senza_dati')}`
 }
 
+const nightText = (n) => {
+  if (!n) return 'stato non disponibile'
+  const last = n.last_ts ? `ultimo giro ${new Date(n.last_ts).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}` : 'mai partiti da soli'
+  if (n.ok) return `regolari · ${last}`
+  return `${last} · fermi: ${n.late.join(', ')} · ${n.secret_configured ? 'manca CRON_SECRET su GitHub, oppure è diverso da quello del server' : 'manca CRON_SECRET sul server'}`
+}
+
+const guardText = (g) => {
+  if (!g) return 'controllo non ancora fatto'
+  const when = `controllo del ${new Date(g.ts).toLocaleDateString('it-IT')}`
+  const n = g.addresses?.length || 0
+  return g.suspended || g.phrases || n ? `${when} · ${quanti(g.suspended, 'regola rimessa', 'regole rimesse')} da confermare in ${quanti(g.bandi, 'bando', 'bandi')} · ${quanti(g.phrases, 'frase', 'frasi')} da rivedere${n ? ` · ${quanti(n, 'indirizzo non ufficiale tolto', 'indirizzi non ufficiali tolti')}` : ''}` : `${when} · tutte da fonti ufficiali o decise dal titolare`
+}
+
 function Health({ data }) {
   const rows = [
     [data.registry.intact, 'Registro firmato', data.registry.intact ? `integro · ${data.registry.entries} registrazioni` : 'ALTERATO: una registrazione non torna'],
@@ -19,6 +33,8 @@ function Health({ data }) {
     [data.auth.required, 'Accesso all’app', data.auth.required ? `protetto · ${data.auth.users} utenti` : 'NON protetto'],
     [!data.storage.volatile, 'Database', `${data.storage.engine} · ${fmtBytes(data.storage.size_bytes)}`],
     [!(data.budget_refresh?.saved?.da_rivedere || data.budget_refresh?.certified?.da_rivedere), 'Budget salvati', refreshText(data.budget_refresh)],
+    [!!data.night_jobs?.ok, 'Lavori notturni', nightText(data.night_jobs)],
+    [!!data.rules_guard && !data.rules_guard.suspended, 'Regole dei bandi', guardText(data.rules_guard)],
   ]
   return (
     <ul className="card divide-y divide-line">

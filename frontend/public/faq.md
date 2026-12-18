@@ -1,6 +1,6 @@
 # QUANTO — domande frequenti
 
-QUANTO (https://quanto-641224983400.europe-west1.run.app) è una piattaforma per studi di commercialisti e boutique di finanza agevolata: trova le agevolazioni adatte a ogni impresa cliente,
+QUANTO (https://quantoeu.it) è una piattaforma per studi di commercialisti e boutique di finanza agevolata: trova le agevolazioni adatte a ogni impresa cliente,
 ne legge le regole dai testi ufficiali, costruisce progetto e budget del bando e li controlla con 60 criteri deterministici prima della domanda.
 Qui sotto 205 domande e risposte, scritte dal team di QUANTO a partire dal documento tecnico del sistema. Ciò che è in prova o da fare è dichiarato.
 

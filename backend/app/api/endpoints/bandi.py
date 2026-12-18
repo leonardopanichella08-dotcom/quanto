@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import actor_of, require_auth, require_hq, user_of
 from app.api.endpoints.tokens import not_enough
-from app.core import analysis, application_forms, bandi, discovery, events, pipeline, research, tokens, webhooks
+from app.core import analysis, application_forms, bandi, discovery, events, limits, official_sources, pipeline, research, tokens, webhooks
 from app.core.ingestion import Ingestion
 
 router = APIRouter()
@@ -33,6 +33,13 @@ class UploadRequest(BaseModel):
         if not self.text and not self.content_base64:
             raise ValueError("Carica il file del bando oppure incollane il testo")
         return self
+
+
+def _limit(op: str, request: Request) -> None:
+    try:
+        limits.check(op, actor_of(request))
+    except limits.TooMany as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc), headers={"Retry-After": "600"}) from exc
 
 
 def _slug(name: str) -> str:
@@ -100,6 +107,7 @@ def _settle_study(user, bando_id: str, paid: dict, status_: Optional[str]) -> No
 @router.post("/research/search", dependencies=[Depends(require_auth)], summary="Cerca il bando sul web: pagine e documenti, ufficiali per primi")
 def research_search(body: ResearchSearch, request: Request) -> dict:
     timer = events.Timer()
+    _limit("bando.research.search", request)
     bandi.ensure_seeded()
     bando_id = _web_slug(body.name)
     try:
@@ -116,7 +124,7 @@ def research_search(body: ResearchSearch, request: Request) -> dict:
 
 class ResearchConfirm(BaseModel):
     name: str = Field(..., min_length=3, max_length=120)
-    bando_id: Optional[str] = Field(default=None, description="Se il bando è già nel catalogo interno")
+    bando_id: Optional[str] = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9._\-]+$", description="Se il bando è già nel catalogo interno")
 
 
 def _company_profile(request: Request):
@@ -180,8 +188,10 @@ def catalog_stats() -> dict:
 
 
 @router.post("/catalog/read-more", dependencies=[Depends(require_auth)], summary="Legge subito un lotto di schede del catalogo non ancora lette: la ricerca dei bandi adatti vale su tutto il catalogo")
-def catalog_read_more() -> dict:
+def catalog_read_more(request: Request) -> dict:
     from app.core import catalog_meta
+    _limit("catalog.read_more", request)
+    events.record("catalog.read_more", "Chiesta la lettura di altre schede del catalogo", actor=actor_of(request))
     out = catalog_meta.describe_batch(limit=160, workers=24, budget_s=22.0, actor="studio", retry_after_h=6)
     return {k: out.get(k, 0) for k in ("read", "errors", "closed", "rejected", "remaining", "waiting", "seconds")}
 
@@ -194,9 +204,14 @@ def catalog_issuers() -> list:
 @router.post("/research/confirm", dependencies=[Depends(require_auth)],
              summary="Il cliente conferma «è il bando giusto»: registra la richiesta e controlla la cache prima di scaricare")
 def research_confirm(body: ResearchConfirm, request: Request) -> dict:
+    _limit("bando.research.confirm", request)
     bandi.ensure_seeded()
     bando_id = body.bando_id or _web_slug(body.name)
     if Ingestion.get_bando(bando_id) is None:
+        if body.bando_id and body.bando_id != _web_slug(body.name):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato nel catalogo")
+        if problem := bandi.name_problem(body.name):                          # il nome lo leggeranno tutti gli studi
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=problem)
         Ingestion.catalog(bando_id, body.name.strip(), None, None, None)      # ricerca mirata: il bando entra nel catalogo solo dopo la conferma
     cache_hit = Ingestion.confirm(bando_id)
     st = Ingestion.status(bando_id) or {}
@@ -211,10 +226,17 @@ def research_confirm(body: ResearchConfirm, request: Request) -> dict:
 @router.post("/research/fetch", dependencies=[Depends(require_auth)], summary="Scarica una pagina o un PDF, ne salva il testo in memoria e restituisce i link utili")
 def research_fetch(body: ResearchFetch, request: Request) -> dict:
     timer = events.Timer()
-    if Ingestion.get_bando(body.bando_id) is None:
+    b = Ingestion.get_bando(body.bando_id)
+    if b is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato: avvia prima la ricerca")
+    _limit("bando.research.fetch", request)
     try:
+        if body.url.startswith(("http://", "https://")) and not official_sources.is_official_for(body.url, b):
+            raise research.ResearchError(pipeline.NOT_OFFICIAL)                # un sito qualsiasi non si apre nemmeno
         doc = research.fetch_document(body.url)
+        if no := pipeline.refusal(b, doc, body.url):
+            raise research.ResearchError(no)
+        doc["tier"] = "UFFICIALE"
     except research.ResearchError as exc:
         events.record("bando.research.fetch", f"Download non riuscito: {body.url[:120]} — {exc}", bando_id=body.bando_id, status="WARN",
                       actor=actor_of(request), duration_ms=timer.ms, details={"url": body.url, "error": str(exc)})
@@ -224,7 +246,7 @@ def research_fetch(body: ResearchFetch, request: Request) -> dict:
         warns.append(f"Testo salvato solo per i primi {events.MAX_SOURCE_TEXT:,} caratteri su {doc['chars']:,} (il file originale è conservato per intero)".replace(",", "."))
     digest = pipeline.store_fetched(body.bando_id, doc, actor_of(request))
     known = {research.normalize_url(s["url"]) for s in events.list_bando_sources(body.bando_id) if s.get("url")}
-    links = research.find_links(doc["url"], doc["links"], known, focus=(Ingestion.get_bando(body.bando_id) or {}).get("name", ""))
+    links = research.find_links(doc["url"], doc["links"], known, focus=b["name"])
     events.record("bando.research.fetch", f"Scaricato {doc['kind']} ({doc['tier'].lower()}): {doc['title'][:80]}, {doc['chars']} caratteri",
                   bando_id=body.bando_id, actor=actor_of(request), duration_ms=timer.ms,
                   details={"url": doc["url"], "sha256": digest, "size_bytes": doc["size_bytes"], "pages": doc["pages"], "links_found": len(links), "warnings": doc["warnings"]})
@@ -237,6 +259,7 @@ def research_fetch(body: ResearchFetch, request: Request) -> dict:
 def research_run(body: ResearchRun, request: Request) -> dict:
     if Ingestion.get_bando(body.bando_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato")
+    _limit("bando.pipeline", request)
     Ingestion.confirm(body.bando_id)
     user, paid = _charge_study(request, body.bando_id)
     try:
@@ -246,7 +269,7 @@ def research_run(body: ResearchRun, request: Request) -> dict:
         raise
     _settle_study(user, body.bando_id, paid, (report or {}).get("status"))
     d = bandi.get_bando_detail(body.bando_id)
-    return {"bando_id": body.bando_id, "report": report, "detail": d, "study": pipeline.study_state(body.bando_id, d)}
+    return {"bando_id": body.bando_id, "report": report, "detail": bandi.for_studio(d), "study": pipeline.study_state(body.bando_id, d)}
 
 
 @router.post("/research/analyze", dependencies=[Depends(require_auth)], summary="Legge tutti i documenti in memoria: regole, requisiti, dati chiave, riferimenti di legge")
@@ -256,6 +279,7 @@ def research_analyze(body: ResearchAnalyze, request: Request, background: Backgr
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato")
     if not events.list_bando_sources(body.bando_id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nessun documento in memoria da analizzare")
+    _limit("bando.research.analyze", request)
     user, paid = _charge_study(request, body.bando_id)
     try:
         res = analysis.run_analysis(body.bando_id)
@@ -279,7 +303,7 @@ def research_analyze(body: ResearchAnalyze, request: Request, background: Backgr
         background.add_task(webhooks.emit, "event.bando.coverage_activated", {"bando_id": body.bando_id})
     return {"bando_id": body.bando_id, "sources": res["sources"], "rules_published": outcome.published, "requirements_total": len(reqs),
             "requirements_to_review": len(to_review), "topics": topics, "legal_refs": detail["legal_refs"], "sources_report": res["report"],
-            "warning": None if reqs else "Non sono riuscito a ricavare requisiti da nessun documento: vedi il motivo per ciascuno e aggiungi il testo ufficiale a mano.", "detail": detail}
+            "warning": None if reqs else "Non sono riuscito a ricavare requisiti da nessun documento: vedi il motivo per ciascuno e aggiungi il link di un'altra pagina ufficiale.", "detail": bandi.for_studio(detail)}
 
 
 @router.get("/{bando_id}/application", summary="Documenti pubblici per fare la domanda (modulo, formulario, allegati) e che cosa chiedono: documenti, domande, dati, dichiarazioni")
@@ -294,6 +318,7 @@ def application(bando_id: str) -> dict:
 def application_collect(bando_id: str, request: Request) -> dict:
     if Ingestion.get_bando(bando_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato")
+    _limit("bando.application", request)
     res = application_forms.collect(bando_id, actor=actor_of(request))
     return {**res, "application": application_forms.get(bando_id)}
 
@@ -331,6 +356,7 @@ def detail(bando_id: str) -> dict:
     d = bandi.get_bando_detail(bando_id)
     if d is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato")
+    d = bandi.for_studio(d)
     d["study"] = pipeline.study_state(bando_id, d)              # cosa si può fare ora (budget, valore, ha senso ristudiare), detto in una frase
     return d
 

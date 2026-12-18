@@ -142,6 +142,16 @@ def is_official_host(host: str) -> bool:
     return any(host == h or host.endswith("." + h.removeprefix("www.")) or h.removeprefix("www.") == host for h in OFFICIAL_HOSTS)
 
 
+def is_official_for(url: Optional[str], bando: Optional[Dict[str, Any]] = None) -> bool:
+    """L'indirizzo è di una fonte ufficiale per questo bando? Sì se è un ente riconosciuto, se è tra le fonti ufficiali seguite, o se è lo stesso sito che il catalogo
+    nazionale indica per il bando (il comune piccolo o il GAL che lo pubblica). Si guarda sempre l'indirizzo, mai l'etichetta salvata: le regole per riconoscerlo possono migliorare."""
+    host = research.host_of(url or "")
+    if not host or not (url or "").lower().startswith(("http://", "https://")):
+        return False
+    own = research.host_of((bando or {}).get("source_url") or "")
+    return research.classify_url(url) == "UFFICIALE" or is_official_host(host) or (bool(own) and host.removeprefix("www.") == own.removeprefix("www."))
+
+
 # ------------------------------------------------------------------------------------------------ che cosa è un bando
 _POSITIVE = re.compile(r"\b(bando|bandi|avviso pubblico|avviso|contribut\w*|incentiv\w*|voucher|finanziament\w*|agevolazion\w*|sovvenzion\w*|sostegno|sostegni|bonus|"
                        r"credito d.imposta|crediti d.imposta|call for|invito a presentare|misura|fondo|fondi|sgravi\w*|esonero|decontribuzione)\b", re.I)

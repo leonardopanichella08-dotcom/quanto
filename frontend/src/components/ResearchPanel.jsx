@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Info } from './ui'
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Play, Plus, Search, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Play, Search, XCircle } from 'lucide-react'
 import { api } from '../lib/api'
 import { Hint } from './Help'
 
@@ -32,6 +32,8 @@ function Brief({ requirements }) {
 const MAX_DOCS = 16          // documenti scaricati per ricerca
 const MAX_DEPTH = 2          // pagina → sue pagine/PDF → loro allegati
 const norm = (u) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/[#?].*$/, '').replace(/\/$/, '').toLowerCase()
+// Le regole di un bando valgono per tutti gli studi: si leggono solo i siti degli enti. Un link incollato a mano lo giudica il server, che spiega perché lo rifiuta.
+const usable = (c) => c.tier === 'UFFICIALE' || c.user_supplied
 const TIER_LABEL = { UFFICIALE: 'ufficiale', SECONDARIA: 'secondaria' }
 const TIER_STYLE = { UFFICIALE: 'text-emerald-700 border-emerald-500/30', SECONDARIA: 'text-amber-700 border-amber-500/30' }
 
@@ -62,7 +64,6 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
   const [force, setForce] = useState(false)
   const [docs, setDocs] = useState([])                // {key,url,title,status,tier,kind,chars,pages,message,warnings}
   const [result, setResult] = useState(null)
-  const [busyExtra, setBusyExtra] = useState(null)
   const bandoRef = useRef(null)
   const internalRef = useRef(null)                  // bando scelto dall'elenco interno (anche solo del catalogo nazionale)
   const [using, setUsing] = useState(false)
@@ -107,9 +108,9 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
       }
       // di default si scaricano TUTTE le fonti ufficiali trovate (non solo la prima): il tetto massimo, il minimo,
       // la quota a fondo perduto raramente stanno tutti nella stessa pagina — servono più documenti letti insieme.
-      const pre = s.candidates.filter((c) => c.preselected)
-      const official = s.candidates.filter((c) => c.tier === 'UFFICIALE')
-      const base = pre.length ? pre : official.length ? official : s.candidates.slice(0, 4)
+      const official = s.candidates.filter(usable)
+      const pre = official.filter((c) => c.preselected)
+      const base = pre.length ? pre : official
       setPicked(new Set(base.slice(0, 10).map((c) => c.url)))
       setPhase('pick')
     } catch (e) { setPhase('error'); setError(e.message) }
@@ -160,25 +161,11 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
           patchDoc(key, { status: 'error', message: e.message })
         }
       }
-      if (!ok) { setPhase('error'); setError('Non sono riuscito a scaricare nessun documento. Puoi aggiungerne uno a mano qui sotto.'); return }
+      if (!ok) { setPhase('error'); setError('Non sono riuscito a leggere nessun documento ufficiale. Incolla qui sopra il link di un’altra pagina dell’ente e riprova.'); return }
       await analyze(bandoId)
     } catch (e) {
       setPhase('error'); setError(e.message)
     }
-  }
-
-  // aggiunge una fonte tra quelle trovate ma non scaricate (di solito secondarie), poi rilegge tutto
-  const addCandidate = async (c) => {
-    setBusyExtra(c.url); setError(null)
-    try {
-      const key = norm(c.url)
-      setDocs((d) => [...d, { key, url: c.url, title: c.title, tier: c.tier, status: 'run', depth: 0 }])
-      try {
-        const r = await api.researchFetch({ bando_id: bandoRef.current, url: c.url })
-        patchDoc(key, { status: 'ok', title: r.source.name, tier: r.source.tier, kind: r.source.kind, chars: r.source.chars, pages: r.source.pages, warnings: r.source.warnings })
-      } catch (e) { patchDoc(key, { status: 'error', message: e.message }); return }
-      await analyze(bandoRef.current)
-    } catch (e) { setError(e.message) } finally { setBusyExtra(null) }
   }
 
   const running = ['lookup', 'search', 'fetch', 'analyze'].includes(phase)
@@ -243,12 +230,14 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
           <ul className="space-y-1.5">
             {search.candidates.slice(0, 12).map((c) => (
               <li key={c.url} className="flex flex-wrap items-center gap-2 text-xs">
-                <input type="checkbox" className="accent-brand" checked={picked.has(c.url)} onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(c.url)) n.delete(c.url); else n.add(c.url); return n })} aria-label={c.title} />
+                <input type="checkbox" className="accent-brand" disabled={!usable(c)} checked={picked.has(c.url)} onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(c.url)) n.delete(c.url); else n.add(c.url); return n })} aria-label={c.title} />
                 <span className={`px-1.5 rounded border text-[10px] ${TIER_STYLE[c.tier]}`}>{TIER_LABEL[c.tier]}</span>
                 <a href={c.url} target="_blank" rel="noreferrer" className="text-ink hover:underline truncate max-w-[60vw] md:max-w-lg inline-flex items-center gap-1">{c.title}<ExternalLink className="w-3 h-3 shrink-0" /></a>
               </li>
             ))}
           </ul>
+          {search.candidates.some((c) => !usable(c)) && <p className="text-xs text-mute">Le pagine «secondaria» si possono aprire, ma QUANTO non ne ricava regole: legge solo i siti degli enti.</p>}
+          {!search.candidates.some(usable) && <p className="text-xs text-amber-800">Nessuna di queste pagine è di un ente. Incolla qui sopra il link della pagina ufficiale del bando e cerca di nuovo.</p>}
           <button onClick={() => confirmBando({ name: name.trim(), bando_id: internalRef.current || undefined }, true)} disabled={!picked.size} className="btn-primary">Sì, è questo bando: scarica e leggi</button>
         </div>
       )}
@@ -295,13 +284,12 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
 
       {phase === 'done' && notFetched.length > 0 && (
         <div className="space-y-2 pt-2 border-t border-line">
-          <p className="label">Altre pagine trovate ma non scaricate <span className="text-mute">(di solito blog e portali: utili per capire, ma non sono la fonte ufficiale)</span></p>
+          <p className="label">Altre pagine trovate ma non scaricate <span className="text-mute">(di solito blog e portali: utili per capire, ma QUANTO non ne ricava regole)</span></p>
           <ul className="space-y-1.5">
             {notFetched.slice(0, 8).map((c) => (
               <li key={c.url} className="flex flex-wrap items-center gap-2 text-xs">
                 <span className={`px-1.5 rounded border text-[10px] ${TIER_STYLE[c.tier]}`}>{TIER_LABEL[c.tier]}</span>
                 <a href={c.url} target="_blank" rel="noreferrer" className="text-ink-2 hover:underline truncate max-w-[55vw] md:max-w-lg">{c.title}</a>
-                <button onClick={() => addCandidate(c)} disabled={busyExtra !== null} className="btn !py-1 ml-auto">{busyExtra === c.url ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}Aggiungi</button>
               </li>
             ))}
           </ul>

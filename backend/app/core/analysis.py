@@ -16,7 +16,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Set
 
-from app.core import events, llm, research
+from app.core import events, llm, official_sources, research
 from app.core.ingestion import Ingestion
 from app.core.requirements_extractor import detect_lang, looks_garbled
 
@@ -31,6 +31,11 @@ def is_reference_dataset(s: Dict[str, Any]) -> bool:
     non contiene obblighi né tetti e leggerlo come un bando riempirebbe i requisiti di righe di anagrafica."""
     ctype = (s.get("content_type") or "").lower()
     return "spreadsheetml" in ctype or (s.get("name") or "").lower().endswith((".xlsx", ".xlsm", ".xls"))
+
+
+def is_official_source(s: Dict[str, Any], bando: Optional[Dict[str, Any]]) -> bool:
+    """La fonte vale come ufficiale? Un testo caricato dal Quartier Generale sì (senza indirizzo, o con quello dell'ente); una pagina del web solo se il suo indirizzo è di un ente."""
+    return s.get("origin") == "UPLOAD" or official_sources.is_official_for(s.get("url"), bando)
 
 
 def name_parts(bando_name: str) -> List[List[str]]:
@@ -154,6 +159,10 @@ def run_analysis(bando_id: str) -> Dict[str, Any]:
         label = _label(s)
         if is_reference_dataset(s):
             meta[s["sha256"]] = {"label": label, "chars": len(text), "used_chars": 0, "lang": "—", "garbled": False, "special": "Elenco di dati di riferimento (non è un testo del bando): conservato, non letto per ricavare regole"}
+            continue
+        if not is_official_source(s, b):              # si decide dall'indirizzo, non dall'etichetta salvata: nessuna regola e nessun requisito da un sito qualsiasi
+            meta[s["sha256"]] = {"label": label, "chars": len(text), "used_chars": 0, "lang": detect_lang(text), "garbled": False,
+                                 "special": "Fonte secondaria (non è il sito di un ente): conservata, non letta per ricavare regole"}
             continue
         if s.get("origin") != "UPLOAD" and not is_about(name, {"title": s.get("name"), "url": s.get("url"), "text": text}):
             meta[s["sha256"]] = {"label": label, "chars": len(text), "used_chars": 0, "lang": detect_lang(text), "garbled": False,

@@ -44,16 +44,21 @@ Per creare una chiave nuova: `python -c "import secrets;print(secrets.token_hex(
 ## 4. GitHub (lavori notturni)
 Repository → Settings → Secrets and variables → Actions:
 - **Secrets** → `CRON_SECRET` (lo stesso valore del server);
-- **Variables** → `QUANTO_URL` = l'indirizzo del sito, senza `/` finale.
+- **Variables** → `QUANTO_URL` = l'indirizzo del sito, senza `/` finale (facoltativa: senza, si usa quello scritto in `cron.yml`).
 
-Prova: Actions → «Lavori notturni» → *Run workflow*. Senza le due impostazioni il lavoro si salta da solo, senza errori.
+Prova: Actions → «Lavori notturni» → *Run workflow*. Se manca il segreto il lavoro **fallisce** e GitHub avvisa.
+Quartier Generale → Sistema → Salute, riga «Lavori notturni», dice se sono arrivati in fondo davvero.
 
 ## 5. Prova sull'indirizzo provvisorio
 `https://….run.app/api/v2/health/ready` deve dire `READY`. Poi homepage, accesso, Quartier Generale (solo il titolare), un cliente.
 
-## 6. Dominio (quando c'è)
-Come per METODOS: verifica in Search Console, mappatura in Cloud Run per apex e `www`, record A/AAAA e CNAME `ghs.googlehosted.com`
-sul DNS. Poi aggiornare `QUANTO_PUBLIC_URL`, la variabile `QUANTO_URL` di GitHub e i testi che citano `quanto-self.vercel.app`.
+## 6. Dominio: quantoeu.it (18/12/2026)
+Comprato su Aruba, che gestisce anche il DNS; collegato con la mappatura dei domini di Cloud Run (servizio `quanto`, europe-west1).
+- **Search Console**: proprietà `quantoeu.it` verificata con il record TXT `google-site-verification=…` su `@`. Non va tolto: Google lo ricontrolla.
+- **`@`**: quattro A (`216.239.32.21`, `.34.21`, `.36.21`, `.38.21`) e quattro AAAA (`2001:4860:4802:32::15`, `34`, `36`, `38`).
+- **`www`**: CNAME verso `ghs.googlehosted.com`.
+- MX, `mx` e `ftp` restano quelli di Aruba: non si toccano.
+- Il vecchio indirizzo `run.app` continua a funzionare. `QUANTO_PUBLIC_URL` (Cloud Run) e `QUANTO_URL` (GitHub) valgono `https://quantoeu.it`, senza barra finale.
 
 ## 7. Dopo
 - Artifact Registry → regola di pulizia che tiene le ultime 3 immagini.

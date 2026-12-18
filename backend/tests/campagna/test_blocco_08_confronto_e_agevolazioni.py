@@ -229,7 +229,7 @@ def mio_esonero(profilo, p, oggi):
         if p["age"] == "UNDER35":
             v.append((650 if zes else 500) * mesi)
         if p["gender"] == "F":
-            v.append((800 if zes else 650) * mesi)
+            v.append((800 if p["home_zes"] == "SI" else 650) * mesi)
         if p["age"] == "OVER35" and mesi == 24 and zes and profilo["employees"] is not None and profilo["employees"] <= 10:
             v.append(650 * 24)
     return max(v)
@@ -241,7 +241,7 @@ def una_misura_a_persona(utenti, v):
     for u in utenti:
         r = u.caso(v)
         profilo = {"region": u.regione, "employees": r.choice((u.dipendenti, None)), "durc_regular": r.choice((True, True, True, False, None)), "company_type": u.tipo, "company_status": "DA_COSTITUIRE" if u.stato == "DA_COSTITUIRE" else "COSTITUITA"}
-        persone = [{"gender": r.choice(("F", "M", None)), "age": r.choice(("UNDER35", "OVER35", None)), "unemployed": r.choice(("LT6", "6_12", "12_24", "GE24", None)), "year": r.choice(("2026", "2026", "2027", None))} for _ in range(12)]
+        persone = [{"gender": r.choice(("F", "M", None)), "age": r.choice(("UNDER35", "OVER35", None)), "unemployed": r.choice(("LT6", "6_12", "12_24", "GE24", None)), "year": r.choice(("2026", "2026", "2027", None)), "home_zes": r.choice(("SI", "NO", None))} for _ in range(12)]
         out = measures.assign(profilo, persone, oggi)
         tot = 0
         for p, x in zip(persone, out["positions"]):
@@ -270,14 +270,14 @@ def misure_per_impresa(utenti, v):
             assert voci["DECONTRIBUZIONE_SUD"]["status"] == "DA_VERIFICARE"
         if not u.durc:
             assert all(i["status"] == "NON_APPLICABILE" for k, i in voci.items() if k.startswith(("BONUS_G", "BONUS_D", "BONUS_Z", "BONUS_S", "BONUS_M", "DECON")))
-        assert all(i["value"] is None or i["verified"] == "SECONDARIA" or i["note"] for i in voci.values()) and all(i["source"]["label"] for i in voci.values())
+        assert all(i["value"] is None or i["verified"] in ("CIRCOLARE", "SECONDARIA") or i["note"] for i in voci.values()) and all(i["source"]["label"] for i in voci.values())
         senza = {i["id"]: i for f in measures.for_company({**base, "region": None}, date(2026, 6, 1))["families"] for i in f["items"]}
         assert not u.durc or any(c["key"] == "region" for c in senza["DECONTRIBUZIONE_SUD"]["to_check"])
         dopo = [i for f in measures.for_company(base, date(2027, 1, 1))["families"] for i in f["items"]]
         assert all(i["status"] == "SCADUTA" and i["timer"] is None for i in dopo if i["valid_to"])
         assert voci["BONUS_GIOVANI_2026"]["timer"].endswith("mancano 213 giorni")
         due = measures.selection({**base, "durc_regular": True}, [{"id": "BONUS_GIOVANI_2026", "hires": 1}, {"id": "BONUS_DONNE_2026", "hires": 1}, {"id": "NON_ESISTE"}], date(2026, 6, 1))
-        assert due["counted"] == 1 and due["total_max_eur"] == (800 if u.regione in ZES else 650) * 24 and "Non cumulabile" in due["items"][0]["reason"]
+        assert due["counted"] == 1 and due["total_max_eur"] == 650 * 24 and any("Non cumulabile" in (x["reason"] or "") for x in due["items"])
 
 
 def agevolazioni_dalla_pagina(utenti, v):
@@ -289,9 +289,9 @@ def agevolazioni_dalla_pagina(utenti, v):
         client.put("/api/v2/profile", json={"fields": {**u.profilo(), "durc_regular": True}}, headers=h)
         r = client.get("/api/v2/profile/measures", headers=h).json()
         assert r["company"]["region"] == u.regione and "circolari INPS" in r["warning"]
-        posti = [{"gender": "F", "age": "UNDER35", "unemployed": "GE24", "year": "2026"}] * 3
+        posti = [{"gender": "F", "age": "UNDER35", "unemployed": "GE24", "year": "2026", "home_zes": "SI"}] * 3
         a = client.post("/api/v2/profile/measures/assign", json={"positions": posti}, headers=h).json()
-        assert a["total_eur"] == 3 * 24 * (800 if u.regione in ZES else 650)
+        assert a["total_eur"] == 3 * 24 * 800
         strano = client.post("/api/v2/profile/measures/assign", json={"positions": [{"gender": "X", "age": "boh", "unemployed": "mai", "year": "19"}]}, headers=h).json()
         assert strano["total_eur"] == 0 and all(x is None for x in strano["positions"][0]["position"].values())
         for corpo in ({"positions": posti * 17}, {"positions": [{"year": "20266"}]}, {"positions": "x"}):

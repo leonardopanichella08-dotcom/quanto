@@ -16,14 +16,15 @@ const STATUS = {
   SCADUTA: ['Scaduta', 'bg-ink/10 text-ink-2'],
   DOPO_LA_COSTITUZIONE: ['Dopo la costituzione', 'bg-sky-500/15 text-sky-700'],
 }
-const VERIFIED = { CIRCOLARE: 'letta sulla circolare INPS', SECONDARIA: 'letta su fonti secondarie: conferma sul sito INPS', DA_VERIFICARE: 'parametri da leggere nel bando o nella circolare' }
+const VERIFIED = { CIRCOLARE: 'letta sul testo dell’ente', SECONDARIA: 'letta su fonti secondarie: conferma sul sito INPS', DA_VERIFICARE: 'parametri da leggere nel bando o nella circolare' }
 const itDate = (iso) => (iso && iso !== 'non indicata' ? iso.split('-').reverse().join('/') : null)
 const GENDER = [['', 'Sesso'], ['F', 'Donna'], ['M', 'Uomo']]
 const AGE = [['', 'Età'], ['UNDER35', 'Meno di 35 anni'], ['OVER35', '35 anni o più']]
 const UNEMPLOYED = [['', 'Senza lavoro da'], ['LT6', 'meno di 6 mesi'], ['6_12', '6-12 mesi'], ['12_24', '12-24 mesi'], ['GE24', '24 mesi o più']]
 const THIS_YEAR = new Date().getFullYear()
 const YEARS = [['', 'Anno'], [String(THIS_YEAR), `Nel ${THIS_YEAR}`], [String(THIS_YEAR + 1), `Nel ${THIS_YEAR + 1}`]]
-const BLANK = { gender: '', age: '', unemployed: '', year: '' }
+const HOME = [['', 'Dove abita'], ['SI', 'Sud, Isole, Marche o Umbria'], ['NO', 'Altrove']]
+const BLANK = { gender: '', age: '', unemployed: '', year: '', home_zes: '' }
 
 /** Le opportunità aperte del catalogo per questa misura: le trova l'agente (solo se provate nella regione dell'impresa). Ognuna dice se è un bando (con un budget)
  * o un'agevolazione (senza budget) e ha un solo pulsante principale; lo studio, se serve, si fa qui, e l'esito si legge sotto la voce. */
@@ -112,7 +113,7 @@ function Item({ it, onAnswer, onBudgetFrom, assignedTo }) {
           <div><p className="label">Cumulo e aiuti di Stato</p><p>{it.cumulation} {it.aid}</p></div>
           <div><p className="label">Come si ottiene</p><p>{it.how}</p></div>
           {it.note && <p className="text-amber-700">{it.note}</p>}
-          <p className="text-[11px] text-mute">Fonte: {it.source.label} · {VERIFIED[it.verified]}</p>
+          <p className="text-[11px] text-mute">Fonte: {it.source.url ? <a className="underline" href={it.source.url} target="_blank" rel="noreferrer">{it.source.label}</a> : it.source.label} · {VERIFIED[it.verified]}</p>
           {it.search && <Linked item={it} onBudgetFrom={onBudgetFrom} />}
         </div>
       )}
@@ -150,17 +151,19 @@ function Hires({ positions, setPositions, assign, busy }) {
                 <span className="text-sm font-medium text-ink">Persona {i + 1}</span>
                 <button type="button" className="ml-auto text-mute hover:text-red-700" aria-label={`Togli la persona ${i + 1}`} onClick={() => setPositions(positions.filter((_, j) => j !== i))}><X className="w-4 h-4" /></button>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className={`grid grid-cols-2 gap-2 ${p.gender === 'F' ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
                 <Select label={`Sesso della persona ${i + 1}`} value={p.gender} onChange={(v) => set(i, 'gender', v)} options={GENDER} />
                 <Select label={`Età della persona ${i + 1}`} value={p.age} onChange={(v) => set(i, 'age', v)} options={AGE} />
                 <Select label={`Da quanto la persona ${i + 1} è senza lavoro`} value={p.unemployed} onChange={(v) => set(i, 'unemployed', v)} options={UNEMPLOYED} />
                 <Select label={`In che anno si assume la persona ${i + 1}`} value={String(p.year ?? '')} onChange={(v) => set(i, 'year', v)} options={YEARS} />
+                {p.gender === 'F' && <Select label={`Dove abita la persona ${i + 1}`} value={p.home_zes || ''} onChange={(v) => set(i, 'home_zes', v)} options={HOME} />}
               </div>
               {r && (b ? (
                 <p className="text-xs leading-snug">
                   <span className="font-medium text-ink">{b.name}</span>
                   <span className="text-ink-2"> · {b.value_text}</span>
                   {b.sure && b.exact ? <span className="text-emerald-700"> · nel piano</span> : <span className="text-amber-700"> · non nel piano: manca {b.to_check.join(', ') || 'un dato'}</span>}
+                  {b.hint && <span className="block text-ink-2">{b.hint}</span>}
                   {r.better_if && <span className="block text-ink-2">Potrebbe valere di più: {r.better_if.name}, {fmtEur(r.better_if.value_eur)}, se indichi {r.better_if.missing.join(', ')}.</span>}
                 </p>
               ) : (
@@ -225,7 +228,7 @@ export default function Agevolazioni({ clientId, onBudgetFrom }) {
         setAssign(r)
         if (touched.current) {                                            // solo dopo una modifica: le scelte fatte in passato non si cancellano per un'anteprima
           api.saveClientState('measure_positions', { positions }).catch(() => {})
-          saveChoice(r.items.map((i) => ({ id: i.id, hires: i.hires, assigned: true, months: i.months })))
+          saveChoice(r.items.map((i) => ({ id: i.id, hires: i.hires, assigned: true, months: i.months, caps: i.caps })))
         }
       } catch { if (live) setAssign(null) } finally { if (live) setBusy(false) }
     }, 400)

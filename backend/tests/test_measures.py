@@ -37,12 +37,14 @@ def test_value_per_hire_is_cap_times_months_and_zes_raises_the_cap():
     north = measures.value_per_hire(measures.BY_ID["BONUS_GIOVANI_2026"], {**PROFILE, "region": "Lombardia"})
     assert north["cap_month_eur"] == 500 and north["max_eur"] == 12000
     women = measures.value_per_hire(measures.BY_ID["BONUS_DONNE_2026"], PROFILE)
-    assert women["cap_month_eur"] == 800 and women["max_eur"] == 19200
+    assert women["cap_month_eur"] == 650 and women["max_eur"] == 15600 and "abita nella ZES" in women["text"]          # la sede in Puglia non basta: conta dove abita la lavoratrice (circolare INPS 57/2026)
+    at_home = measures.value_per_hire(measures.BY_ID["BONUS_DONNE_2026"], {**PROFILE, "region": "Lombardia"}, home_zes=True)
+    assert at_home["cap_month_eur"] == 800 and at_home["max_eur"] == 19200
 
 
 def test_the_best_exoneration_is_chosen_not_summed():
     best = measures.best_for_hires(PROFILE, 2, D)
-    assert best[0]["id"] == "BONUS_DONNE_2026" and best[0]["total_max_eur"] == 2 * 19200
+    assert {b["id"] for b in best[:2]} >= {"BONUS_GIOVANI_2026"} and best[0]["total_max_eur"] == 2 * 15600
     assert all("Non cumulabile" in b["cumulation"] for b in best)
     assert {m["group"] for m in measures.MEASURES if m["id"] in ("BONUS_GIOVANI_2026", "BONUS_DONNE_2026", "BONUS_ZES_2026")} == {"ESONERI_2026"}
 

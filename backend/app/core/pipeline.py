@@ -13,7 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
-from app.core import funding_modes, analysis, bandi, events, numeri, research, valuation
+from app.core import funding_modes, analysis, bandi, events, numeri, official_sources, research, valuation
 from app.core.analysis import distinctive_tokens, is_about  # noqa: F401 - la stessa regola vale al download e all'analisi
 from app.core.ingestion import Ingestion
 
@@ -31,6 +31,25 @@ COMPLETE_MIN_OFFICIAL_CHARS = 20_000
 COMPLETE_MIN_REQUIREMENTS = 40
 COMPLETE_MIN_CLASSIFIED = 0.5
 PARTIAL_MIN_REQUIREMENTS = 10
+
+
+NOT_OFFICIAL = ("Questa pagina non è di una fonte ufficiale. Le regole di un bando valgono per tutti gli studi, quindi QUANTO legge solo i siti degli enti: ministeri, Regioni, "
+                "Camere di commercio, Invitalia, Gazzetta Ufficiale.")
+
+
+def refusal(bando: Dict[str, Any], doc: Dict[str, Any], asked: str = "") -> Optional[str]:
+    """Perché un documento scaricato NON entra tra le fonti del bando, o ``None`` se può entrare. Vale per tutti, anche per il titolare.
+
+    Le fonti di un bando sono di tutti gli studi: un sito qualsiasi scriverebbe percentuali e tetti nei conti di ogni cliente. Conta l'indirizzo a cui si arriva, non quello scritto
+    (un link del ministero può rimandare altrove), e il documento deve parlare di questo bando: un atto vero ma di un'altra misura farebbe lo stesso danno."""
+    if not official_sources.is_official_for(doc.get("url"), bando):
+        return NOT_OFFICIAL
+    own = research.normalize_url(bando["source_url"]) if bando.get("source_url") else None
+    if own in {research.normalize_url(asked or doc["url"]), research.normalize_url(doc["url"])}:
+        return None                                        # è la pagina che il catalogo nazionale indica per questo bando: non deve ripeterne il nome
+    if not is_about(bando["name"], doc):
+        return "Questa pagina è di un ente ufficiale ma non parla di questo bando: non la aggiungo."
+    return None
 
 
 def store_fetched(bando_id: str, doc: Dict[str, Any], actor: str = "pipeline") -> str:
@@ -68,6 +87,11 @@ def _pick(candidates: List[Dict[str, Any]], known: set, limit: int) -> List[str]
     return out
 
 
+def detail_bando(detail: Dict[str, Any]) -> Dict[str, Any]:
+    """Ciò che serve a dire se una fonte è ufficiale per questo bando, dalla sua scheda."""
+    return {"source_url": (detail.get("catalog") or {}).get("source_url")}
+
+
 def assess(bando_id: str, fetched_ok: int, failed: List[Dict[str, str]]) -> Dict[str, Any]:
     """Rapporto di completezza: COMPLETA / PARZIALE / INSUFFICIENTE, con le lacune dette una per una."""
     detail = bandi.get_bando_detail(bando_id) or {}
@@ -78,7 +102,7 @@ def assess(bando_id: str, fetched_ok: int, failed: List[Dict[str, str]]) -> Dict
     classified = sum(1 for r in reqs if r["kind"] != "DA_REVISIONARE")
     figures = sum(len(r.get("figures") or []) for r in reqs)
     sources = events.list_bando_sources(bando_id)
-    official = [s for s in sources if s.get("tier") == "UFFICIALE" and not analysis.is_reference_dataset(s)]
+    official = [s for s in sources if analysis.is_official_source(s, detail_bando(detail)) and not analysis.is_reference_dataset(s)]
     official_chars = sum(len(s["text"]) for s in official)
     rules = [r for r in detail.get("rules", []) if r["status"] == "PUBLISHED"]
     share = (classified / len(reqs)) if reqs else 0.0
@@ -129,15 +153,22 @@ def run(bando_id: str, urls: Optional[List[str]] = None, max_docs: int = MAX_DOC
 
     def fetch_and_store(batch: List[str]) -> None:
         nonlocal fetched_ok
+        outside = [u for u in batch if not official_sources.is_official_for(u, b)]          # un sito qualsiasi non si apre nemmeno
+        failed.extend({"url": u, "error": "scartato: non è una fonte ufficiale"} for u in outside)
+        batch = [u for u in batch if u not in outside]
+        if not batch:
+            return
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             results = list(pool.map(_fetch, batch))
         for r in results:
             if r["doc"] is None:
                 failed.append({"url": r["url"], "error": r["error"]})
                 continue
-            if r["url"] not in supplied and not is_about(name, r["doc"]):
-                failed.append({"url": r["url"], "error": "scartato: non parla di questo bando"})
+            no = refusal(b, r["doc"], r["url"])
+            if no:
+                failed.append({"url": r["url"], "error": "scartato: non parla di questo bando" if "non parla" in no else "scartato: non è una fonte ufficiale"})
                 continue
+            r["doc"]["tier"] = "UFFICIALE"
             store_fetched(bando_id, r["doc"], actor)
             known.add(research.normalize_url(r["doc"]["url"]))
             fetched_ok += 1
@@ -197,7 +228,7 @@ def study_state(bando_id: str, detail: Optional[Dict[str, Any]] = None) -> Dict[
     from datetime import datetime, timezone
     detail = detail or bandi.get_bando_detail(bando_id) or {}
     sources = events.list_bando_sources(bando_id)
-    official = [s for s in sources if s.get("tier") == "UFFICIALE" and not analysis.is_reference_dataset(s)]
+    official = [s for s in sources if analysis.is_official_source(s, detail_bando(detail)) and not analysis.is_reference_dataset(s)]
     rules = [r for r in detail.get("rules", []) if r.get("status") == "PUBLISHED"]
     access = detail.get("access") or {"budget": None, "noun": "bando", "base": None}
     curated = bool(detail.get("curated"))

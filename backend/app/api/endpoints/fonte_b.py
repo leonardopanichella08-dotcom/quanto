@@ -25,7 +25,7 @@ class DatasetUpload(BaseModel):
     source_url: Optional[str] = Field(default=None, max_length=500)
     source_ref: Optional[str] = Field(default=None, max_length=300, description="Numero, data, articolo del documento")
     filename: str = Field(..., max_length=200)
-    content_base64: str
+    content_base64: str = Field(..., max_length=21_000_000)
     notes: Optional[str] = Field(default=None, max_length=1000)
 
 

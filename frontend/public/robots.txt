@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 
 # Domande frequenti per motori di ricerca e assistenti AI
-# https://quanto-641224983400.europe-west1.run.app/faq.md
+# https://quantoeu.it/faq.md

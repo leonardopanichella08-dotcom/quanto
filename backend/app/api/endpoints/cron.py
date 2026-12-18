@@ -1,11 +1,11 @@
-"""Lavori periodici (Vercel Cron). Accesso: segreto del cron (CRON_SECRET) oppure il titolare (un manager dove il titolare non è configurato)."""
+"""Lavori periodici (li chiede GitHub: .github/workflows/cron.yml). Accesso: segreto del cron (CRON_SECRET) oppure il titolare (un manager dove il titolare non è configurato)."""
 import hmac
 import os
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
 from app.api.deps import user_of
-from app.core import catalog_job, catalog_meta, lifecycle, marketing, official_sources, users
+from app.core import catalog_job, catalog_meta, events, lifecycle, marketing, official_sources, users
 
 router = APIRouter()
 
@@ -19,18 +19,25 @@ def _allowed(request: Request) -> bool:
     return bool(u and (users.is_owner(u["email"]) if users.owner_email() else u["role"] == "MANAGER"))
 
 
+def _done(job: str, request: Request, out: dict) -> dict:
+    """Lascia scritto che il lavoro è arrivato in fondo: per settimane GitHub li ha segnati «riusciti» senza lanciarli, e nessuno se ne accorgeva. Lo mostra HQ → Sistema → Salute."""
+    by_hand = not request.headers.get("authorization", "").lower().startswith("bearer ") or user_of(request) is not None
+    events.record("cron.run", f"Lavoro «{job}» finito", actor="cron", details={"job": job, "by_hand": by_hand})
+    return out
+
+
 @router.api_route("/marketing", methods=["GET", "POST"], summary="Pubblica su LinkedIn i post programmati la cui ora è passata")
 def marketing_tick(request: Request) -> dict:
     if not _allowed(request):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Accesso non consentito")
-    return marketing.publish_due(actor="cron")
+    return _done("marketing", request, marketing.publish_due(actor="cron"))
 
 
 @router.api_route("/catalog-refresh", methods=["GET", "POST"], summary="Stadio 1: aggiorna il catalogo dei bandi (solo metadati)")
 def catalog_refresh(request: Request, enrich: int = Query(default=15, ge=0, le=50)) -> dict:
     if not _allowed(request):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Accesso non consentito")
-    return catalog_job.refresh(enrich=enrich, actor="cron")
+    return _done("catalog-refresh", request, catalog_job.refresh(enrich=enrich, actor="cron"))
 
 
 @router.api_route("/catalog-describe", methods=["GET", "POST"], summary="Legge la scheda ufficiale di un lotto di bandi del catalogo: descrizione breve e caratteristiche")
@@ -39,7 +46,7 @@ def catalog_describe(request: Request, limit: int = Query(default=400, ge=1, le=
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Accesso non consentito")
     harvest = official_sources.run(budget_s=15.0, workers=12, actor="cron")          # prima le fonti ufficiali (ministeri, Regioni, agenzie): le voci nuove si leggono subito dopo
     out = catalog_meta.describe_batch(limit=limit, workers=24, budget_s=32.0)
-    return {**out, "harvest": {k: v for k, v in harvest.items() if k != "sources"}, "deleted": catalog_job.cleanup_stale(actor="cron")["deleted"]}
+    return _done("catalog-describe", request, {**out, "harvest": {k: v for k, v in harvest.items() if k != "sources"}, "deleted": catalog_job.cleanup_stale(actor="cron")["deleted"]})
 
 
 @router.api_route("/catalog-check", methods=["GET", "POST"], summary="Ogni notte: rilegge le pagine ufficiali dei bandi aperti e toglie dal catalogo quelli chiusi")
@@ -47,7 +54,7 @@ def catalog_describe(request: Request, limit: int = Query(default=400, ge=1, le=
 def catalog_check(request: Request) -> dict:
     if not _allowed(request):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Accesso non consentito")
-    return catalog_job.night_check(budget_s=42.0, actor="cron")
+    return _done("catalog-check-2" if request.url.path.endswith("-2") else "catalog-check", request, catalog_job.night_check(budget_s=42.0, actor="cron"))
 
 
 @router.api_route("/catalog-lifecycle", methods=["GET", "POST"], summary="Legge le date di apertura/chiusura di un lotto di voci del catalogo ed elimina quelle chiuse")

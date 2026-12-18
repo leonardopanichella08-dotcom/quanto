@@ -78,8 +78,13 @@ def bando_of_root(merkle_root: str) -> str:
         return ""
 
 
+def owner_ref(scope: str) -> str:
+    """Di chi è un'esecuzione, senza scrivere l'e-mail: un'impronta di studio e lavoro."""
+    return sha256_hex(f"quanto-run|{scope}".encode())[:24]
+
+
 def save_run(kind: str, project_id: Optional[str], bando_id: Optional[str], request: Dict[str, Any], response: Dict[str, Any],
-             merkle_root: Optional[str] = None) -> Optional[int]:
+             merkle_root: Optional[str] = None, owner: Optional[str] = None) -> Optional[int]:
     try:
         req = json.loads(json.dumps(request, default=str))
         for item in req.get("cost_items", []) or []:
@@ -87,8 +92,8 @@ def save_run(kind: str, project_id: Optional[str], bando_id: Optional[str], requ
                 item["description"] = PrivacyAnonymizer.scrub_free_text(item["description"])
         with connect() as conn:
             cur = conn.execute(
-                "INSERT INTO runs (ts, kind, project_id, bando_id, merkle_root, request_json, response_json) VALUES (?,?,?,?,?,?,?) RETURNING id",
-                (now_iso(), kind, project_id, bando_id, merkle_root, _dump(req, 400_000), _dump(response, 1_500_000)))
+                "INSERT INTO runs (ts, kind, project_id, bando_id, merkle_root, request_json, response_json, owner) VALUES (?,?,?,?,?,?,?,?) RETURNING id",
+                (now_iso(), kind, project_id, bando_id, merkle_root, _dump(req, 400_000), _dump(response, 1_500_000), owner))
             return int(cur.fetchone()["id"])
     except Exception:
         logger.exception("Impossibile salvare l'esecuzione %s", kind)

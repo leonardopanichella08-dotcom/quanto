@@ -58,7 +58,7 @@ def test_approvando_con_il_livello_l_account_si_attiva_e_l_email_e_gia_pronta(se
     assert ok.status_code == 200 and ok.json()["status"] == "APPROVED" and ok.json()["level_label"] == "Utente"
     mail = ok.json()
     assert "approvata" in mail["mail_subject"] and "Ciao Laura" in mail["mail_body"] and "«Utente»" in mail["mail_body"]
-    assert "quanto-641224983400.europe-west1.run.app" in mail["mail_body"] and "Quartier Generale" not in mail["mail_body"]
+    assert "quantoeu.it" in mail["mail_body"] and "Quartier Generale" not in mail["mail_body"]
     entra = login()
     assert entra.status_code == 200 and entra.json()["user"]["role"] == "USER"
     assert client.get("/api/v2/hq/overview", headers={"Authorization": f"Bearer {entra.json()['access_token']}"}).status_code in (401, 403)   # un Utente non entra nel Quartier Generale
@@ -71,7 +71,7 @@ def test_approvando_con_il_livello_l_account_si_attiva_e_l_email_e_gia_pronta(se
 def test_il_livello_manager_si_assegna_e_l_email_dice_solo_cio_che_e_vero(secured):
     ask(email="capo@studio.test", name="Marco Capo")
     ok = client.post(f"/api/v2/hq/access-requests/{first_request()}/approve", json={"level": "MANAGER"}, headers=hq()).json()
-    assert "«Manager»" in ok["mail_body"] and "aggiornamenti automatici" in ok["mail_body"]
+    assert "«Manager»" in ok["mail_body"] and "aggiornamenti automatici" not in ok["mail_body"]          # oggi il Manager non ha poteri in più: la mail non li promette
     assert "Quartier Generale" not in ok["mail_body"]                        # il Quartier Generale è del titolare: nessun livello lo promette
     entra = login(email="capo@studio.test")
     assert entra.status_code == 200 and entra.json()["user"]["role"] == "MANAGER"

@@ -1,15 +1,17 @@
 """Pannello di ingestion della Fonte A (uso interno del team): catalogo, estrazione, coda di verifica."""
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import actor_of
+from app.api.deps import actor_of, require_hq
 from app.core import events, webhooks
 from app.core.ingestion import Ingestion
 from app.models.schemas import GrantRuleSet
 
 router = APIRouter()
+# Le regole di un bando valgono per tutti gli studi: le scrive solo il titolare. Fino al 18/12/2026 bastava essere iscritti.
+solo_titolare = [Depends(require_hq)]
 
 
 class CatalogEntry(BaseModel):
@@ -37,7 +39,7 @@ def _not_found(bando_id: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Bando {bando_id} non presente nel catalogo")
 
 
-@router.post("/catalog", status_code=status.HTTP_201_CREATED, summary="Stadio 1: censisce un bando nel catalogo (solo metadati)")
+@router.post("/catalog", dependencies=solo_titolare, status_code=status.HTTP_201_CREATED, summary="Stadio 1: censisce un bando nel catalogo (solo metadati)")
 def add_to_catalog(entry: CatalogEntry, http: Request) -> dict:
     Ingestion.catalog(entry.bando_id, entry.name, entry.issuer, entry.deadline, entry.source_url)
     events.record("ingestion.catalog", f"Censito {entry.name}", bando_id=entry.bando_id, actor=actor_of(http))
@@ -58,7 +60,7 @@ def confirm_bando(bando_id: str, http: Request) -> dict:
     return {"bando_id": bando_id, "cache_hit": hit}
 
 
-@router.post("/extract", summary="Stadi 2 e 3: estrazione deterministica + riconciliazione dei passaggi multipli")
+@router.post("/extract", dependencies=solo_titolare, summary="Stadi 2 e 3: estrazione deterministica + riconciliazione dei passaggi multipli")
 def extract_rules(request: ExtractionRequest, background: BackgroundTasks, http: Request) -> dict:
     timer = events.Timer()
     if not request.source_text and not request.ai_passes:
@@ -86,12 +88,12 @@ def get_ingestion_pipeline_status(bando_id: str) -> Dict[str, Any]:
     return result
 
 
-@router.get("/review-queue", summary="Coda di verifica umana: solo i casi di reale disaccordo tra i passaggi")
+@router.get("/review-queue", dependencies=solo_titolare, summary="Coda di verifica umana: solo i casi di reale disaccordo tra i passaggi")
 def review_queue() -> List[dict]:
     return Ingestion.review_queue()
 
 
-@router.post("/review", summary="Il consulente risolve un disaccordo: la regola viene pubblicata")
+@router.post("/review", dependencies=solo_titolare, summary="Il consulente risolve un disaccordo: la regola viene pubblicata")
 def resolve_review(decision: ReviewDecision, http: Request) -> dict:
     try:
         value = Ingestion.resolve_review(decision.bando_id, decision.rule_key, decision.value)

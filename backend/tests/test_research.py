@@ -266,7 +266,7 @@ def test_full_research_flow(web):
     assert "Agevolazione" in topics and "Età" in topics and "CUP" in topics
     # regole lette dal testo: il tetto orario è in DISACCORDO tra pagina (40) e PDF (35) -> non diventa un controllo, va a verifica manuale
     assert "max_hourly_rate_personnel" not in a["rules_published"]
-    assert any(q["rule_key"] == "max_hourly_rate_personnel" for q in client.get("/api/v2/ingestion/review-queue").json())
+    assert any(q["rule_key"] == "max_hourly_rate_personnel" for q in client.get("/api/v2/ingestion/review-queue", headers={"X-HQ-Token": manager_token()}).json())
     assert a["rules_published"].get("max_consulting_percentage") == "0.15"
     assert a["rules_published"].get("max_communication_pct") == "0.03"
     assert any("Decreto Ministeriale n. 55 del 11/07/2025" == r for r in a["legal_refs"])
@@ -353,7 +353,7 @@ def test_ambiguous_rule_inside_one_document_goes_to_manual_review(monkeypatch):
     rule = next(r for r in a["detail"]["rules"] if r["key"] == "contribution_rate_pct")
     assert rule["status"] == "PENDING_REVIEW" and set(rule["passes"]) == {"0.75", "0.7"}
     # una persona decide: solo allora diventa un controllo attivo
-    assert client.post("/api/v2/ingestion/review", json={"bando_id": bid, "rule_key": "contribution_rate_pct", "value": "0.75"}).status_code == 200
+    assert client.post("/api/v2/ingestion/review", json={"bando_id": bid, "rule_key": "contribution_rate_pct", "value": "0.75"}, headers={"X-HQ-Token": manager_token()}).status_code == 200
     d = client.get(f"/api/v2/bandi/{bid}").json()
     assert next(r for r in d["rules"] if r["key"] == "contribution_rate_pct")["status"] == "PUBLISHED"
 
@@ -370,7 +370,7 @@ def test_reanalysis_recomputes_parsed_rules_but_keeps_human_decisions(monkeypatc
     a1 = client.post("/api/v2/bandi/research/analyze", json={"bando_id": bid}).json()
     assert a1["rules_published"] == {"contribution_rate_pct": "0.6", "max_consulting_percentage": "0.15"}
     # una persona corregge il contributo
-    client.post("/api/v2/ingestion/review", json={"bando_id": bid, "rule_key": "contribution_rate_pct", "value": "0.5"})
+    client.post("/api/v2/ingestion/review", json={"bando_id": bid, "rule_key": "contribution_rate_pct", "value": "0.5"}, headers={"X-HQ-Token": manager_token()})
     # nuovo documento con altre cifre: i parser rifanno le regole, la decisione umana resta
     page["cur"] = text2
     client.post("/api/v2/bandi/research/fetch", json={"bando_id": bid, "url": "https://www.ente.gov.it/b"})

@@ -15,10 +15,11 @@ import os
 import tempfile
 import time
 from collections import defaultdict
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.core import bandi, events
-from app.core import access, auth, budget_refresh, campaigns, db, users
+from app.core import access, auth, budget_refresh, campaigns, db, rules_guard, users
 from app.core.db import connect
 from app.core.operations import OPERATIONS
 from app.core.registry import Registry, current_public_key
@@ -64,6 +65,25 @@ def operations_catalog() -> List[Dict[str, Any]]:
     return [{**o, "stats": stats.get(o["id"], {"count": 0, "errors": 0, "avg_ms": None, "last_ts": None})} for o in OPERATIONS]
 
 
+NIGHT_JOBS = {"catalog-refresh": "aggiornamento del catalogo", "catalog-describe": "fonti ufficiali e schede", "catalog-check": "controllo dei bandi chiusi"}
+NIGHT_MAX_HOURS = 30          # un giorno più un margine: GitHub può partire con qualche ora di ritardo
+
+
+def night_jobs(now: Optional[datetime] = None) -> Dict[str, Any]:
+    """I lavori notturni sono partiti davvero? Conta solo ciò che è arrivato in fondo su questo server, non quello che dice GitHub."""
+    now = now or datetime.now(timezone.utc)
+    last: Dict[str, str] = {}
+    with connect() as conn:
+        for r in conn.execute("SELECT ts, details FROM events WHERE op='cron.run' ORDER BY id DESC LIMIT 400").fetchall():
+            d = json.loads(r["details"]) if r["details"] else {}
+            if not d.get("by_hand"):
+                last.setdefault(d.get("job", ""), r["ts"])
+    late = [label for job, label in NIGHT_JOBS.items()
+            if job not in last or (now - datetime.fromisoformat(last[job].replace("Z", "+00:00"))).total_seconds() > NIGHT_MAX_HOURS * 3600]
+    runs = [last[j] for j in NIGHT_JOBS if j in last]
+    return {"ok": not late, "late": late, "last_ts": max(runs) if runs else None, "secret_configured": bool(os.getenv("CRON_SECRET"))}
+
+
 def overview() -> Dict[str, Any]:
     bandi.ensure_seeded()
     with connect() as conn:
@@ -86,6 +106,8 @@ def overview() -> Dict[str, Any]:
         "access": access.counts(),
         "campaigns_new": campaigns.new_count(),
         "budget_refresh": budget_refresh.last_report(),
+        "rules_guard": rules_guard.last_report(),
+        "night_jobs": night_jobs(),
         "operations": operations_catalog(),
         "recent_events": events.list_events(limit=12),
     }

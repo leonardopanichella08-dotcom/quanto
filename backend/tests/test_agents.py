@@ -1,6 +1,6 @@
 """I tre agenti (Agevolazioni, Allocazione, Confronto): chi si assume persona per persona, bandi regionali collegati, consiglio verificato con le regole del bando, tasso di ammissione, segnali di pertinenza."""
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +20,7 @@ BANDO = "BANDO-AGENTI"
 # ------------------------------------------------------------------------------------------------ Agevolazioni
 def test_each_person_gets_the_single_richest_measure_that_fits_the_company_and_the_person():
     r = measures.assign(PROFILE, [{"age": "UNDER35", "gender": "M", "unemployed": "GE24", "year": 2026},       # giovane disoccupato da due anni: Bonus Giovani, 650 € × 24 mesi (sede in ZES)
-                                  {"age": "OVER35", "gender": "F", "unemployed": "12_24", "year": 2026}], D)    # donna oltre i 35: solo Bonus Donne, 800 € × 12 mesi
+                                  {"age": "OVER35", "gender": "F", "unemployed": "12_24", "year": 2026, "home_zes": "SI"}], D)    # donna oltre i 35 che abita al Sud: solo Bonus Donne, 800 € × 12 mesi
     a, b = r["positions"][0]["best"], r["positions"][1]["best"]
     assert (a["id"], a["months"], a["value_eur"], a["sure"]) == ("BONUS_GIOVANI_2026", 24, 15600, True)
     assert (b["id"], b["months"], b["value_eur"], b["sure"]) == ("BONUS_DONNE_2026", 12, 9600, True)
@@ -30,8 +30,8 @@ def test_each_person_gets_the_single_richest_measure_that_fits_the_company_and_t
 
 def test_two_different_exonerations_for_two_different_people_are_both_counted():
     """Prima un solo esonero per gruppo contava sempre: due persone con due esoneri diversi ne perdevano uno."""
-    r = measures.assign(PROFILE, [{"age": "UNDER35", "gender": "M", "unemployed": "GE24", "year": 2026}, {"age": "OVER35", "gender": "F", "unemployed": "GE24", "year": 2026}], D)
-    sel = measures.selection(PROFILE, [{"id": i["id"], "hires": i["hires"], "months": i["months"], "assigned": True} for i in r["items"]], D)
+    r = measures.assign(PROFILE, [{"age": "UNDER35", "gender": "M", "unemployed": "GE24", "year": 2026}, {"age": "OVER35", "gender": "F", "unemployed": "GE24", "year": 2026, "home_zes": "SI"}], D)
+    sel = measures.selection(PROFILE, [{"id": i["id"], "hires": i["hires"], "months": i["months"], "caps": i["caps"], "assigned": True} for i in r["items"]], D)
     assert sel["total_max_eur"] == 15600 + 19200 and sel["counted"] == 2 and all(x["counted"] and x["exact"] for x in sel["items"])
     old = measures.selection(PROFILE, [{"id": "BONUS_GIOVANI_2026", "hires": 1}, {"id": "BONUS_DONNE_2026", "hires": 1}], D)          # senza assegnazione resta la regola prudente
     assert sum(1 for x in old["items"] if x["counted"]) == 1
@@ -62,15 +62,39 @@ def test_exonerations_2026_never_count_for_a_hire_in_the_following_year():
 
 
 def test_a_certain_measure_counts_and_a_richer_uncertain_one_is_shown_apart():
-    r = measures.assign(PROFILE, [{"age": "UNDER35", "unemployed": "GE24", "year": 2026}], D)          # sesso non indicato: il Bonus Giovani è certo, il Bonus Donne forse
+    r = measures.assign(PROFILE, [{"age": "UNDER35", "unemployed": "GE24", "year": 2026, "home_zes": "SI"}], D)          # sesso non indicato: il Bonus Giovani è certo, il Bonus Donne forse
     p = r["positions"][0]
     assert p["best"]["id"] == "BONUS_GIOVANI_2026" and p["best"]["sure"] and r["total_eur"] == 15600
     assert p["better_if"]["id"] == "BONUS_DONNE_2026" and p["better_if"]["missing"] == ["il sesso"]
 
 
+def test_il_bonus_donne_guarda_dove_abita_la_lavoratrice_non_la_sede_dell_impresa():
+    """Circolare INPS 57/2026, par. 4, lettera D. Prima una sede in Puglia bastava per promettere 800 € al mese."""
+    donna = {"age": "OVER35", "gender": "F", "unemployed": "GE24", "year": 2026}
+
+    def vale(regione, **casa):
+        return measures.assign({**PROFILE, "region": regione, "employees": 40}, [{**donna, **casa}], D)
+    assert vale("Puglia")["total_eur"] == vale("Puglia", home_zes="NO")["total_eur"] == vale("Lombardia")["total_eur"] == 650 * 24
+    assert vale("Lombardia", home_zes="SI")["total_eur"] == vale("Puglia", home_zes="SI")["total_eur"] == 800 * 24
+    assert "800 €" in vale("Puglia")["positions"][0]["best"]["hint"] and vale("Puglia", home_zes="NO")["positions"][0]["best"]["hint"] is None
+    due = measures.assign({**PROFILE, "employees": 40}, [{**donna, "home_zes": "SI"}, donna], D)
+    voce = due["items"][0]
+    assert voce["caps"] == [800, 650] and measures.selection(PROFILE, due["items"], D)["total_max_eur"] == (800 + 650) * 24 == due["total_eur"]
+    falso = measures.selection(PROFILE, [{**voce, "caps": [99999, 99999]}], D)                        # dalla pagina non può arrivare un tetto inventato
+    assert falso["total_max_eur"] == 650 * 48
+
+
+def test_chi_lavora_da_poco_puo_rientrare_per_un_altra_categoria_e_non_si_esclude():
+    """Le circolari ammettono anche chi ha 15-24 anni o è senza diploma, senza i 6 mesi. Prima QUANTO rispondeva «non vale»."""
+    p = measures.assign(PROFILE, [{"age": "UNDER35", "gender": "M", "unemployed": "LT6", "year": 2026}], D)
+    b = p["positions"][0]["best"]
+    assert b["id"] == "BONUS_GIOVANI_2026" and b["months"] == 12 and b["sure"] is False and "15 e 24 anni" in b["to_check"][0] and p["total_eur"] == 0
+
+
 def test_the_age_of_the_check_is_reported_so_a_stale_one_is_visible():
-    assert measures.for_company(PROFILE, date(2026, 11, 9))["verified_age_days"] == 16 and measures.for_company(PROFILE, date(2026, 11, 9))["stale"] is False
-    assert measures.for_company(PROFILE, date(2027, 2, 1))["stale"] is True
+    quando = date.fromisoformat(measures.VERIFIED_ON)
+    presto, tardi = (measures.for_company(PROFILE, quando + timedelta(days=d)) for d in (16, 46))
+    assert presto["verified_age_days"] == 16 and presto["stale"] is False and tardi["stale"] is True
 
 
 def test_regional_measures_are_linked_to_the_open_bandi_of_the_catalog_that_concern_the_company():

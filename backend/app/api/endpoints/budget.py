@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.deps import actor_of
+from app.api.deps import actor_of, scope_of
 from app.api.endpoints.tokens import charge_delivery, undo_delivery
 from app.core import bandi, events, numeri, webhooks, wp_allocation
 from app.core.budget_io import parse_import, template_xlsx
@@ -34,10 +34,11 @@ def _require_items(request: BudgetValidationRequest) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Il budget inviato non contiene alcuna riga di costo da validare.")
 
 
-def _same_as_last(project_id: str, response: dict) -> Optional[int]:
-    """Se l'ultima validazione del progetto ha lo stesso esito (radice, totali e controlli di budget) non crea una nuova esecuzione."""
+def _same_as_last(project_id: str, response: dict, owner: str) -> Optional[int]:
+    """Se l'ultima validazione del progetto ha lo stesso esito (radice, totali e controlli di budget) non crea una nuova esecuzione. Solo tra quelle dello stesso studio e
+    dello stesso lavoro: il codice di progetto lo sceglie chi lavora, e due studi possono usare «PRJ-2026-001»."""
     with events.connect() as conn:
-        row = conn.execute("SELECT id, response_json FROM runs WHERE project_id=? AND kind='VALIDATE' ORDER BY id DESC LIMIT 1", (project_id,)).fetchone()
+        row = conn.execute("SELECT id, response_json FROM runs WHERE owner=? AND project_id=? AND kind='VALIDATE' ORDER BY id DESC LIMIT 1", (owner, project_id)).fetchone()
     if row is None:
         return None
     last = json.loads(row["response_json"])
@@ -48,12 +49,13 @@ def _same_as_last(project_id: str, response: dict) -> Optional[int]:
 @router.post("/validate", response_model=BudgetValidationResponse, summary="Valida deterministicamente un budget di progetto (Missione Uno)")
 def validate_project_budget(request: BudgetValidationRequest, background: BackgroundTasks, http: Request) -> BudgetValidationResponse:
     timer = events.Timer()
+    owner = events.owner_ref(scope_of(http))
     _require_items(request)
     result = validate_budget(request)
     dumped = result.model_dump(mode="json")
-    run_id = _same_as_last(request.project_id, dumped)
+    run_id = _same_as_last(request.project_id, dumped, owner)
     if run_id is None:
-        run_id = events.save_run("VALIDATE", request.project_id, request.grant_rules.bando_id, request.model_dump(mode="json"), dumped, result.merkle_root)
+        run_id = events.save_run("VALIDATE", request.project_id, request.grant_rules.bando_id, request.model_dump(mode="json"), dumped, result.merkle_root, owner=owner)
         by_status = {}
         for i in result.items:
             by_status[i.status.value] = by_status.get(i.status.value, 0) + 1

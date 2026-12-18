@@ -84,9 +84,9 @@ Le agevolazioni «senza bando» sono sgravi, esoneri e incentivi sul **costo del
 **Esempio che seguiamo.** *Azienda di esempio (numeri di scuola)*: srl con sede in **Puglia**, **8 dipendenti**, **DURC regolare**, negozio di abbigliamento. Ricavi 1.200.000 €, costo del personale 280.000 €, ricavi previsti l'anno dopo 1.440.000 € (+20%).
 
 **Passo 1. Il catalogo delle misure.** Sono **13 misure in 6 famiglie**, scritte a mano in `measures.py`, ognuna con **fonte** e **grado di verifica**:
-- **4 «SECONDARIA»** (verificate su circolari INPS riportate dalla stampa specializzata): Bonus Giovani 2026, Bonus Donne 2026, Bonus ZES 2026, Bonus Stabilizzazione 2026. Hanno cifre: tetto mensile e mesi.
-- **8 «DA VERIFICARE»**: Bonus Madri, incentivi occupazione della Regione, voucher occupazionali, tirocinio Garanzia Giovani, bonus trasformazione tirocinio, apprendistato, maggiorazione del costo deducibile, bandi per nuove imprese. La Decontribuzione Sud è letta sulla circolare INPS 32/2025 (16/12). **Nessun importo inventato**: si dice come trovarle nel catalogo e quali condizioni valgono in generale.
-- `VERIFIED_ON = 2026-10-24`: la data dell'ultimo controllo editoriale.
+- **«CIRCOLARE»** (lette sul testo dell'ente il 18/12/2026): Bonus Giovani 2026, Bonus Donne 2026, Bonus ZES 2026, Bonus Stabilizzazione 2026, con tetto mensile e mesi; Bonus Madri, maggiorazione del costo deducibile e Decontribuzione Sud, che non entrano nei totali.
+- **«DA VERIFICARE»**: incentivi occupazione della Regione, voucher occupazionali, tirocinio Garanzia Giovani, bonus trasformazione tirocinio, apprendistato, bandi per nuove imprese. La Decontribuzione Sud è letta sulla circolare INPS 32/2025 (16/12). **Nessun importo inventato**: si dice come trovarle nel catalogo e quali condizioni valgono in generale.
+- `VERIFIED_ON = 2026-12-18`: la data dell'ultimo controllo editoriale.
 
 **Passo 2. Quali dati dell'impresa servono.** Solo quelli che il profilo ha già: tipo di impresa, stato (costituita o da costituire), regione, **numero di dipendenti**, **DURC**. Se mancano, la domanda viene posta («In che regione ha sede l'impresa?») e **non si indovina**.
 
@@ -101,10 +101,10 @@ Stati finali: **APPLICABILE · DA VERIFICARE · NON APPLICABILE · SCADUTA · DO
 
 *Sull'esempio:* Bonus Giovani → DURC ok → **APPLICABILE**. Bonus ZES → Puglia è ZES, ma l'impresa ha 8 dipendenti (≤ 10) → APPLICABILE. Tirocinio Garanzia Giovani → **DA VERIFICARE** (i parametri sono della Regione).
 
-**Passo 4. Quanto vale** (`value_per_hire`). Tetto mensile × mesi, **per una assunzione, al massimo**. Il tetto cresce se la sede è in ZES.
+**Passo 4. Quanto vale** (`value_per_hire`). Tetto mensile × mesi, **per una assunzione, al massimo**. Il tetto cresce se si lavora in ZES; per il Bonus Donne, se la lavoratrice ci abita (circolare INPS 57/2026).
 - Bonus Giovani in **Puglia** (ZES): 650 € al mese × 12 mesi = **7.800 €**, × 24 mesi = **15.600 €** (24 mesi se il giovane è «molto svantaggiato»).
 - Bonus Giovani **in Lombardia** (non ZES): 500 € × 12–24 = 6.000–12.000 €.
-- Bonus Donne in Puglia: 800 € × 12–24 = 9.600–19.200 €.
+- Bonus Donne, se la lavoratrice abita in Puglia: 800 € × 12–24 = 9.600–19.200 €.
 
 È un **massimo, non un incasso**: l'esonero non supera i contributi che il datore deve davvero.
 
@@ -128,7 +128,7 @@ Per queste 2 persone `best_for_hires` elenca gli esoneri che valgono e quanto: B
 
 ### 2.3 Cosa ho trovato studiandolo: i limiti veri **[OGGI]**
 
-1. **Due esoneri per due persone diverse oggi non si sommano.** Esempio: scegli Bonus Giovani per un under 35 (15.600 €) e Bonus Donne per una donna di 40 anni (19.200 €). Il codice conta **solo il più ricco (19.200 €)** perché i due esoneri sono nello stesso gruppo, **senza chiedersi se sono per persone diverse**. Sono due persone, quindi valgono entrambi: 34.800 € al massimo. Oggi il totale è **sottostimato** (è prudente, ma non è giusto).
+1. **Due esoneri per due persone diverse oggi non si sommano.** Esempio: scegli Bonus Giovani per un under 35 (15.600 €) e Bonus Donne per una donna di 40 anni che abita in Puglia (19.200 €). Il codice conta **solo il più ricco (19.200 €)** perché i due esoneri sono nello stesso gruppo, **senza chiedersi se sono per persone diverse**. Sono due persone, quindi valgono entrambi: 34.800 € al massimo. Oggi il totale è **sottostimato** (è prudente, ma non è giusto).
 2. **Il lavoratore non entra nel calcolo.** Età, sesso, mesi senza lavoro, tipo di contratto sono «chi assumere»: l'utente li legge e decide, ma il motore non li conosce. Quindi il valore è sempre un massimo e non si sa quale tra 12 e 24 mesi vale.
 3. **Le misure sono scritte a mano e non c'è nessuno che guardi le circolari.** Le circolari INPS cambiano ogni anno: se cambia una cifra, il portale la mostra vecchia finché qualcuno non la corregge a mano. C'è la data `VERIFIED_ON` ma nessun controllo che dica «attenzione, la fonte è cambiata».
 4. **Otto misure su tredici non hanno cifre.** È onesto, ma per quelle l'impresa non sa ancora quanto valgono. La *Decontribuzione Sud* ora le ha (circolare INPS 32/2025: nel 2026 il 20% dei contributi, fino a 125 € al mese), ma non entra nei totali: vale solo per chi era già assunto al 31 dicembre dell'anno prima.
@@ -171,7 +171,7 @@ Per queste 2 persone `best_for_hires` elenca gli esoneri che valgono e quanto: B
 
 ### 2.5 Esempio completo dell'agente **[NUOVO]**
 > **Lunedì mattina.** L'agente nota che nel profilo dell'azienda di esempio ci sono 8 dipendenti e DURC regolare. Dal bilancio sa che mancheranno 2 persone nel 2027.
-> **Cosa mostra:** «2 assunzioni previste. Se assumi 1 under 35 e 1 donna disoccupata da oltre 12 mesi, in Puglia puoi recuperare **fino a 34.800 €** (15.600 + 19.200). Fai la domanda sul portale INPS **prima** di firmare il contratto; la misura vale per assunzioni entro il 31/12/2026.» *(Se la sentinella trovasse il testo della circolare cambiato, aggiungerebbe: «Il testo della fonte è cambiato dall'ultima verifica: **da riverificare**».)*
+> **Cosa mostra:** «2 assunzioni previste. Se assumi 1 under 35 e 1 donna disoccupata da oltre 24 mesi, entrambi residenti in Puglia, puoi recuperare **fino a 34.800 €** (15.600 + 19.200). Fai la domanda sul portale INPS **prima** di firmare il contratto; la misura vale per assunzioni entro il 31/12/2026.» *(Se la sentinella trovasse il testo della circolare cambiato, aggiungerebbe: «Il testo della fonte è cambiato dall'ultima verifica: **da riverificare**».)*
 > **Cosa ti chiede:** «L'under 35 è disoccupato da quanto? (12 o 24 mesi)».
 
 ### 2.6 Cosa migliora il datacenter
@@ -215,13 +215,14 @@ Se **una** verifica è «no» → **NON ADATTO**. Se una verifica decisiva è «
 
 **Passo D. Il catalogo non ancora studiato** (`catalog_meta.rank_for_profile`).
 Le voci lette ma non studiate si ordinano per **affinità** da 0 a 1:
-- **0,75 × quota delle spese dell'impresa** coperta dai «costi ammessi» della scheda;
-- **+0,10** se il bando è locale e include la sua regione, **+0,15** se tra i settori indicati c'è il suo, **+0,05** se è per start-up innovative e lo è;
-- **−0,30** se i settori indicati non includono il suo; **−0,40** se è per start-up e l'impresa ha 5 anni o più.
-- Esclusi: chiusi, di altra regione, altra dimensione, altro ATECO, per chi non è un'impresa.
-Affinità **ALTA da 0,6**, **MEDIA da 0,25**.
+- **0,45 × quota delle spese dell'impresa** coperta dai «costi ammessi» della scheda;
+- **+0,50** se la misura è per soci come quelli dell'impresa (giovani, donne, senza lavoro);
+- **+0,06** se il bando è locale e include la sua regione, **+0,09** se tra i settori indicati c'è il suo, **+0,03** se è per start-up innovative e lo è;
+- **−0,18** se i settori indicati non includono il suo.
+- Esclusi: chiusi, di altra regione, altra dimensione, altro ATECO, per chi non è un'impresa, per start-up se l'impresa è avviata da anni.
+Affinità **ALTA da 0,36**, **MEDIA da 0,15**.
 
-*Esempio:* «Contributo macchinari e consulenze Puglia»: i costi ammessi coprono beni (60.000) + consulenze (20.000) = 80.000 su 400.000 = 20% → 0,75 × 0,20 = **0,15**; + 0,10 (bando solo pugliese) = **0,25** → **MEDIA**, per un soffio.
+*Esempio:* «Contributo macchinari e consulenze Puglia»: i costi ammessi coprono beni (60.000) + consulenze (20.000) = 80.000 su 400.000 = 20% → 0,45 × 0,20 = **0,09**; + 0,06 (bando solo pugliese) = **0,15** → **MEDIA**, per un soffio.
 Per i contributi la scheda dà anche un **tetto provvisorio**: «agevolazione massima ÷ spesa massima» applicata alle spese dell'azienda, mai oltre l'agevolazione massima. È un tetto, non una stima.
 
 **Passo E. Lo studio a fondo, in fila.** «Studia a fondo tutti i bandi affini» li studia uno dopo l'altro (≈ 1 minuto ciascuno) e il tetto provvisorio diventa un importo vero. Solo i bandi **studiati** entrano nel piano.

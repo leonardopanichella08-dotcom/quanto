@@ -202,6 +202,7 @@ class MeasureChoice(BaseModel):
     hires: int = Field(default=1, ge=1, le=50, description="Quante assunzioni useranno questa agevolazione")
     assigned: bool = Field(default=False, description="Assegnata a persone precise (dalla pagina Agevolazioni): non si esclude con le altre dello stesso gruppo")
     months: Optional[List[int]] = Field(default=None, max_length=50, description="Mesi di agevolazione di ogni persona, se noti")
+    caps: Optional[List[int]] = Field(default=None, max_length=50, description="Tetto mensile di ogni persona, quando dipende da dove abita (Bonus Donne): vale solo se è uno dei due tetti della circolare")
 
 
 class MeasuresSelectionBody(BaseModel):
@@ -217,6 +218,7 @@ class PositionBody(BaseModel):
     gender: Optional[str] = Field(default=None, max_length=1)
     age: Optional[str] = Field(default=None, max_length=8)
     unemployed: Optional[str] = Field(default=None, max_length=8)
+    home_zes: Optional[str] = Field(default=None, max_length=2, description="SI/NO: la persona abita in una regione della ZES unica (alza il tetto del Bonus Donne)")
     year: Optional[str] = Field(default=None, max_length=4, description="Anno di assunzione: gli esoneri 2026 valgono solo per chi è assunto entro il 31/12/2026")
 
 

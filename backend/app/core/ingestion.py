@@ -231,7 +231,7 @@ class Ingestion:
                 return key in existing and existing[key]["status"] == "PUBLISHED"
 
             srcs = sources or ([(source_ref or "testo caricato", source_text)] if source_text else [])
-            if srcs:                                                   # Stadio 2
+            if srcs or sources is not None:                            # Stadio 2 (anche se oggi nessuna fonte è buona: le regole lette prima da quelle fonti non valgono più)
                 if sources is not None:
                     # analisi su tutte le fonti in memoria: le regole lette in automatico si rifanno (le fonti possono essere cambiate);
                     # quelle decise da una persona restano. L'estrazione classica da un solo testo non sovrascrive mai una regola pubblicata.

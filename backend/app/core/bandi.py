@@ -172,6 +172,26 @@ def _budget_flag(b, meta: Dict[str, Any]) -> Optional[bool]:
     return funding_modes.MODES[acc["primary"]]["budget"] if acc["primary"] else None
 
 
+# Una ricerca senza esito lascia solo un nome scritto da qualcuno: finché non c'è un documento ufficiale non è un bando da mostrare agli altri studi.
+_NOT_EMPTY = ("NOT (b.bando_id LIKE 'WEB-%' AND NOT EXISTS (SELECT 1 FROM rules r WHERE r.bando_id=b.bando_id) AND NOT EXISTS (SELECT 1 FROM bando_sources s WHERE s.bando_id=b.bando_id) "
+              "AND NOT EXISTS (SELECT 1 FROM requirements q WHERE q.bando_id=b.bando_id))")
+
+_PHONE = re.compile(r"(?<!\d)(?:39)?(?:3\d{8,9}|0\d{8,10})(?!\d)")
+_ADDRESS = re.compile(r"https?:|www\.|@|<|>|\b[\w-]{2,}\.(?:it|com|eu|net|org|info|biz|io|online|site|shop)\b", re.I)
+
+
+def name_problem(name: str) -> Optional[str]:
+    """Perché un nome non può entrare nel catalogo, che leggono tutti gli studi: niente indirizzi, e-mail, telefoni o codice. ``None`` se va bene."""
+    if _ADDRESS.search(name) or _PHONE.search(re.sub(r"(?<=\d)[\s./-]+(?=\d)", "", name)):
+        return "Scrivi solo il nome del bando, senza indirizzi web, e-mail o numeri di telefono"
+    return None
+
+
+def for_studio(detail: Dict[str, Any]) -> Dict[str, Any]:
+    """La scheda di un bando come la vede uno studio. Restano fuori le esecuzioni e i documenti degli altri studi (codici di progetto, impronte, orari) e le pagine non ufficiali."""
+    return {**detail, "usage": {"uploaded_sources": [s for s in detail["usage"]["uploaded_sources"] if s["official"]]}}
+
+
 def list_bandi() -> List[Dict[str, Any]]:
     """Elenco pubblico: solo i bandi curati o con una ricerca che ha prodotto qualcosa (regole, requisiti, fonti, run).
 
@@ -188,7 +208,7 @@ def list_bandi() -> List[Dict[str, Any]]:
             "OR EXISTS (SELECT 1 FROM rules r WHERE r.bando_id=b.bando_id) "
             "OR EXISTS (SELECT 1 FROM requirements q WHERE q.bando_id=b.bando_id) "
             "OR EXISTS (SELECT 1 FROM bando_sources s WHERE s.bando_id=b.bando_id) "
-            "OR EXISTS (SELECT 1 FROM runs ru WHERE ru.bando_id=b.bando_id AND ru.kind='VALIDATE') "
+            "OR (b.bando_id NOT LIKE 'WEB-%' AND EXISTS (SELECT 1 FROM runs ru WHERE ru.bando_id=b.bando_id AND ru.kind='VALIDATE')) "
             "ORDER BY CASE b.catalog_status WHEN 'CURATED' THEN 0 ELSE 1 END, b.bando_id"
         ).fetchall()
         reqs_text: Dict[str, List[str]] = {}
@@ -200,9 +220,7 @@ def list_bandi() -> List[Dict[str, Any]]:
             rules = conn.execute("SELECT rule_key, status FROM rules WHERE bando_id=?", (bid,)).fetchall()
             published = [r["rule_key"] for r in rules if r["status"] == "PUBLISHED"]
             reqs = conn.execute("SELECT COUNT(*) c, COALESCE(SUM((kind='DA_REVISIONARE')::int),0) r FROM requirements WHERE bando_id=?", (bid,)).fetchone()
-            runs = conn.execute("SELECT COUNT(*) c, MAX(ts) t FROM runs WHERE bando_id=? AND kind='VALIDATE'", (bid,)).fetchone()
             src_ts = conn.execute("SELECT MAX(ts) t FROM bando_sources WHERE bando_id=?", (bid,)).fetchone()["t"]
-            last_activity = max((t for t in (runs["t"], src_ts) if t), default=None)
             out.append({
                 "bando_id": bid, "name": b["name"], "issuer": b["issuer"], "status": f"CHIUSO ({b['closed_why']})" if b["closed_on"] else meta.get("status") or _catalog_status(b), "closed": _is_closed(b, meta), "deadline": b["deadline"],
                 "when": _when(b, meta), "first_come": _first_come(b, meta, reqs_text.get(bid, [])),
@@ -211,10 +229,10 @@ def list_bandi() -> List[Dict[str, Any]]:
                 "rules_pending": sum(1 for r in rules if r["status"] == "PENDING_REVIEW"),
                 "requirements_count": reqs["c"] or 0, "requirements_to_review": int(reqs["r"] or 0),
                 "sources_count": len(meta.get("sources", [])), "gaps_count": len(meta.get("not_specified", [])),
-                "coverage": _summary(coverage(published)), "runs_count": runs["c"], "last_run_ts": runs["t"], "last_activity_ts": last_activity,
+                "coverage": _summary(coverage(published)), "last_activity_ts": src_ts,
                 "budget": _budget_flag(b, meta),
             })
-    # i bandi usati o cercati più di recente vengono per primi: tre ordinamenti stabili, dal meno al più prioritario,
+    # i bandi letti più di recente vengono per primi (quanto li usano gli altri studi non si dice): tre ordinamenti stabili, dal meno al più prioritario,
     # così chi non ha ancora attività resta in coda ordinato come prima (curati, poi per id) invece di mischiarsi a caso
     out.sort(key=lambda b: b["bando_id"])
     out.sort(key=lambda b: 0 if b["curated"] else 1)
@@ -283,6 +301,10 @@ def get_bando_detail(bando_id: str) -> Optional[Dict[str, Any]]:
         "criteria": RULE_CRITERIA.get(r["rule_key"], []), "passes": json.loads(r["passes"]) if r["passes"] else None,
     } for r in rule_rows]
     source_rows = [dict(s) for s in sources]
+    from app.core import analysis
+    for s in source_rows:
+        s["official"] = analysis.is_official_source(s, dict(b))
+        s["tier"] = s["tier"] if s["tier"] is None else "UFFICIALE" if s["official"] else "SECONDARIA"
     found_refs = extract_legal_refs("\n".join(research.focus_text(s.pop("text") or "", b["name"]) for s in source_rows)) if source_rows else []
     legal_refs = list(dict.fromkeys([*meta.get("legal_refs", []), *found_refs]))
     published_keys = [r["key"] for r in rules if r["status"] == "PUBLISHED"]
@@ -384,7 +406,7 @@ def browse_catalog(query: str = "", issuer: Optional[str] = None, only_new: bool
     ensure_seeded()
     page = max(1, page)
     page_size = max(1, min(page_size, 100))
-    where, params = ["b.extraction_status <> 'REJECTED'", "b.closed_on IS NULL", "(b.deadline IS NULL OR b.deadline !~ '^\\d{4}-\\d{2}-\\d{2}$' OR b.deadline >= ?)"], [date.today().isoformat()]          # le voci raccolte la cui pagina non è un bando restano in memoria ma non si mostrano
+    where, params = ["b.extraction_status <> 'REJECTED'", "b.closed_on IS NULL", _NOT_EMPTY, "(b.deadline IS NULL OR b.deadline !~ '^\\d{4}-\\d{2}-\\d{2}$' OR b.deadline >= ?)"], [date.today().isoformat()]          # le voci raccolte la cui pagina non è un bando restano in memoria ma non si mostrano
     q = query.strip()
     if q:
         where.append("(b.name ILIKE ? OR b.issuer ILIKE ?)")
