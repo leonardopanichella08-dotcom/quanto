@@ -56,13 +56,13 @@ function Visual({ s }) {
           <p className="me">Trova i bandi per il Bar di Giulia</p>
           <p className="it">Apro Finanziamenti e controllo le misure per un bar nel Lazio…</p>
         </div>
-        <span className="tut-asst-btn"><MessageCircle className="w-4 h-4" />Assistente</span>
+        <span className="tut-asst-btn asst-glow"><MessageCircle className="w-4 h-4" />Assistente</span>
       </div>
     )
   }
   return (
     <div className="tut-welcome">
-      <span className="tut-asst-btn"><MessageCircle className="w-4 h-4" />Assistente</span>
+      <span className="tut-asst-btn asst-glow"><MessageCircle className="w-4 h-4" />Assistente</span>
       <p className="tut-hint">Lo trovi sempre nel menu e, sul telefono, in alto.</p>
     </div>
   )

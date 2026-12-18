@@ -776,4 +776,4 @@ Le misure del 2026 erano prese da articoli specializzati. Ora sono controllate s
 
 **Allocazione.** Il pulsante che toglie il progetto scelto si fermava con un errore: ora funziona. Un controllo automatico cerca errori di questo tipo prima di ogni pubblicazione.
 
-**Assistente.** Una pagina bianca con una domanda, il campo per scrivere e sette scelte. Fa le stesse cose di prima.
+**Assistente.** Una pagina nera con una domanda, il campo per scrivere e sette scelte. Il suo pulsante e il simbolo dei token illimitati brillano, così si trovano subito; chi ha chiesto al computer meno animazioni li vede fermi. Fa le stesse cose di prima.

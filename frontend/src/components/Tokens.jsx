@@ -40,7 +40,7 @@ function PlanLine({ t }) {
   return (
     <p className="text-sm text-ink-2">
       <span className="font-medium text-ink">Piano Studio: {eur(p.monthly_eur)} al mese</span> oppure <span className="font-medium text-ink">{eur(p.yearly_eur)} all’anno</span> (risparmi {eur(p.yearly_saving_eur)}), con {p.tokens_per_month} token al mese inclusi.
-      {p.pro && <>Studio Pro: {eur(p.pro.monthly_eur)} al mese o {eur(p.pro.yearly_eur)} all’anno, con {p.pro.tokens_per_month} token al mese{p.pro.active ? '' : ' (non ancora attivabile)'}. </>}
+      {p.pro && <>{' '}Studio Pro: {eur(p.pro.monthly_eur)} al mese o {eur(p.pro.yearly_eur)} all’anno, con {p.pro.tokens_per_month} token al mese{p.pro.active ? '' : ' (non ancora attivabile)'}. </>}
       Quando finiscono, <span className="font-medium text-ink">10 token in più costano {eur(t.packs[0].price_eur)}</span>.
     </p>
   )
@@ -87,7 +87,7 @@ export function TokenCard() {
       <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
         <div>
           <p className="label">Token dello studio</p>
-          <p className={`text-5xl font-semibold tracking-tight tabular-nums ${t.empty ? 'text-red-700' : t.low ? 'text-amber-700' : 'text-ink'}`}>{t.unlimited ? <InfinityIcon className="block w-12 h-12 -ml-1" role="img" aria-label="Illimitati" /> : fmtTok(t.balance)}</p>
+          <p className={`text-5xl font-semibold tracking-tight tabular-nums ${t.empty ? 'text-red-700' : t.low ? 'text-amber-700' : 'text-ink'}`}>{t.unlimited ? <span className="inf-badge inf-badge-lg" role="img" aria-label="Illimitati"><InfinityIcon /></span> : fmtTok(t.balance)}</p>
         </div>
         {!t.exempt && (
           <div className="text-sm text-ink-2 space-y-0.5 pb-1">

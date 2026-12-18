@@ -107,7 +107,8 @@ label.flex > .label:first-child { display: inline; }
 @media (prefers-reduced-motion: reduce) { .story-in { animation: none; } }
 
 /* ------------------------------------------------------------------------------------------------ assistente a tutto schermo
-   Una pagina bianca, una colonna centrale, la barra di scrittura (18/12: tolto lo sfondo con la luna, su richiesta del titolare: più sobria).
+   Una pagina nera, una colonna centrale, la barra di scrittura (18/12: senza la luna, su richiesta del titolare: più sobria).
+   Le regole qui sotto danno le forme; i colori su nero stanno tutti insieme nel blocco «su nero».
    La mascotte dell'agente compare piccola quando lavora e racconta il passaggio in corso. Il giallo del marchio segna solo ciò che aspetta una risposta. */
 .asst-screen { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #fff; color: #1d1d1f; animation: asst-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes asst-in { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: none; } }
@@ -183,6 +184,55 @@ label.flex > .label:first-child { display: inline; }
 .asst-alert { margin-left: 54px; padding: 14px 16px; border-radius: 16px; background: rgba(185, 28, 28, 0.06); color: #7f1d1d; font-size: 13px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .asst-done { margin-left: 54px; padding: 14px 16px; border-radius: 16px; background: #f5f5f7; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
+/* su nero */
+.asst-screen { background: #000; color: #fff; color-scheme: dark; }
+.asst-screen .text-ink { color: #fff; }
+.asst-screen .text-ink-2 { color: rgba(255, 255, 255, 0.72); }
+.asst-screen .text-ink-2\/80 { color: rgba(255, 255, 255, 0.68); }
+.asst-screen .text-ink-2\/60 { color: rgba(255, 255, 255, 0.56); }
+.asst-screen .asst-ghost { color: rgba(255, 255, 255, 0.78); }
+.asst-screen .asst-ghost:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.asst-screen .asst-picks button { border-color: rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.82); }
+.asst-screen .asst-picks button:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.asst-screen .asst-more, .asst-screen .asst-more button, .asst-screen .asst-note { color: rgba(255, 255, 255, 0.62); }
+.asst-screen .asst-more button:hover { color: #fff; }
+.asst-screen .asst-foot { background: linear-gradient(180deg, rgba(0, 0, 0, 0), #000 30%); }
+.asst-screen .asst-input { background: #1c1c1e; border-color: rgba(255, 255, 255, 0.16); box-shadow: none; }
+.asst-screen .asst-input:focus-within { border-color: rgba(255, 255, 255, 0.42); }
+.asst-screen .asst-input input { color: #fff; }
+.asst-screen .asst-input input::placeholder { color: rgba(255, 255, 255, 0.58); }
+.asst-screen .asst-send, .asst-screen .asst-go { background: #fff; color: #1d1d1f; }
+.asst-screen .asst-user { background: #2c2c2e; }
+.asst-screen .asst-data, .asst-screen .asst-agentnow, .asst-screen .asst-agentname span { color: rgba(255, 255, 255, 0.72); }
+.asst-screen .asst-data li { border-top-color: rgba(255, 255, 255, 0.12); }
+.asst-screen .asst-steps-title { color: #fff; }
+.asst-screen .asst-st { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.asst-screen .asst-st-done { background: #fff; color: #1d1d1f; }
+.asst-screen .asst-st-ask { background: #f1e21b; }
+.asst-screen .asst-st-fail { background: rgba(248, 113, 113, 0.2); color: #fca5a5; }
+.asst-screen .asst-st-todo { background: transparent; border-color: rgba(255, 255, 255, 0.3); }
+.asst-screen .asst-prompt { background: #161618; border-color: rgba(255, 255, 255, 0.14); }
+.asst-screen .asst-field { background-color: #000; border-color: rgba(255, 255, 255, 0.22); color: #fff; }
+.asst-screen .asst-field:focus { border-color: rgba(255, 255, 255, 0.6); }
+.asst-screen select.asst-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }
+.asst-screen .asst-chip { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.asst-screen .asst-chip:hover { background: rgba(255, 255, 255, 0.22); }
+.asst-screen .asst-alert { background: rgba(248, 113, 113, 0.14); color: #fecaca; }
+.asst-screen .asst-done { background: #1c1c1e; }
+.asst-screen .text-red-700 { color: #fca5a5; }
+
+/* il pulsante dell'Assistente brilla: si nota senza disturbare (tolto e rimesso il 18/12 su richiesta del titolare) */
+.asst-glow { animation: asst-glow 3.2s ease-in-out infinite; }
+@keyframes asst-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(241, 226, 27, 0), 0 0 0 0 rgba(241, 226, 27, 0) } 50% { box-shadow: 0 0 0 3px rgba(241, 226, 27, .55), 0 0 18px 2px rgba(241, 226, 27, .35) } }
+/* token illimitati: il simbolo respira e la scritta ha un riflesso che passa. Il simbolo è un disegno, non la lettera «∞»: solo così sta al centro del cerchio */
+.inf-badge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--ink); color: var(--accent); animation: inf-breathe 2.6s ease-in-out infinite; flex-shrink: 0; }
+.inf-badge svg { display: block; width: 18px; height: 18px; stroke-width: 2.2; }
+.inf-badge-lg { width: 56px; height: 56px; margin-top: 6px; } .inf-badge-lg svg { width: 36px; height: 36px; stroke-width: 2; }
+.inf-shine { background: linear-gradient(90deg, var(--ink) 0%, var(--ink) 40%, #b8a900 50%, var(--ink) 60%, var(--ink) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: inf-shine 4s linear infinite; }
+@keyframes inf-breathe { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.12) } }
+@keyframes inf-shine { from { background-position: 100% 0 } to { background-position: -150% 0 } }
+@media (prefers-reduced-motion: reduce) { .asst-glow, .inf-badge, .inf-shine, .tut-inf { animation: none !important; } .inf-shine { color: var(--ink); } }
+
 .asst-peek { position: fixed; right: 20px; bottom: 20px; z-index: 61; display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 18px 0 8px; border-radius: 9999px;
   background: rgba(255, 255, 255, 0.82); -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
   border: 1px solid rgba(0, 0, 0, 0.08); box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.35); font-size: 13.5px; font-weight: 500; animation: asst-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -218,17 +268,17 @@ label.flex > .label:first-child { display: inline; }
 .tut-welcome img { width: min(520px, 100%); height: auto; }
 .tut-free { display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: #fff; }
 .tut-free b { display: block; font-size: 14px; } .tut-free small { display: block; font-size: 11px; color: rgba(255,255,255,.65); }
-.tut-inf { display: block; width: 24px; height: 24px; flex: none; color: var(--accent); }
+.tut-inf { display: block; width: 24px; height: 24px; flex: none; color: var(--accent); animation: inf-breathe 2.6s ease-in-out infinite; }
 .tut-mock { padding: 18px; display: flex; flex-direction: column; gap: 10px; min-height: 100%; background: #fff; }
 .tut-mock-h { display: flex; align-items: center; gap: 12px; } .tut-mock-h img { width: 64px; } .tut-mock-h b { display: block; font-size: 15px; } .tut-mock-h small { color: #86868b; font-size: 12px; }
 .tut-mock-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--ink); }
 .tut-mock-row em { margin-left: auto; font-style: normal; font-size: 11px; color: #86868b; }
 .tut-mock-row .dot { width: 8px; height: 8px; border-radius: 999px; background: #10b981; }
-.tut-asst { position: relative; min-height: 260px; border-radius: 20px; background: var(--page); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; padding: 22px; }
+.tut-asst { position: relative; min-height: 260px; border-radius: 20px; background: #000; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; padding: 22px; }
 .tut-asst-chat { position: relative; width: min(440px, 100%); display: flex; flex-direction: column; gap: 8px; }
 .tut-asst-chat p { padding: 9px 13px; border-radius: 16px; font-size: 13px; max-width: 85%; animation: tut-slide .5s ease-out both; }
-.tut-asst-chat .me { align-self: flex-end; background: var(--ink); color: #fff; }
-.tut-asst-chat .it { align-self: flex-start; background: #fff; color: var(--ink); animation-delay: .6s; }
+.tut-asst-chat .me { align-self: flex-end; background: #fff; color: var(--ink); }
+.tut-asst-chat .it { align-self: flex-start; background: rgba(255, 255, 255, 0.14); color: #fff; animation-delay: .6s; }
 .tut-asst-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; }
 .tut-asst-btn small { font-size: 10px; color: rgba(255,255,255,.6); font-weight: 400; }
 .tut-hint { font-size: 13px; color: #6e6e73; }
