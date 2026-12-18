@@ -79,8 +79,8 @@ export default function SourcesPanel() {
                     return (
                       <li key={s.id} className="px-4 py-2.5 text-xs space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <a href={s.home} target="_blank" rel="noreferrer" className="font-medium text-ink hover:underline inline-flex items-center gap-1 min-w-0">{s.name}<ExternalLink className="w-3 h-3 shrink-0 text-mute" /></a>
-                          <span title={STATUS_HELP[s.status]} className={`px-1.5 py-0.5 rounded border text-[11px] ${tone}`}>{label}</span>
+                          <a href={s.home} target="_blank" rel="noreferrer" className="font-medium link inline-flex items-center gap-1 min-w-0">{s.name}<ExternalLink className="w-3 h-3 shrink-0 text-mute" /></a>
+                          <span title={STATUS_HELP[s.status]} className={`tag ${tone}`}>{label}</span>
                           <span className="text-mute ml-auto">{s.in_catalog > 0 ? `${s.in_catalog.toLocaleString('it-IT', { useGrouping: 'always' })} in catalogo` : ''}{s.studied ? ` · ${s.studied} studiati` : ''}{s.checked_at ? ` · controllata ${fmtTs(s.checked_at)}` : ''}</span>
                         </div>
                         {(s.topic || s.note) && <p className="text-mute">{[s.topic, s.note].filter(Boolean).join(' · ')}</p>}

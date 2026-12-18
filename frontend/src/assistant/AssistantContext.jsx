@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AlertTriangle, ArrowUp, Check, Eye, Loader2, Minus, Square, X } from 'lucide-react'
 import { TASKS, TASK_ORDER } from './tasks'
 import TutorialVideo from '../components/TutorialVideo'
+import { Wordmark } from '../components/ui'
 import { api } from '../lib/api'
 import { leggiNumero, scriviNumero } from '../lib/numero'
 
@@ -244,7 +245,7 @@ function Screen({ chat, lastRun, busy, onClose, onPeek, onStop, onSubmit, onSay,
   const composer = (
     <form className="asst-input" onSubmit={send}>
       <input ref={input} id="asst-input" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off"
-        placeholder={busy ? 'Sto lavorando… scrivi «annulla» per fermarmi' : lastRun?.prompt ? 'Compila il riquadro qui sopra, o scrivi «annulla»' : 'Chiedi qualcosa ai tuoi agenti…'} aria-label="Scrivi all’assistente" />
+        placeholder={busy ? 'Sto lavorando… scrivi «annulla» per fermarmi' : lastRun?.prompt ? 'Compila il riquadro qui sopra, o scrivi «annulla»' : 'Scrivi cosa ti serve'} aria-label="Scrivi all’assistente" />
       {active ? <button type="button" className="asst-send" onClick={onStop} aria-label="Ferma"><Square className="w-3.5 h-3.5" fill="currentColor" /></button>
         : <button type="submit" className="asst-send" disabled={!text.trim()} aria-label="Invia"><ArrowUp className="w-4 h-4" /></button>}
     </form>
@@ -252,7 +253,7 @@ function Screen({ chat, lastRun, busy, onClose, onPeek, onStop, onSubmit, onSay,
   return (
     <div className="asst-screen" role="dialog" aria-label="Assistente QUANTO">
       <header className="asst-top">
-        <span className="asst-brand">quanto</span>
+        <Wordmark height={17} className="text-ink" />
         <span className="flex-1" />
         <button className="asst-ghost" onClick={onPeek}><Eye className="w-4 h-4" />Guarda la pagina</button>
         <button className="asst-ghost asst-ghost-icon" onClick={onClose} aria-label="Chiudi l’assistente"><X className="w-4 h-4" /></button>
@@ -260,22 +261,12 @@ function Screen({ chat, lastRun, busy, onClose, onPeek, onStop, onSubmit, onSay,
 
       {empty ? (
         <main className="asst-home">
-          <img src={TEAM.img} alt="Fiuto, Riparto, Spunta, Duo e Orbita" className="asst-team" />
-          <h1>Cosa facciamo oggi?</h1>
-          <p>Cinque agenti lavorano per te. Scrivi cosa ti serve: muovo io il portale e ti chiedo solo i dati che mancano.</p>
+          <h1>Come posso aiutarti?</h1>
           <div className="asst-home-input">{composer}</div>
-          <div className="asst-agents">
-            {Object.values(AGENTS).map((ag) => (
-              <button key={ag.name} className="asst-agent" onClick={() => onSuggest(ag.task)}>
-                <img src={ag.img} alt="" /><span><b>{ag.name}</b><small>{ag.line}</small></span>
-              </button>
-            ))}
+          <div className="asst-picks">
+            {TASK_ORDER.map((id) => <button key={id} onClick={() => onSuggest(id)}>{SUGGEST[id]}</button>)}
           </div>
-          <div className="asst-more">
-            <button onClick={() => onSuggest('profilo')}>{SUGGEST.profilo}</button><span>·</span>
-            <button onClick={() => onSuggest('deminimis')}>{SUGGEST.deminimis}</button><span>·</span>
-            <TutorialVideo id="T16" variant="link" />
-          </div>
+          <div className="asst-more"><TutorialVideo id="T16" variant="link" /></div>
         </main>
       ) : (
         <>
@@ -330,7 +321,7 @@ function RunCard({ run, onSubmit, onRetry, onPeek }) {
       <div className="asst-agentline">
         <img src={ag.img} alt="" className={run.busy && !run.finished ? 'asst-bob' : ''} />
         <div className="min-w-0">
-          <p className="asst-agentname">{ag.name}<span>{ag.role || 'Squadra'}</span></p>
+          <p className="asst-agentname">{ag.name}{ag.role && <span>{ag.role}</span>}</p>
           <p className="asst-agentnow">{run.finished ? 'Ho finito.' : run.cancelled ? 'Mi sono fermato.' : now ? `${now.title}${now.detail ? ` — ${now.detail}` : '…'}` : 'Comincio…'}</p>
         </div>
       </div>

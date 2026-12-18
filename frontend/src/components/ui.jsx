@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 
 // Il logotipo è una maschera: il colore lo decide il testo attorno (bianco su scuro, inchiostro su chiaro).
 export function Wordmark({ height = 22, className = '' }) {
@@ -12,7 +13,7 @@ export function PageHead({ title, sub, children }) {
     <div className="flex flex-wrap items-end gap-x-6 gap-y-3 pt-2 pb-2">
       <div className="min-w-[16rem] flex-1">
         <h2 className="text-[32px] font-semibold tracking-tight leading-tight">{title}</h2>
-        {sub && <p className="text-[15px] text-ink-2 mt-1.5 max-w-2xl">{sub}</p>}
+        {sub && <p className="text-[15px] text-ink-2 mt-1.5 max-w-3xl text-balance">{sub}</p>}
       </div>
       {children}
     </div>
@@ -44,17 +45,17 @@ export function Fold({ id, icon: Icon, title, summary, badge, tone = 'neutral', 
   const tones = { neutral: 'border-line text-ink-2', warn: 'border-amber-500/40 text-amber-700 bg-amber-500/5', ok: 'border-emerald-500/30 text-emerald-700 bg-emerald-500/5' }
   return (
     <section id={id} className="card overflow-hidden scroll-mt-20" data-open={open ? 'true' : 'false'}>
-      <div className="flex items-center gap-3 px-5 py-3.5">
+      <div className="flex items-center gap-3 px-6 py-4">
         <button type="button" onClick={onToggle} aria-expanded={!!open} aria-controls={`${id}-body`} className="flex items-center gap-3 min-w-0 flex-1 text-left">
-          <span className={`inline-block transition-transform ${open ? 'rotate-90' : ''} text-mute`} aria-hidden="true">▸</span>
           {Icon && <Icon className="w-4 h-4 text-mute shrink-0" />}
           <span className="min-w-0"><span className="block text-[15px] font-semibold tracking-tight text-ink">{title}</span>
-            {summary && <span className="block text-xs text-ink-2 mt-0.5 truncate">{summary}</span>}</span>
+            {summary && <span className="block text-sm text-ink-2 mt-0.5 leading-snug">{summary}</span>}</span>
         </button>
-        {badge && <span className={`px-2 py-0.5 rounded-full border text-[11px] font-medium whitespace-nowrap ${tones[tone]}`}>{badge}</span>}
+        {badge && <span className={`tag ${tones[tone]}`}>{badge}</span>}
         {action}
+        <button type="button" onClick={onToggle} tabIndex={-1} aria-expanded={!!open} aria-label={`${open ? 'Chiudi' : 'Apri'}${typeof title === 'string' ? ` ${title}` : ''}`} className="shrink-0"><ChevronDown className={`w-4 h-4 text-mute transition ${open ? 'rotate-180' : ''}`} /></button>
       </div>
-      <div id={`${id}-body`} className={open ? 'px-5 pb-5 pt-1 space-y-4 border-t border-line' : 'hidden'}>{children}</div>
+      <div id={`${id}-body`} className={open ? 'px-6 pb-6 pt-4 space-y-4 border-t border-line' : 'hidden'}>{children}</div>
     </section>
   )
 }
@@ -65,7 +66,7 @@ export function Info({ children, label = 'Come funziona' }) {
   return (
     <div className="text-xs text-ink-2">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1.5 text-mute hover:text-ink">
-        <span className="w-4 h-4 rounded-full border border-line-strong inline-flex items-center justify-center text-[10px] font-semibold leading-none" aria-hidden="true">i</span>{label}
+        <span className="w-4 h-4 rounded-full border border-line-strong inline-flex items-center justify-center text-[11px] font-semibold leading-none" aria-hidden="true">i</span>{label}
       </button>
       {open && <div className="mt-2 leading-relaxed max-w-2xl space-y-1.5">{children}</div>}
     </div>

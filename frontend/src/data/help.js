@@ -45,7 +45,7 @@ export const GLOSSARY = {
   traccia: { term: 'Traccia dell’algoritmo', text: 'Il diario di tutto ciò che il motore ha fatto: ogni controllo, su ogni voce, con l’esito e il motivo.', example: '“#31 — consulenze: ridotta di 12.500 €”.' },
   deterministico: { term: 'Deterministico', text: 'Stessi dati, stesso risultato, sempre. Nessuna stima, nessun caso, nessuna intelligenza artificiale che “interpreta” i numeri.', example: 'Rilanci la validazione domani: stessi identici importi.' },
   lacuna: { term: 'Lacuna', text: 'Qualcosa che il bando (o le fonti che abbiamo letto) non dice. QUANTO non lo inventa: quel controllo resta spento e lo vedi dichiarato.', example: '“Il bando non indica il tetto per la formazione”.' },
-  confidenza: { term: 'Affidabilità di una regola', text: 'PRIMARIA = letta dal testo ufficiale. SECONDARIA = da una guida o un riassunto affidabile. INTERPRETAZIONE = nostra lettura di un testo ambiguo. PARSING = estratta in automatico da un testo caricato.', example: 'Le regole SECONDARIE e INTERPRETAZIONE vanno controllate sul testo ufficiale.' },
+  confidenza: { term: 'Affidabilità di una regola', text: 'Testo ufficiale = letta dal documento dell’ente. Fonte secondaria = da una guida o un riassunto affidabile. Interpretazione = nostra lettura di un testo ambiguo. Lettura automatica = estratta in automatico da un testo caricato.', example: 'Le regole SECONDARIE e INTERPRETAZIONE vanno controllate sul testo ufficiale.' },
   esecuzione: { term: 'Esecuzione (run)', text: 'Un controllo del budget salvato nella memoria, con la sua traccia. Si può rivedere in seguito.', example: 'Ieri hai validato il progetto X: oggi la rivedi dal Quartier Generale.' },
   evento: { term: 'Evento', text: 'Ogni operazione dell’app lascia una riga di diario: cosa, quando, chi, con quale esito.', example: '“14:32 — Validazione budget — OK — 46 voci”.' },
   timeline: { term: 'Timeline', text: 'Il diario di tutti gli eventi in ordine di tempo.', example: 'Scelta del bando → controllo del budget → registrazione.' },
@@ -194,7 +194,7 @@ export const QUICKSTART = [
 export const FUNCTIONS = [
   { page: 'Bandi', items: [
     { name: 'Elenco dei bandi', what: 'Sei bandi già preparati, con stato (aperto/chiuso), ente, numero di regole, requisiti e controlli attivati.', example: 'Clicca “Nuova Sabatini” per aprirne la scheda.' },
-    { name: 'Regole', what: 'I numeri del bando con la fonte e l’affidabilità di ciascuno.', example: '“Tetto costo orario 35 €/h — SECONDARIA”: da confermare sul testo ufficiale.' },
+    { name: 'Regole', what: 'I numeri del bando con la fonte e l’affidabilità di ciascuno.', example: '“Tetto costo orario 35 €/h — fonte secondaria”: da confermare sul testo ufficiale.' },
     { name: 'Requisiti', what: 'Obblighi, divieti e limiti letti nel testo, collegati ai controlli.', example: 'DIVIETO: “non sono ammesse spese in contanti” → controllo #52.' },
     { name: 'Controlli attivati', what: 'La griglia dei 60 controlli: quali il bando attiva, quali girano solo sui dati, quali sono spenti.', example: '5/60 attivati dal bando: gli altri controlli usano solo ciò che scrivi nelle voci.' },
     { name: 'Fonti', what: 'I documenti da cui derivano regole e requisiti, con il link alla fonte.', example: 'Decreto direttoriale dell’8 ottobre 2025 (Invitalia).' },

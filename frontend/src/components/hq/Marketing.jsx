@@ -23,9 +23,9 @@ function Overview({ days, setDays }) {
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-3"><Pills items={[[7, '7 giorni'], [30, '30 giorni'], [90, '90 giorni'], [365, '12 mesi']]} value={days} onChange={setDays} />
         {d.just_published?.published > 0 && <span className="text-xs">Pubblicati ora {d.just_published.published} post programmati</span>}</div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        <Big label="Visitatori del sito" value={num(d.visitors)} note={`${num(d.cta)} clic su «Richiedi accesso»`} />
-        <Big label="Richieste di accesso" value={num(d.signups)} note={d.conversion_pct != null ? `${d.conversion_pct}% dei visitatori` : 'nel periodo'} />
+      <div className="card p-6 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
+        <Big label="Visitatori del sito" value={num(d.visitors)} note={`${num(d.cta)} clic su «Entra»`} />
+        <Big label="Nuovi iscritti" value={num(d.signups)} note={d.conversion_pct != null ? `${d.conversion_pct}% dei visitatori` : 'nel periodo'} />
         <Big label="Impressioni dei post" value={num(d.post_totals.impressions)} note={`${num(d.post_totals.reactions)} reazioni · ${num(d.post_totals.comments)} commenti`} />
         <Big label="Spesa in campagne" value={eur(d.ads.spend_eur)} note={`${num(d.ads.leads)} contatti · ${num(d.ads.clicks)} clic`} />
       </div>
@@ -38,7 +38,7 @@ function Overview({ days, setDays }) {
         <div className="card p-5"><ChartTitle>Follower</ChartTitle>
           {d.followers.length ? <BarList rows={d.followers.map((f) => ({ label: `${f.name} · ${f.day}`, value: f.followers }))} /> : <p className="text-xs text-mute">Nessun dato: aggiungilo in «Account LinkedIn».</p>}</div>
       </div>
-      {!d.linkedin.ready && <p className="text-xs text-amber-800 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">LinkedIn non è ancora collegabile: mancano {d.linkedin.missing.join(' e ')} nelle variabili di Vercel. Le visite al sito si registrano comunque.</p>}
+      {!d.linkedin.ready && <p className="text-sm text-ink-2">LinkedIn non è ancora collegabile: mancano {d.linkedin.missing.join(' e ')} nelle variabili di Cloud Run. Le visite al sito si registrano comunque.</p>}
     </div>
   )
 }
@@ -99,7 +99,7 @@ function Posts() {
         {shown.map((p) => (
           <li key={p.id} className="card p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span className={`px-2 py-0.5 rounded-full font-medium ${p.status === 'DA_APPROVARE' ? 'text-ink' : p.status === 'PUBBLICATO' ? 'bg-brand text-white' : p.status === 'ERRORE' ? 'bg-red-500/10 text-red-700' : 'bg-black/[0.06] text-ink-2'}`} style={p.status === 'DA_APPROVARE' ? { background: '#F1E21B' } : undefined}>{STATE[p.status]}</span>
+              <span className={`tag ${p.status === 'DA_APPROVARE' ? 'text-ink' : p.status === 'PUBBLICATO' ? 'bg-brand text-white' : p.status === 'ERRORE' ? 'bg-red-500/10 text-red-700' : 'bg-black/[0.06] text-ink-2'}`} style={p.status === 'DA_APPROVARE' ? { background: '#F1E21B' } : undefined}>{STATE[p.status]}</span>
               <span className="text-ink-2">{p.account_name || 'nessun account'}</span>
               {p.campaign_name && <span className="text-ink-2">· {p.campaign_name}</span>}
               {p.scheduled_at && p.status !== 'PUBBLICATO' && <span className="text-ink-2">· programmato {fmtTs(p.scheduled_at)}</span>}
@@ -216,7 +216,7 @@ function Accounts() {
       {result === 'errore' && <Err e="Il collegamento con LinkedIn non è riuscito: riprova." />}
       {cfg && !cfg.ready && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-900 space-y-1.5">
-          <p className="font-semibold">Per collegare LinkedIn manca la configurazione su Vercel: {cfg.missing.join(' e ')}.</p>
+          <p className="font-semibold">Per collegare LinkedIn manca la configurazione su Cloud Run: {cfg.missing.join(' e ')}.</p>
           <p>Nell’app LinkedIn per sviluppatori aggiungi questo indirizzo di ritorno: <code className="font-mono">{cfg.redirect_uri}</code></p>
         </div>
       )}
@@ -226,7 +226,7 @@ function Accounts() {
           <li key={a.id} className="card p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <Linkedin className="w-4 h-4" /><span className="font-semibold text-sm">{a.name}</span><span className="text-xs text-ink-2">{a.kind === 'page' ? 'pagina aziendale' : 'profilo personale'}</span>
-              <span className={`text-xs px-2 py-0.5 rounded-full ${a.status === 'collegato' ? 'bg-brand text-white' : 'bg-black/[0.06] text-ink-2'}`}>{a.status}</span>
+              <span className={`tag ${a.status === 'collegato' ? 'bg-brand text-white' : 'bg-black/[0.06] text-ink-2'}`}>{a.status}</span>
               {a.connected_at && <span className="text-[11px] text-mute">dal {fmtTs(a.connected_at)}{a.expires_at ? ` · scade ${fmtTs(a.expires_at)}` : ''}</span>}
               <button className="btn-primary ml-auto" disabled={!cfg?.ready || busy === a.id} onClick={() => connect(a.id)}>{busy === a.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{a.status === 'collegato' ? 'Ricollega' : 'Collega con LinkedIn'}</button>
             </div>

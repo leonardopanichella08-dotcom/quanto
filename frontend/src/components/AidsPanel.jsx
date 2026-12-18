@@ -42,7 +42,7 @@ export default function AidsPanel() {
     <div className="card">
       <button onClick={() => setOpen(!open)} className="w-full flex items-center gap-2 px-4 py-3 text-left text-sm font-medium">
         {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}<ShieldCheck className="w-4 h-4 text-brand-ink" />Aiuti ricevuti, impresa unica e registro nazionale
-        {st && <span className={`ml-auto px-2 py-0.5 rounded border text-[11px] font-medium ${tone}`}>{label}</span>}
+        {st && <span className={`tag ml-auto ${tone}`}>{label}</span>}
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-4 text-xs">

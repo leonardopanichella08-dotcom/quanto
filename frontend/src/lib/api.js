@@ -103,7 +103,7 @@ export const api = {
   accessRequests: (status) => hqGet(`/access-requests${status ? `?status=${status}` : ''}`),
   approveAccess: (id, level) => hqSend('POST', `/access-requests/${id}/approve`, { level }),
   rejectAccess: (id, reason = '') => hqSend('POST', `/access-requests/${id}/reject`, { reason }),
-  accessMailSent: (id) => hqSend('POST', `/access-requests/${id}/mail-sent`, {}),
+  accessMailSent: (id, mail = {}) => hqSend('POST', `/access-requests/${id}/mail-sent`, mail),
   // Chatbot interno e datacenter (Quartier Generale)
   hqAsk: (question) => hqSend('POST', '/ask', { question }),
   hqDatasets: () => hqGet('/datacenter'),

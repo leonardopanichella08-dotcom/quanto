@@ -56,7 +56,7 @@ export default function DocumentFacts({ version = 0 }) {
             checks.length === 0 ? <p className="text-xs text-mute">Servono almeno due documenti che parlano della stessa cosa (per esempio il bilancio e la dichiarazione IVA) per confrontarli.</p> : (
               <ul className="space-y-1.5">{checks.map((c) => (
                 <li key={c.key + c.label} className="text-xs flex gap-2 items-start">
-                  <span className={`mt-0.5 shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-medium ${c.status === 'OK' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : c.status === 'WARN' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-tint text-ink-2 border-line'}`}>{c.status === 'OK' ? 'torna' : c.status === 'WARN' ? 'da vedere' : 'info'}</span>
+                  <span className={`tag mt-0.5 shrink-0 ${c.status === 'OK' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : c.status === 'WARN' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-tint text-ink-2 border-line'}`}>{c.status === 'OK' ? 'torna' : c.status === 'WARN' ? 'da vedere' : 'info'}</span>
                   <span><span className="font-medium text-ink">{c.label}.</span> <span className="text-ink-2">{c.detail}</span></span>
                 </li>))}</ul>
             )

@@ -9,7 +9,7 @@ import { fmtEur, fmtPct, quanti } from '../lib/format'
 const ORDER = ['LINE_CRITERIA', 'FTE', 'SHARE_CAPS', 'BUDGET_CHECKS', 'HASH', 'MERKLE', 'EXPLAIN']
 const TAIL = ['BUDGET_CHECKS', 'HASH', 'MERKLE', 'EXPLAIN']
 const SPEEDS = { Lento: 450, Normale: 120, Veloce: 25 }
-const STATUS_DOT = { APPROVED: '#10b981', CAP_EXCEEDED_ADJUSTED: '#f59e0b', REJECTED: '#ef4444', MISSING_DOCUMENTS: '#38bdf8' }
+const STATUS_DOT = { APPROVED: '#10b981', CAP_EXCEEDED_ADJUSTED: '#f59e0b', REJECTED: '#ef4444', MISSING_DOCUMENTS: '#8a9aa6' }
 
 /** Passi nell'ordine dell'algoritmo: prima i criteri di riga di tutte le voci, poi i massimali sul totale. */
 function orderSteps(steps) {
@@ -36,12 +36,12 @@ function Pipeline({ stages, active }) {
         return (
           <div key={s.key} className={`rounded-xl border p-2.5 space-y-1.5 transition ${state === 'active' ? 'border-brand bg-brand/10' : state === 'done' ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-line bg-field'}`}>
             <div className="flex items-center gap-1.5">
-              <span className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center ${state === 'active' ? 'bg-liquid text-ink' : state === 'done' ? 'bg-emerald-500 text-ink' : 'bg-tint-2 text-ink-2'}`}>{i + 1}</span>
+              <span className={`w-4 h-4 rounded-full text-[11px] font-bold flex items-center justify-center ${state === 'active' ? 'bg-liquid text-ink' : state === 'done' ? 'bg-emerald-500 text-ink' : 'bg-tint-2 text-ink-2'}`}>{i + 1}</span>
               <span className="text-[11px] font-bold text-ink leading-tight">{s.label}</span>
             </div>
             <div className="h-1 rounded bg-tint-2 overflow-hidden"><div className="h-full bg-brand" style={{ width: `${Math.max(4, (s.duration_ms / max) * 100)}%` }} /></div>
             <p className="text-[11px] text-mute leading-snug">{s.detail}</p>
-            <p className="text-[10px] font-mono text-mute">{s.duration_ms.toFixed(2)} ms</p>
+            <p className="text-[11px] font-mono text-mute">{s.duration_ms.toFixed(2)} ms</p>
           </div>
         )
       })}
@@ -64,7 +64,7 @@ function Waterfall({ item, steps, cursorPos, orderedIndex }) {
         <div key={s.seq} className={`flex items-center gap-2 transition-opacity ${reached ? 'opacity-100' : 'opacity-25'}`}>
           <span className="w-40 shrink-0 truncate text-ink-2" title={s.note}><span className="font-mono text-brand-ink">#{s.criterion}</span> {s.outcome === 'REJECTED' ? 'respinta' : s.outcome === 'SUSPENDED' ? 'in attesa' : 'ridotta'}</span>
           <div className="flex-1 h-4 bg-tint rounded relative">
-            <div className={`absolute inset-y-0 rounded ${s.outcome === 'ADJUSTED' ? 'bg-amber-500/80' : s.outcome === 'SUSPENDED' ? 'bg-sky-500/80' : 'bg-red-500/80'}`}
+            <div className={`absolute inset-y-0 rounded ${s.outcome === 'ADJUSTED' ? 'bg-amber-500/80' : s.outcome === 'SUSPENDED' ? 'bg-ink/80' : 'bg-red-500/80'}`}
               style={{ left: `${Math.max(0, after / total) * 100}%`, width: `${Math.max(0.6, (Math.abs(s.delta_eur) / total) * 100)}%` }} />
           </div>
           <span className="w-24 text-right font-mono text-red-700">{fmtEur(s.delta_eur)}</span>
@@ -121,7 +121,7 @@ function MerkleTree({ merkle, visible }) {
         {lines}
         {levels.map((lvl, k) => lvl.map((h, j) => (
           <g key={`${k}-${j}`}>
-            <circle cx={xs[k][j]} cy={y(k)} r={k === levels.length - 1 ? 7 : k === 0 ? 4 : 5} fill={k === levels.length - 1 ? '#f1e21b' : k === 0 ? '#38bdf8' : '#b3b3a8'} stroke={k === levels.length - 1 ? 'rgba(120,110,0,0.5)' : 'none'} />
+            <circle cx={xs[k][j]} cy={y(k)} r={k === levels.length - 1 ? 7 : k === 0 ? 4 : 5} fill={k === levels.length - 1 ? '#f1e21b' : k === 0 ? '#8a9aa6' : '#b3b3a8'} stroke={k === levels.length - 1 ? 'rgba(120,110,0,0.5)' : 'none'} />
             {k === 0 && <text x={xs[k][j]} y={y(0) + 10} fontSize="7" fill="#6c6c62" transform={`rotate(60 ${xs[k][j]} ${y(0) + 10})`}>{ids[j]}</text>}
             {k === levels.length - 1 && <text x={xs[k][j]} y={y(k) - 12} fontSize="9" fontFamily="Now, Outfit, sans-serif" textAnchor="middle" fill="#5c5500">{h}…</text>}
           </g>
@@ -203,7 +203,7 @@ export default function AlgorithmLab({ validation, title, criteriaTitles = {} })
         <p className="text-xs text-ink-2 min-h-[2.5rem] leading-relaxed">{caption}</p>
         <div className="flex flex-wrap gap-4 text-xs font-mono">
           <span className="text-emerald-700">{counts.PASS || 0} superati</span><span className="text-amber-700">{counts.ADJUSTED || 0} ridotti</span>
-          <span className="text-red-700">{counts.REJECTED || 0} respinti</span><span className="text-sky-700">{counts.SUSPENDED || 0} in attesa di documento</span>
+          <span className="text-red-700">{counts.REJECTED || 0} respinti</span><span className="text-ink">{counts.SUSPENDED || 0} in attesa di documento</span>
           <span className="text-mute">{ordered.length} controlli in totale</span>
         </div>
       </div>

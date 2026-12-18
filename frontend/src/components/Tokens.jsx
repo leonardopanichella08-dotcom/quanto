@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Loader2, Minus, Plus, X } from 'lucide-react'
+import { Loader2, Minus, Plus, X, Infinity as InfinityIcon } from 'lucide-react'
 import { api } from '../lib/api'
 import { quanti } from '../lib/format'
 
@@ -87,7 +87,7 @@ export function TokenCard() {
       <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
         <div>
           <p className="label">Token dello studio</p>
-          <p className={`text-5xl font-semibold tracking-tight tabular-nums ${t.empty ? 'text-red-700' : t.low ? 'text-amber-700' : 'text-ink'}`}>{t.unlimited ? <span className="inf-shine">∞</span> : fmtTok(t.balance)}</p>
+          <p className={`text-5xl font-semibold tracking-tight tabular-nums ${t.empty ? 'text-red-700' : t.low ? 'text-amber-700' : 'text-ink'}`}>{t.unlimited ? <InfinityIcon className="block w-12 h-12 -ml-1" role="img" aria-label="Illimitati" /> : fmtTok(t.balance)}</p>
         </div>
         {!t.exempt && (
           <div className="text-sm text-ink-2 space-y-0.5 pb-1">

@@ -4,11 +4,11 @@ import { fmtEur, fmtNum, CATEGORY_LABEL, quanti } from '../lib/format'
 
 /** Piccoli grafici per le intestazioni dei passi dell'allocazione: usano solo numeri già calcolati (profilo, stima, piano), nessun calcolo nuovo. */
 
-const GREEN = '#10b981', AMBER = '#f59e0b', RED = '#ef4444', VIOLET = '#8b5cf6', GREY = '#a3a39a', SKY = '#38bdf8'
+const GREEN = '#10b981', AMBER = '#f59e0b', RED = '#ef4444', SLATE = '#4f6d7a', GREY = '#a3a39a', STEEL = '#8a9aa6'
 
 function Legend({ items }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-ink-2">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-2">
       {items.map(([c, l]) => <span key={l} className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm" style={{ background: c }} />{l}</span>)}
     </div>
   )
@@ -81,8 +81,8 @@ export function BandiChart({ match }) {
     <div className="space-y-2">
       <Stack parts={[{ v: s.ADATTO, c: GREEN, l: 'Adatti' }, { v: s.DA_VERIFICARE, c: AMBER, l: 'Da verificare' }, { v: s.NON_ADATTO, c: RED, l: 'Non adatti' }]} />
       <Legend items={[[GREEN, `${quanti(s.ADATTO, 'adatto', 'adatti')}`], [AMBER, `${s.DA_VERIFICARE} da verificare`], [RED, `${s.NON_ADATTO} non adatti`]]} />
-      {top.length > 0 && <div className="space-y-1 pt-1">{top.map((r) => <Hbar key={r.bando_id} label={r.mode?.needs_project ? `${r.name} · a progetto` : r.name} value={r.estimate.covered_eur} max={max} color={r.mode?.needs_project ? VIOLET : GREEN} right={fmtEur(r.estimate.covered_eur)} />)}</div>}
-      {anyProject && <Legend items={[[GREEN, 'si sommano in «Tutti insieme»'], [VIOLET, 'a progetto: si calcolano in «Progetti»']]} />}
+      {top.length > 0 && <div className="space-y-1 pt-1">{top.map((r) => <Hbar key={r.bando_id} label={r.mode?.needs_project ? `${r.name} · a progetto` : r.name} value={r.estimate.covered_eur} max={max} color={r.mode?.needs_project ? SLATE : GREEN} right={fmtEur(r.estimate.covered_eur)} />)}</div>}
+      {anyProject && <Legend items={[[GREEN, 'si sommano in «Tutti insieme»'], [SLATE, 'a progetto: si calcolano in «Progetti»']]} />}
     </div>
   )
 }
@@ -97,12 +97,12 @@ export function PotentialChart({ plan, nameOf, dm }) {
     <div className="space-y-2">
       <Stack parts={[{ v: plan.covered_by_public_funds_eur, c: GREEN, l: 'Coperto dai bandi', money: true }, { v: plan.net_cost_to_entity_eur, c: AMBER, l: 'A carico', money: true }]} />
       <Legend items={[[GREEN, `Coperto ${fmtEur(plan.covered_by_public_funds_eur)} (${fmtNum(plan.overall_coverage_percentage, 1)}%)`], [AMBER, `A carico ${fmtEur(plan.net_cost_to_entity_eur)}`]]} />
-      {used.length > 0 && <div className="space-y-1 pt-1">{used.map((u) => <Hbar key={u.fund_id} label={nameOf?.(u.fund_id) || u.fund_id} value={u.used_eur} max={max} color={SKY} right={fmtEur(u.used_eur)} />)}</div>}
+      {used.length > 0 && <div className="space-y-1 pt-1">{used.map((u) => <Hbar key={u.fund_id} label={nameOf?.(u.fund_id) || u.fund_id} value={u.used_eur} max={max} color={STEEL} right={fmtEur(u.used_eur)} />)}</div>}
       {est && plan.de_minimis_residual_eur != null && (
         <div className="pt-1 space-y-1">
           <div className="text-[11px] text-ink-2">Tetto de minimis ({fmtEur(est.plafond_eur ?? 300000)})</div>
-          <Stack height={10} parts={[{ v: est.received_eur, c: GREY, l: 'Già ricevuto', money: true }, { v: plan.de_minimis_used_eur, c: VIOLET, l: 'Usato dal piano', money: true }, { v: Math.max(0, (est.plafond_eur ?? 300000) - est.received_eur - plan.de_minimis_used_eur), c: 'transparent', l: 'Libero', money: true }]} />
-          <Legend items={[[GREY, `già ricevuto ${fmtEur(est.received_eur)}`], [VIOLET, `piano ${fmtEur(plan.de_minimis_used_eur)}`]]} />
+          <Stack height={10} parts={[{ v: est.received_eur, c: GREY, l: 'Già ricevuto', money: true }, { v: plan.de_minimis_used_eur, c: SLATE, l: 'Usato dal piano', money: true }, { v: Math.max(0, (est.plafond_eur ?? 300000) - est.received_eur - plan.de_minimis_used_eur), c: 'transparent', l: 'Libero', money: true }]} />
+          <Legend items={[[GREY, `già ricevuto ${fmtEur(est.received_eur)}`], [SLATE, `piano ${fmtEur(plan.de_minimis_used_eur)}`]]} />
         </div>
       )}
     </div>
@@ -125,7 +125,7 @@ export function PlanChart({ plan }) {
           </div>
         ))}
       </div>
-      <div className="flex justify-between text-[10px] text-mute font-mono"><span>Gen</span><span>Dic</span></div>
+      <div className="flex justify-between text-[11px] text-mute font-mono"><span>Gen</span><span>Dic</span></div>
       <Legend items={[[GREEN, 'coperto dai bandi'], [AMBER, 'a carico']]} />
       <p className="text-[11px] text-mute">{Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${CATEGORY_LABEL[c] || c} ${fmtEur(v)}`).join(' · ')}</p>
     </div>

@@ -14,7 +14,7 @@ const STATUS = {
   DA_VERIFICARE: ['Da verificare', 'bg-amber-500/15 text-amber-700'],
   NON_APPLICABILE: ['Non per te', 'bg-red-500/10 text-red-700'],
   SCADUTA: ['Scaduta', 'bg-ink/10 text-ink-2'],
-  DOPO_LA_COSTITUZIONE: ['Dopo la costituzione', 'bg-sky-500/15 text-sky-700'],
+  DOPO_LA_COSTITUZIONE: ['Dopo la costituzione', 'bg-ink/10 text-ink'],
 }
 const VERIFIED = { CIRCOLARE: 'letta sul testo dell’ente', SECONDARIA: 'letta su fonti secondarie: conferma sul sito INPS', DA_VERIFICARE: 'parametri da leggere nel bando o nella circolare' }
 const itDate = (iso) => (iso && iso !== 'non indicata' ? iso.split('-').reverse().join('/') : null)
@@ -63,7 +63,7 @@ function Linked({ item, onBudgetFrom }) {
           return (
             <li key={m.bando_id} className="rounded-xl bg-white p-3 space-y-2">
               <div className="flex flex-wrap items-start gap-2"><p className="text-sm font-medium text-ink flex-1 min-w-0 break-words">{m.name}</p>
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${noBudget ? 'bg-sky-500/15 text-sky-700' : 'bg-tint text-ink-2'}`}>{noBudget ? 'Agevolazione · niente budget' : 'Bando'}</span></div>
+                <span className={`tag ${noBudget ? 'bg-ink/10 text-ink' : 'bg-tint text-ink-2'}`}>{noBudget ? 'Agevolazione · niente budget' : 'Bando'}</span></div>
               <p className="text-[11px] text-mute">{m.issuer || 'Ente non indicato'}{m.form ? ` · ${m.form}` : ''}{itDate(m.deadline) ? ` · scade il ${itDate(m.deadline)}` : ''}{isStudied(m) ? ' · studiato' : ''}</p>
               {st && !st.budget_ready && <StudyResult study={st} />}
               {st?.retry && (
@@ -90,9 +90,9 @@ function Item({ it, onAnswer, onBudgetFrom, assignedTo }) {
     <li className="rounded-2xl bg-tint">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full text-left px-4 py-3 flex items-start gap-3">
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-ink">{it.name}</span><span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${tone}`}>{label}</span>
-            {assignedTo > 0 && <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-ink text-white">Scelta per {assignedTo === 1 ? '1 persona' : `${assignedTo} persone`}</span>}
-            {it.linked?.length > 0 && <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-700">{it.linked.length} {it.linked.length === 1 ? 'aperto' : 'aperti'} nel catalogo{it.linked_region ? ` · ${it.linked_region}` : ''}</span>}</span>
+          <span className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-ink">{it.name}</span><span className={`tag ${tone}`}>{label}</span>
+            {assignedTo > 0 && <span className="tag bg-ink text-white">Scelta per {assignedTo === 1 ? '1 persona' : `${assignedTo} persone`}</span>}
+            {it.linked?.length > 0 && <span className="tag bg-ink/10 text-ink">{it.linked.length} {it.linked.length === 1 ? 'aperto' : 'aperti'} nel catalogo{it.linked_region ? ` · ${it.linked_region}` : ''}</span>}</span>
           <span className="block text-xs text-ink-2 mt-1 leading-snug">{it.tagline}</span>
           {it.value && <span className="block text-xs font-medium text-emerald-700 mt-1">{it.value.text} per ogni assunzione, al massimo</span>}
         </span>

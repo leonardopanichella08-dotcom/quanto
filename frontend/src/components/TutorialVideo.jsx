@@ -1,28 +1,30 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Play, X } from 'lucide-react'
+import { CirclePlay, Play, X } from 'lucide-react'
 import { LAUNCH, TUTORIALS } from '../data/tutorials'
 
 function Player({ v, autoPlay = true }) {
   return <video className="w-full aspect-video rounded-2xl bg-black" src={v.src} poster={v.poster} controls autoPlay={autoPlay} playsInline preload="metadata" aria-label={v.title} />
 }
 
-/** Un video tutorial: una scheda piccola con la locandina; al clic si apre il lettore nello stesso punto. `variant="link"` è una pillola che apre il video in una finestra. */
-export default function TutorialVideo({ id, variant = 'card' }) {
+/** Un video tutorial. Nelle pagine di lavoro è una riga di testo che apre il video in una finestra: non ruba spazio ai dati. `variant="card"` (Guida) mostra la locandina; `variant="link"` è la pillola dell'assistente. */
+export default function TutorialVideo({ id, variant = 'line' }) {
   const v = TUTORIALS[id]
   const [open, setOpen] = useState(false)
   useEffect(() => {
-    if (variant !== 'link' || !open) return undefined
+    if (variant === 'card' || !open) return undefined
     const on = (e) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
   }, [variant, open])
   if (!v || v.hidden) return null
 
-  if (variant === 'link') {
+  if (variant !== 'card') {
     return (
       <>
-        <button type="button" className="asst-chip inline-flex items-center gap-1.5" onClick={() => setOpen(true)}><Play className="w-3 h-3" />Guarda come funziona · {v.seconds} s</button>
+        {variant === 'link'
+          ? <button type="button" onClick={() => setOpen(true)}>Guarda come funziona</button>
+          : <button type="button" className="text-[13px] text-ink-2 hover:text-ink inline-flex items-center gap-1.5 transition text-left" onClick={() => setOpen(true)} aria-label={`Guarda il video: ${v.title}`}><CirclePlay className="w-4 h-4 text-mute shrink-0" />{v.title}<span className="text-mute">· video, {v.seconds} s</span></button>}
         {open && createPortal(
           <div className="fixed inset-0 z-[80] bg-black/60 flex items-center justify-center p-4 md:p-10" role="dialog" aria-modal="true" aria-label={v.title} onClick={() => setOpen(false)}>
             <div className="w-full max-w-4xl space-y-3" onClick={(e) => e.stopPropagation()}>

@@ -153,9 +153,9 @@ function QuickReview({ docs, onGoDocuments, onChanged }) {
           <tbody>{rows.map(({ doc, f, ok }) => (
             <tr key={f.id} className="border-t border-line align-top">
               <td className="p-2"><input type="checkbox" disabled={!ok} aria-label={`Conferma ${FIELD_LABEL[f.field_key] || f.field_key}`} checked={!!picked[f.id]} onChange={(e) => setPicked((p) => ({ ...p, [f.id]: e.target.checked }))} /></td>
-              <td className="p-2 text-ink-2">{FIELD_LABEL[f.field_key] || f.field_key}<span className="block text-[10px] text-mute">{Math.round(f.confidence * 100)}% sicuro</span></td>
+              <td className="p-2 text-ink-2">{FIELD_LABEL[f.field_key] || f.field_key}<span className="block text-[11px] text-mute">{Math.round(f.confidence * 100)}% sicuro</span></td>
               <td className="p-2 font-mono text-ink break-all">{shown(f)}</td>
-              <td className="p-2 text-mute max-w-[16rem]"><span className="block truncate" title={doc.filename}>{doc.filename}</span>{f.snippet && <span className="block text-[10px] truncate" title={f.snippet}>«{f.snippet}»</span>}</td>
+              <td className="p-2 text-mute max-w-[16rem]"><span className="block truncate" title={doc.filename}>{doc.filename}</span>{f.snippet && <span className="block text-[11px] truncate" title={f.snippet}>«{f.snippet}»</span>}</td>
               <td className="p-2 text-right">{!ok && <button className="btn !py-0.5" onClick={() => onGoDocuments(doc.id)}>Apri</button>}</td>
             </tr>))}</tbody>
         </table>
@@ -284,8 +284,8 @@ export default function ProfileSetup({ version = 0, onChanged, onGoAllocation, o
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-xl font-semibold tracking-tight leading-tight">{s.title}</h3>
-              {s.done && s.id !== 'end' && <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />fatto</span>}
-              {s.optional && <span className="px-2 py-0.5 rounded-full text-[11px] text-mute border border-line-strong">facoltativo</span>}
+              {s.done && s.id !== 'end' && <span className="tag bg-emerald-500/15 text-emerald-700 border-emerald-500/30"><CheckCircle2 className="w-3 h-3" />fatto</span>}
+              {s.optional && <span className="tag text-mute border-line-strong">facoltativo</span>}
             </div>
             {s.text && <p className="text-sm text-ink-2 mt-1.5 leading-relaxed max-w-2xl">{s.text}</p>}
           </div>

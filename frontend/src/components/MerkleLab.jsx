@@ -17,8 +17,8 @@ function bump(text) {
 }
 
 function Chip({ h, tone = 'neutral', title }) {
-  const c = { neutral: 'text-ink-2 border-line-strong', lime: 'text-brand-ink border-brand/40', sky: 'text-sky-700 border-sky-500/40', red: 'text-red-700 border-red-500/50 bg-red-500/10', dim: 'text-mute border-line' }[tone]
-  return <span title={title || h} className={`inline-block font-mono text-[11px] px-1.5 py-0.5 rounded border ${c}`}>{short(h)}…</span>
+  const c = { neutral: 'text-ink-2 border-line-strong', lime: 'text-brand-ink border-brand/40', sky: 'text-ink border-ink/40', red: 'text-red-700 border-red-500/50 bg-red-500/10', dim: 'text-mute border-line' }[tone]
+  return <span title={title || h} className={`tag font-mono ${c}`}>{short(h)}…</span>
 }
 
 /** Albero: mostra solo i livelli già "costruiti" dal passo corrente; evidenzia coppie, percorso della prova o nodi cambiati. */

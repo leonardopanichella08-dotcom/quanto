@@ -4,7 +4,8 @@ Percorso:
   1. L'utente compila il modulo (nome, e-mail, password, studio facoltativo): nasce un account **non attivo** e una richiesta IN ATTESA.
   2. Il Quartier Generale la vede subito (contatore e sezione «Accessi»). Il titolare sceglie il livello e approva, oppure rifiuta.
   3. All'approvazione l'account diventa attivo con il livello scelto e QUANTO prepara già il testo dell'e-mail da inviare all'utente
-     (oggetto e corpo pronti, con il collegamento per entrare). QUANTO non invia e-mail da solo: il titolare la apre nella propria posta con un clic
+     (oggetto e corpo pronti, con il collegamento per entrare). Con l'accesso libero (dicembre 2026) i passi 1-3 si saltano e resta la mail di
+     benvenuto: le bozze da mandare stanno tutte in ``outbox``. QUANTO non invia e-mail da solo: il titolare la apre nella propria posta con un clic
      e poi segna «inviata». Così nessuno riceve un messaggio che il titolare non ha visto.
 
 Livelli: «Utente» (lavora sui propri clienti) e «Manager» (come Utente, in più avvia a mano gli aggiornamenti automatici). Sono i due ruoli già esistenti;
@@ -17,6 +18,7 @@ import hashlib
 import hmac
 import ipaddress
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -97,6 +99,29 @@ def build_mail(kind: str, name: str, level: Optional[str] = None, reason: str = 
                      f"Il team di QUANTO\n")}
 
 
+def _first_name(name: str) -> str:
+    """Il nome con cui salutare. Lo scrive chi si iscrive: se non sembra un nome (un indirizzo web, un numero) si saluta senza."""
+    first = (name or "").strip().split(" ")[0]
+    return first if re.fullmatch(r"[^\W\d_][^\W\d_'’-]{1,40}", first) else ""
+
+
+def welcome_mail(name: str, email: str, studio: str = "") -> Dict[str, str]:
+    """La mail di benvenuto per chi si è iscritto con l'accesso libero: l'account è già attivo, quindi non si chiede di confermare niente.
+
+    Corta apposta: «Apri nella posta» la passa al programma di posta dentro un indirizzo, e quelli di Windows ne tagliano uno più lungo di 2.000 caratteri."""
+    first, studio = _first_name(name), " ".join((studio or "").split())[:80]
+    if re.search(r"://|www\.", studio, re.I):
+        studio = ""
+    return {"subject": "Il tuo accesso a QUANTO è attivo",
+            "body": (f"Buongiorno{' ' + first if first else ''},\n\n"
+                     f"grazie per {'l’iscrizione di ' + studio if studio else 'l’iscrizione'} a QUANTO. L’account è già attivo: non serve confermare nulla.\n\n"
+                     f"Per entrare: {public_url()}, pulsante Accedi, con {email} e la password scelta all’iscrizione.\n\n"
+                     f"Per iniziare: crea il primo cliente, guarda quali bandi e agevolazioni può chiedere, poi prepara il budget e controllalo.\n\n"
+                     f"In questa fase l’uso è gratuito. Non ti chiederemo mai la password.\n"
+                     f"Per domande o problemi rispondi a questo messaggio.\n\n"
+                     f"Il team di QUANTO\n")}
+
+
 # ------------------------------------------------------------------------------------------------ la richiesta
 def _row(r) -> Dict[str, Any]:
     d = dict(r)
@@ -169,12 +194,40 @@ def pending_count() -> int:
         return conn.execute("SELECT COUNT(*) n FROM access_requests WHERE status='PENDING'").fetchone()["n"]
 
 
-def counts() -> Dict[str, int]:
+def outbox() -> List[Dict[str, Any]]:
+    """Le e-mail che il titolare deve ancora mandare, con destinatario e testo pronti. È l'unico elenco: il numero in «Oggi» è la sua lunghezza,
+    così la pagina non può dire «2 da inviare» e poi non mostrarne nessuna (18/12).
+
+    Con l'accesso libero ognuno riceve il benvenuto; chi era rimasto in attesa di un'approvazione lo riceve per sapere che ora può entrare.
+    Le richieste decise a mano tengono il testo preparato con la decisione."""
+    free = open_signup()
     with connect() as conn:
-        out = {s: 0 for s in ("PENDING", "APPROVED", "REJECTED")}
+        rows = conn.execute("SELECT r.*, u.studio_name, u.phone, u.active, u.signup_source FROM access_requests r JOIN users u ON u.id = r.user_id "
+                            "WHERE r.mail_sent_at IS NULL AND r.mail_skipped_at IS NULL ORDER BY r.requested_at, r.id").fetchall()
+    out = []
+    for r in rows:
+        welcome = r["status"] == "APPROVED" and r["decided_by"] == "accesso libero" or r["status"] == "PENDING" and free
+        if users.is_owner(r["email"]) or r["status"] == "PENDING" and not free or r["status"] == "APPROVED" and not r["active"]:
+            continue                                                # in attesa di decisione, oppure account spento: non c'è niente da annunciare
+        if welcome:
+            mail = welcome_mail(r["name"], r["email"], r["studio_name"] or "")
+        elif r["mail_body"]:
+            mail = {"subject": r["mail_subject"], "body": r["mail_body"]}
+        else:
+            continue
+        out.append({"id": r["id"], "kind": "BENVENUTO" if welcome else r["status"], "name": r["name"], "email": r["email"], "studio": r["studio_name"] or None,
+                    "phone": r["phone"] or None, "source": r["signup_source"] or None, "requested_at": r["requested_at"], **mail})
+    return out
+
+
+def counts() -> Dict[str, Any]:
+    """Quante richieste, per stato, e quante aspettano DAVVERO una mossa del titolare: ``to_decide`` (nessuna, con l'accesso libero) e ``mail_to_send``."""
+    with connect() as conn:
+        out: Dict[str, Any] = {s: 0 for s in ("PENDING", "APPROVED", "REJECTED")}
         for r in conn.execute("SELECT status, COUNT(*) n FROM access_requests GROUP BY status").fetchall():
             out[r["status"]] = r["n"]
-        out["mail_to_send"] = conn.execute("SELECT COUNT(*) n FROM access_requests WHERE status<>'PENDING' AND mail_sent_at IS NULL").fetchone()["n"]
+    mails = outbox()
+    out.update(open=open_signup(), to_decide=0 if open_signup() else out["PENDING"], mail_to_send=len(mails), mail_to=[m["name"] for m in mails[:3]])
     return out
 
 
@@ -213,15 +266,17 @@ def reject(request_id: int, reason: str, actor: str) -> Dict[str, Any]:
     return _row(row)
 
 
-def mark_mail_sent(request_id: int, actor: str) -> Dict[str, Any]:
+def mark_mail_sent(request_id: int, actor: str, subject: str = "", body: str = "", sent: bool = True) -> Dict[str, Any]:
+    """Il titolare dice che l'e-mail è partita (``sent``) o che non serve mandarla. Il testo davvero usato, se lo ha corretto, resta con la richiesta."""
     with connect() as conn:
         r = conn.execute("SELECT * FROM access_requests WHERE id=?", (request_id,)).fetchone()
         if r is None:
             raise KeyError(request_id)
-        if r["status"] == "PENDING":
+        if r["status"] == "PENDING" and not open_signup():
             raise AccessError("L'e-mail si prepara quando decidi la richiesta")
-        row = conn.execute("UPDATE access_requests SET mail_sent_at=? WHERE id=? RETURNING *", (events.now_iso(), request_id)).fetchone()
-    events.record("access.mail", f"E-mail a {r['email']} segnata come inviata", actor=actor, details={"request_id": request_id})
+        row = conn.execute(f"UPDATE access_requests SET {'mail_sent_at' if sent else 'mail_skipped_at'}=?, mail_subject=COALESCE(?, mail_subject), mail_body=COALESCE(?, mail_body) "
+                           "WHERE id=? RETURNING *", (events.now_iso(), subject.strip() or None if sent else None, body.strip() or None if sent else None, request_id)).fetchone()
+    events.record("access.mail", f"E-mail a {r['email']} segnata come {'inviata' if sent else 'da non inviare'}", actor=actor, details={"request_id": request_id})
     return _row(row)
 
 

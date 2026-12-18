@@ -9,7 +9,7 @@ export default {
         brand: { DEFAULT: '#1d1d1f', light: '#f5f5f7', ink: '#1d1d1f' },
         page: '#f5f5f7',
         ink: { DEFAULT: '#1d1d1f', 2: '#515154' },
-        mute: '#86868b',
+        mute: '#6e6e73',
         line: { DEFAULT: 'rgba(0,0,0,0.06)', strong: 'rgba(0,0,0,0.12)' },
         field: '#f5f5f7',
         tint: { DEFAULT: 'rgba(0,0,0,0.04)', 2: 'rgba(0,0,0,0.07)' },

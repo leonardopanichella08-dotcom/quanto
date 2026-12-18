@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUp, Loader2, Lock, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, Loader2, Lock, ShieldCheck, X, Infinity as InfinityIcon } from 'lucide-react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { api, session } from '../lib/api'
@@ -491,7 +491,7 @@ export default function Landing({ onLogin, onAuditor, onVision, onSupply, onAgen
         <div className="wrap hero-inner">
           <h1>{lines(['Trasformiamo gli incentivi pubblici', 'in opportunità per le imprese.'])}</h1>
           <p className="hero-sub after">Un motore di dati, regole e calcolo. Oggi per gli studi di commercialisti.</p>
-          {openSignup && <p className="hero-free after"><span className="inf" aria-hidden="true">∞</span>Gratuito al 100% · token illimitati · entri subito</p>}
+          {openSignup && <p className="hero-free after"><span className="inf" aria-hidden="true"><InfinityIcon /></span>Gratuito al 100% · token illimitati · entri subito</p>}
           <div className="hero-ctas after">
             <button className="btn-cta big" onClick={() => setModal('register')}>{cta}<ArrowRight size={15} /></button>
             <a className="hero-link" href="#agenti">Conosci gli agenti<ArrowRight size={14} /></a>

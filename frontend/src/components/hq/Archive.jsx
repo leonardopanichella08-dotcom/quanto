@@ -76,8 +76,8 @@ function Documents({ id, sources, onChanged }) {
         return (
           <div key={s.sha256} className="p-3 bg-field border border-line rounded-xl space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              {s.tier ? <span className={`px-1.5 py-0.5 rounded border text-[11px] ${TIER_STYLE[s.tier]}`}>{s.tier === 'UFFICIALE' ? 'ufficiale' : 'secondaria'}</span> : <span className="px-1.5 py-0.5 rounded border border-line-strong text-[11px] text-ink-2">caricato a mano</span>}
-              {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline inline-flex items-center gap-1 text-xs truncate max-w-full">{s.name}<ExternalLink className="w-3 h-3 shrink-0" /></a> : <span className="text-xs">{s.name}</span>}
+              {s.tier ? <span className={`tag ${TIER_STYLE[s.tier]}`}>{s.tier === 'UFFICIALE' ? 'ufficiale' : 'secondaria'}</span> : <span className="tag border-line-strong text-ink-2">caricato a mano</span>}
+              {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1 text-xs truncate max-w-full">{s.name}<ExternalLink className="w-3 h-3 shrink-0" /></a> : <span className="text-xs">{s.name}</span>}
             </div>
             <p className="text-[11px] text-mute">{s.content_type || '—'}{s.pages ? ` · ${s.pages} pag.` : ''} · {s.chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri{s.analysis?.lang ? ` · lingua ${s.analysis.lang}` : ''} · {s.analysis ? `${s.analysis.requirements} requisiti` : 'non ancora letto'} · {fmtTs(s.ts)}</p>
             {issues.map((w) => <p key={w} className="text-[11px] text-amber-700 flex items-start gap-1"><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{w}</p>)}
@@ -111,7 +111,7 @@ function Rules({ id, detail, sheet, onChanged }) {
       {detail.rules.map((r) => (
         <div key={r.key} className="p-3 bg-field border border-line rounded-xl space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs"><span className="font-mono text-ink">{r.key}</span><span className="text-mute">{labels[r.key]}</span>
-            <span className={`px-1.5 rounded border text-[10px] ${r.status === 'PUBLISHED' ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`}>{r.status === 'PUBLISHED' ? 'attiva' : 'da decidere'}</span>
+            <span className={`px-1.5 rounded border text-[11px] ${r.status === 'PUBLISHED' ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`}>{r.status === 'PUBLISHED' ? 'attiva' : 'da decidere'}</span>
             <span className="text-mute">{r.origin}</span></div>
           {r.status !== 'PUBLISHED' && r.passes && <p className="text-[11px] text-amber-700">Letture diverse: {r.passes.join(' ≠ ')} — scegli quella giusta:{' '}
             {r.passes.map((p) => <button key={p} onClick={() => save(r.key, p)} className="btn !py-0.5 !px-2 mr-1">{p}</button>)}</p>}
@@ -235,8 +235,8 @@ function Sheet({ id, sheet, onChanged }) {
           <details key={x.key} className="border border-line rounded-xl group">
             <summary className="cursor-pointer list-none px-3 py-2 flex flex-wrap items-center gap-2 text-xs">
               <span className="font-medium">{x.label}</span>
-              <span className={`px-1.5 rounded border text-[10px] ${x.mentions ? 'border-amber-500/30 text-amber-700' : 'border-line-strong text-mute'}`}>{x.mentions ? `${x.mentions} citazioni nei documenti` : 'mai citata'}</span>
-              <span className="ml-auto font-mono text-[10px] text-mute">{x.criteria.map((c) => `#${c.n}`).join(' ')}</span>
+              <span className={`px-1.5 rounded border text-[11px] ${x.mentions ? 'border-amber-500/30 text-amber-700' : 'border-line-strong text-mute'}`}>{x.mentions ? `${x.mentions} citazioni nei documenti` : 'mai citata'}</span>
+              <span className="ml-auto font-mono text-[11px] text-mute">{x.criteria.map((c) => `#${c.n}`).join(' ')}</span>
             </summary>
             <div className="px-3 pb-3 space-y-2 text-xs text-ink-2">
               <p><span className="text-mute">Cosa significa · </span>{x.meaning}</p>

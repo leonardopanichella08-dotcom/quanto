@@ -403,6 +403,12 @@ class AccessReject(BaseModel):
     reason: str = Field(default="", max_length=500)
 
 
+class MailSent(BaseModel):
+    subject: str = Field(default="", max_length=200)
+    body: str = Field(default="", max_length=8000)
+    sent: bool = True                                   # falso = «non inviare»: esce dall'elenco, ma non risulta inviata
+
+
 def _access_guard(fn, *a):
     try:
         return fn(*a)
@@ -414,7 +420,7 @@ def _access_guard(fn, *a):
 
 @router.get("/access-requests", dependencies=deps, summary="Richieste di accesso (prima quelle da decidere) con i livelli disponibili e le e-mail già pronte")
 def access_list(request_status: Optional[str] = Query(default=None, alias="status")) -> dict:
-    return {"requests": access.list_requests(request_status), "counts": access.counts(), "levels": [{"id": k, "label": v, "help": access.LEVEL_HELP[k]} for k, v in access.LEVELS.items()]}
+    return {"requests": access.list_requests(request_status), "counts": access.counts(), "mails": access.outbox(), "levels": [{"id": k, "label": v, "help": access.LEVEL_HELP[k]} for k, v in access.LEVELS.items()]}
 
 
 @router.post("/access-requests/{request_id}/approve", dependencies=deps, summary="Approva la richiesta con il livello scelto: l'account si attiva e l'e-mail resta pronta da inviare")
@@ -427,9 +433,10 @@ def access_reject(request_id: int, body: AccessReject, request: Request) -> dict
     return _access_guard(access.reject, request_id, body.reason, actor_of(request))
 
 
-@router.post("/access-requests/{request_id}/mail-sent", dependencies=deps, summary="Segna come inviata l'e-mail preparata")
-def access_mail_sent(request_id: int, request: Request) -> dict:
-    return _access_guard(access.mark_mail_sent, request_id, actor_of(request))
+@router.post("/access-requests/{request_id}/mail-sent", dependencies=deps, summary="L'e-mail preparata è partita, oppure non serve mandarla")
+def access_mail_sent(request_id: int, request: Request, body: Optional[MailSent] = None) -> dict:
+    b = body or MailSent()
+    return _access_guard(access.mark_mail_sent, request_id, actor_of(request), b.subject, b.body, b.sent)
 
 
 class TokenGrant(BaseModel):

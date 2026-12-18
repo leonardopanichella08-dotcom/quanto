@@ -16,6 +16,10 @@ export function NeedClient({ onGo }) {
 }
 
 /** I lavori dello studio: una scheda per azienda cliente, con a che punto è. */
+/* I lavori salvati del cliente, con il loro nome. Le memorie di servizio (cosa l'agente ha già mostrato…) non interessano a chi legge e non si elencano. */
+const SAVED = { allocation: 'allocazione', allocation_measures: 'agevolazioni scelte', budget: 'budget', confronto: 'confronto', 'budget-set': 'budget dei bandi', 'aids-register': 'aiuti ricevuti', 'project-ideas': 'idee di progetto', 'new-business': 'nuova impresa', application: 'candidatura' }
+const savedNames = (c) => c.saved.map((s) => SAVED[s.key]).filter(Boolean)
+
 export function ClientsPanel({ clients, clientId, onSelect, onChanged, onNew }) {
   const [error, setError] = useState(null)
   const [renaming, setRenaming] = useState(null)
@@ -43,22 +47,23 @@ export function ClientsPanel({ clients, clientId, onSelect, onChanged, onNew }) 
         {(clients || []).map((c) => {
           const on = c.id === clientId
           return (
-            <div key={c.id} className={`rounded-2xl border p-4 space-y-2 ${on ? 'border-brand/60 bg-brand/5' : 'border-line bg-field'}`}>
+            <div key={c.id} className={`rounded-2xl border p-5 flex flex-col gap-3 ${on ? 'border-ink bg-white' : 'border-transparent bg-field'}`}>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-ink break-words">{c.name}</p>
                   <p className="text-[11px] text-mute">{[c.ateco_code && `ATECO ${c.ateco_code}`, c.region, c.size].filter(Boolean).join(' · ') || 'Profilo da completare'}</p></div>
-                {on && <span className="px-2 py-0.5 text-[11px] font-medium rounded border border-brand/60 text-brand-ink">Attivo</span>}
+                {on && <span className="tag bg-ink text-white">In uso</span>}
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-2">
                 <span>Profilo {fmtNum(c.completeness_pct, 0)}%</span>
                 <span>{c.new_business && !c.last_year ? 'Nuova impresa' : c.last_year ? `${c.document_label === 'dichiarazione dei redditi' ? 'Ultima dichiarazione' : 'Ultimo bilancio'} ${c.last_year}` : `Nessuna ${c.document_label || 'bilancio'}`.replace('Nessuna bilancio', 'Nessun bilancio')}</span>
                 <span>{c.documents} {c.documents === 1 ? 'documento' : 'documenti'}</span>
-                {c.saved.length > 0 && <span>Salvati: {c.saved.map((s) => ({ allocation: 'allocazione', allocation_measures: 'agevolazioni scelte', budget: 'budget', confronto: 'confronto', 'budget-set': 'budget dei bandi', 'aids-register': 'aiuti ricevuti', 'project-ideas': 'idee di progetto', 'new-business': 'nuova impresa', application: 'candidatura' }[s.key] || s.key)).join(', ')}</span>}
+                {savedNames(c).length > 0 && <span className="w-full">Salvati: {savedNames(c).join(', ')}</span>}
               </div>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <button className="btn !py-1" onClick={() => onSelect(c.id)} disabled={on}>{on ? 'In uso' : 'Apri'}</button>
-                <button className="btn !py-1" onClick={() => rename(c)} aria-label={`Rinomina ${c.name}`}><Pencil className="w-3 h-3" /></button>
-                <button className="btn !py-1 ml-auto text-red-700" onClick={() => remove(c)} aria-label={`Elimina ${c.name}`}><Trash2 className="w-3 h-3" /></button>
+              <div className="flex items-center gap-1 mt-auto pt-1">
+                {!on && <button className="btn" onClick={() => onSelect(c.id)}>Apri</button>}
+                <span className="flex-1" />
+                <button className="p-2 rounded-full text-mute hover:text-ink hover:bg-tint transition" onClick={() => rename(c)} title="Rinomina" aria-label={`Rinomina ${c.name}`}><Pencil className="w-3.5 h-3.5" /></button>
+                <button className="p-2 rounded-full text-mute hover:text-red-700 hover:bg-tint transition" onClick={() => remove(c)} title="Elimina" aria-label={`Elimina ${c.name}`}><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
             </div>
           )

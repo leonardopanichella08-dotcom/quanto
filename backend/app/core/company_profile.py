@@ -268,7 +268,7 @@ def update_profile(owner: str, updates: Dict[str, Any], actor: Optional[str] = N
     if "province" in updates and data.get("province") and "region" not in updates and sources.get("region", {}).get("origin") != "MANUAL":
         data["region"] = PROVINCE_REGION[data["province"]]; sources["region"] = {"origin": "DERIVED", "from": "province"}
     _save_profile(owner, data, sources)
-    events.record("profile.update", f"Profilo aziendale aggiornato ({', '.join(sorted(updates))})", actor=actor or owner)
+    events.record("profile.update", f"Profilo aziendale aggiornato ({', '.join(PROFILE_FIELDS[k][0] for k in sorted(updates))})", actor=actor or owner)
 
 
 def update_financials(owner: str, year: int, updates: Dict[str, Any], actor: Optional[str] = None) -> None:

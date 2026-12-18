@@ -20,7 +20,7 @@ function Brief({ requirements }) {
       <ul className="space-y-1">
         {top.map((r) => (
           <li key={r.seq} className="text-xs text-ink-2 flex gap-2">
-            <span className="text-[10px] font-medium text-mute shrink-0 mt-0.5 uppercase">{KIND_LABEL[r.kind] || r.kind}</span>
+            <span className="text-[11px] font-medium text-mute shrink-0 mt-0.5 uppercase">{KIND_LABEL[r.kind] || r.kind}</span>
             <span>{r.text}</span>
           </li>
         ))}
@@ -39,7 +39,7 @@ const TIER_STYLE = { UFFICIALE: 'text-emerald-700 border-emerald-500/30', SECOND
 
 function Step({ n, state, title, children }) {
   const icon = state === 'run' ? <Loader2 className="w-4 h-4 animate-spin text-brand-ink" /> : state === 'done' ? <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-    : state === 'fail' ? <XCircle className="w-4 h-4 text-red-700" /> : <span className="w-4 h-4 rounded-full border border-line-strong text-[10px] text-mute flex items-center justify-center">{n}</span>
+    : state === 'fail' ? <XCircle className="w-4 h-4 text-red-700" /> : <span className="w-4 h-4 rounded-full border border-line-strong text-[11px] text-mute flex items-center justify-center">{n}</span>
   return (
     <div className={`space-y-1.5 ${state === 'todo' ? 'opacity-50' : ''}`}>
       <div className="flex items-center gap-2 text-sm font-medium">{icon}{title}</div>
@@ -201,8 +201,8 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
                 <span className="font-medium text-ink">{m.name}</span>
                 {m.issuer && <span className="text-mute">{m.issuer}</span>}
                 <span className="text-mute">{quanti(m.rules, 'regola', 'regole')} · {quanti(m.requirements, 'requisito', 'requisiti')} · {quanti(m.sources, 'documento', 'documenti')}</span>
-                {m.cache_hit && <span className="px-1.5 rounded border text-[10px] text-emerald-700 border-emerald-500/30">regole già in memoria</span>}
-                {m.catalog_only && <span className="px-1.5 rounded border text-[10px] text-sky-700 border-sky-500/30">nel catalogo nazionale: regole da leggere</span>}
+                {m.cache_hit && <span className="px-1.5 rounded border text-[11px] text-emerald-700 border-emerald-500/30">regole già in memoria</span>}
+                {m.catalog_only && <span className="px-1.5 rounded border text-[11px] text-ink border-ink/30">nel catalogo nazionale: regole da leggere</span>}
                 {m.deadline && m.deadline !== 'non indicata' && <span className="text-mute">scadenza {m.deadline}</span>}
                 {m.summary && <p className="w-full text-ink-2 leading-relaxed">{m.summary}</p>}
                 <button onClick={() => { internalRef.current = m.bando_id; if (m.source_url) setUrls((u) => u || m.source_url); confirmBando({ name: m.name, bando_id: m.bando_id }, false) }} className="btn-primary !py-1 ml-auto">Sì, è questo</button>
@@ -231,8 +231,8 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
             {search.candidates.slice(0, 12).map((c) => (
               <li key={c.url} className="flex flex-wrap items-center gap-2 text-xs">
                 <input type="checkbox" className="accent-brand" disabled={!usable(c)} checked={picked.has(c.url)} onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(c.url)) n.delete(c.url); else n.add(c.url); return n })} aria-label={c.title} />
-                <span className={`px-1.5 rounded border text-[10px] ${TIER_STYLE[c.tier]}`}>{TIER_LABEL[c.tier]}</span>
-                <a href={c.url} target="_blank" rel="noreferrer" className="text-ink hover:underline truncate max-w-[60vw] md:max-w-lg inline-flex items-center gap-1">{c.title}<ExternalLink className="w-3 h-3 shrink-0" /></a>
+                <span className={`px-1.5 rounded border text-[11px] ${TIER_STYLE[c.tier]}`}>{TIER_LABEL[c.tier]}</span>
+                <a href={c.url} target="_blank" rel="noreferrer" className="link truncate max-w-[60vw] md:max-w-lg inline-flex items-center gap-1">{c.title}<ExternalLink className="w-3 h-3 shrink-0" /></a>
               </li>
             ))}
           </ul>
@@ -253,8 +253,8 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
               {docs.map((d) => (
                 <li key={d.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ paddingLeft: d.depth * 12 }}>
                   {d.status === 'run' ? <Loader2 className="w-3 h-3 animate-spin text-brand-ink shrink-0" /> : d.status === 'ok' ? <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" /> : <XCircle className="w-3 h-3 text-red-700 shrink-0" />}
-                  <a href={d.url} target="_blank" rel="noreferrer" className="text-ink hover:underline truncate max-w-[60vw] md:max-w-md inline-flex items-center gap-1">{d.title || d.url}<ExternalLink className="w-3 h-3 shrink-0" /></a>
-                  {d.tier && <span className={`px-1.5 rounded border text-[10px] ${TIER_STYLE[d.tier]}`}>{TIER_LABEL[d.tier]}</span>}
+                  <a href={d.url} target="_blank" rel="noreferrer" className="link truncate max-w-[60vw] md:max-w-md inline-flex items-center gap-1">{d.title || d.url}<ExternalLink className="w-3 h-3 shrink-0" /></a>
+                  {d.tier && <span className={`px-1.5 rounded border text-[11px] ${TIER_STYLE[d.tier]}`}>{TIER_LABEL[d.tier]}</span>}
                   {d.status === 'ok' && <span className="text-mute">{d.kind}{d.pages ? ` · ${d.pages} pag.` : ''} · {d.chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri</span>}
                   {d.status === 'error' && <span className="text-red-700">{d.message}</span>}
                   {d.warnings?.map((w) => <span key={w} className="text-amber-700 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{w}</span>)}
@@ -288,7 +288,7 @@ export default function ResearchPanel({ onDone, pick, onUse , bare = false }) {
           <ul className="space-y-1.5">
             {notFetched.slice(0, 8).map((c) => (
               <li key={c.url} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className={`px-1.5 rounded border text-[10px] ${TIER_STYLE[c.tier]}`}>{TIER_LABEL[c.tier]}</span>
+                <span className={`px-1.5 rounded border text-[11px] ${TIER_STYLE[c.tier]}`}>{TIER_LABEL[c.tier]}</span>
                 <a href={c.url} target="_blank" rel="noreferrer" className="text-ink-2 hover:underline truncate max-w-[55vw] md:max-w-lg">{c.title}</a>
               </li>
             ))}

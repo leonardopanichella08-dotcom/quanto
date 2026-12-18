@@ -1,24 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Loader2, Scale } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Scale } from 'lucide-react'
 import { api } from '../lib/api'
-import { BANDO_STATUS_STYLE, KIND_STYLE, fmtTs, su, quanti } from '../lib/format'
+import { BANDO_STATUS_STYLE, CONFIDENCE_LABEL, CONFIDENCE_STYLE, KIND_STYLE, bandoStatus, fmtTs, su, quanti } from '../lib/format'
 import { ruleLabel } from '../data/ruleLabels'
 import { ChromeCard, Fold, Info } from './ui'
 import PipelineButton, { StudyResult } from './PipelineButton'
 import Guide from './Guide'
 import ResearchPanel from './ResearchPanel'
-import TutorialVideo from './TutorialVideo'
 import CatalogBrowser from './CatalogBrowser'
 import SourcesPanel from './SourcesPanel'
 import ApplicationDocs from './ApplicationDocs'
 import { Hint, Term } from './Help'
 
 const COV_STYLE = {
-  REGOLA_DEL_BANDO: 'bg-ink text-white', SOLO_DATI: 'bg-sky-500/60 text-ink', NON_ATTIVO: 'bg-tint-2 text-mute border border-line-strong',
-}
-const CONF_STYLE = {
-  PRIMARIA: 'text-emerald-700 border-emerald-500/30', SECONDARIA: 'text-amber-700 border-amber-500/30', INTERPRETAZIONE: 'text-sky-700 border-sky-500/30',
-  PARSING: 'text-fuchsia-700 border-fuchsia-500/30',
+  REGOLA_DEL_BANDO: 'bg-ink text-white', SOLO_DATI: 'bg-ink/60 text-ink', NON_ATTIVO: 'bg-tint-2 text-mute border border-line-strong',
 }
 const KIND_LABEL = { OBBLIGO: 'obbligo', DIVIETO: 'divieto', LIMITE: 'limite', INFO: 'informazione', DA_REVISIONARE: 'da rivedere' }
 
@@ -35,12 +30,12 @@ function CoverageGrid({ coverage }) {
       <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }}>
         {coverage.map((c) => (
           <div key={c.criterion} title={`#${c.criterion} ${c.title}${c.via.length ? ` — regola: ${c.via.join(', ')}` : ''}`}
-            className={`aspect-square rounded text-[10px] font-mono flex items-center justify-center ${COV_STYLE[c.status]}`}>{c.criterion}</div>
+            className={`aspect-square rounded text-[11px] font-mono flex items-center justify-center ${COV_STYLE[c.status]}`}>{c.criterion}</div>
         ))}
       </div>
       <div className="flex flex-wrap gap-4 text-xs text-ink-2">
         <span><span className="inline-block w-2.5 h-2.5 rounded bg-ink mr-1.5" />attivato da una regola del bando</span>
-        <span><span className="inline-block w-2.5 h-2.5 rounded bg-sky-500/60 mr-1.5" />si fa solo sui dati della voce</span>
+        <span><span className="inline-block w-2.5 h-2.5 rounded bg-ink/60 mr-1.5" />si fa solo sui dati della voce</span>
         <span><span className="inline-block w-2.5 h-2.5 rounded bg-tint-2 border border-line-strong mr-1.5" />spento: il bando non dà la regola</span>
       </div>
     </div>
@@ -60,9 +55,9 @@ function Sources({ bando }) {
         {list.map((s) => (
           <li key={s.sha256} className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              {s.tier ? <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${TIER_STYLE[s.tier]}`}>{s.tier === 'UFFICIALE' ? 'ufficiale' : 'secondaria'}</span>
-                : <span className="px-1.5 py-0.5 rounded border border-line-strong text-[11px] text-ink-2">caricato a mano</span>}
-              {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline inline-flex items-center gap-1 truncate max-w-[60vw] md:max-w-md">{s.name}<ExternalLink className="w-3 h-3 shrink-0" /></a>
+              {s.tier ? <span className={`tag ${TIER_STYLE[s.tier]}`}>{s.tier === 'UFFICIALE' ? 'ufficiale' : 'secondaria'}</span>
+                : <span className="tag border-line-strong text-ink-2">caricato a mano</span>}
+              {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1 truncate max-w-[60vw] md:max-w-md">{s.name}<ExternalLink className="w-3 h-3 shrink-0" /></a>
                 : <span className="text-ink truncate max-w-[60vw] md:max-w-md">{s.name}</span>}
               <span className="text-mute">{s.pages ? `${s.pages} pag. · ` : ''}{s.chars.toLocaleString('it-IT', { useGrouping: 'always' })} caratteri · {fmtTs(s.ts)}</span>
             </div>
@@ -82,6 +77,12 @@ const fmtFigure = (f) => {
   return `${f.bound === 'MAX' ? 'max ' : f.bound === 'MIN' ? 'min ' : ''}${v}`
 }
 
+/** Il documento da cui viene una regola: il suo nome, che si apre; l'indirizzo lungo non si legge, si clicca. */
+function SourceRef({ text }) {
+  const m = text.match(/^(.*?) — (https?:\/\/\S+)(.*)$/)
+  return <p className="text-[11px] text-mute leading-relaxed break-words">Fonte: {m ? <><a href={m[2]} target="_blank" rel="noreferrer" className="link">{m[1]}</a>{m[3]}</> : text}</p>
+}
+
 function Requirements({ items }) {
   const [onlyFigures, setOnlyFigures] = useState(false)
   const [topic, setTopic] = useState('')
@@ -94,31 +95,28 @@ function Requirements({ items }) {
   }, [items])
   const withFigures = items.filter((r) => r.figures?.length).length
   const rows = items.filter((r) => (!onlyFigures || r.figures?.length) && (!topic || r.topic.split(' / ').includes(topic)) && (!q.trim() || `${r.text} ${r.topic}`.toLowerCase().includes(q.trim().toLowerCase())))
-  const link = (ref) => { const m = ref && ref.match(/^(.*?) — (https?:\/\/\S+)/); return m ? { label: m[1], url: m[2] } : null }
   return (
     <div className="space-y-3">
       <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(40) }} placeholder="Cerca nei requisiti (es. età, fondo perduto, CUP)" aria-label="Cerca nei requisiti" className="field" />
       <div className="flex flex-wrap gap-1.5">
-        <button onClick={() => { setTopic(''); setLimit(40) }} className={`px-2 py-1 rounded-lg border text-[11px] ${!topic ? 'border-brand text-ink' : 'border-line-strong text-ink-2 hover:text-ink'}`}>Tutti ({items.length})</button>
-        <button onClick={() => { setOnlyFigures(!onlyFigures); setLimit(40) }} className={`px-2 py-1 rounded-lg border text-[11px] ${onlyFigures ? 'border-brand text-ink' : 'border-line-strong text-ink-2 hover:text-ink'}`}>Tetti e soglie ({withFigures})</button>
+        <button onClick={() => { setTopic(''); setLimit(40) }} className={`px-3 py-1 rounded-full text-[11px] font-medium transition ${!topic ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>Tutti ({items.length})</button>
+        <button onClick={() => { setOnlyFigures(!onlyFigures); setLimit(40) }} className={`px-3 py-1 rounded-full text-[11px] font-medium transition ${onlyFigures ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>Tetti e soglie ({withFigures})</button>
         {topics.slice(0, 14).map(([t, n]) => (
-          <button key={t} onClick={() => { setTopic(t === topic ? '' : t); setLimit(40) }} className={`px-2 py-1 rounded-lg border text-[11px] ${topic === t ? 'border-brand text-ink' : 'border-line-strong text-ink-2 hover:text-ink'}`}>{t} ({n})</button>
+          <button key={t} onClick={() => { setTopic(t === topic ? '' : t); setLimit(40) }} className={`px-3 py-1 rounded-full text-[11px] font-medium transition ${topic === t ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>{t} ({n})</button>
         ))}
       </div>
       <p className="text-[11px] text-mute">{rows.length} di {quanti(items.length, 'requisito', 'requisiti')}</p>
       {rows.slice(0, limit).map((r) => {
-        const l = link(r.source_ref)
         return (
           <div key={r.seq} className="p-3 bg-field border border-line rounded-xl text-xs space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${KIND_STYLE[r.kind]}`}>{KIND_LABEL[r.kind] || r.kind}</span>
+              <span className={`tag ${KIND_STYLE[r.kind]}`}>{KIND_LABEL[r.kind] || r.kind}</span>
               <span className="font-medium text-ink">{r.topic}</span>
               {r.criteria.map((c) => <span key={c} className="font-mono text-[11px] text-brand-ink">#{c}</span>)}
             </div>
             <p className="text-ink-2 leading-relaxed">{r.text}</p>
-            {r.figures?.length > 0 && <div className="flex flex-wrap gap-1.5">{r.figures.map((f, i) => <span key={i} className="px-1.5 py-0.5 rounded border border-brand/40 text-[11px] font-mono text-brand-ink">{fmtFigure(f)}</span>)}</div>}
-            {l ? <p className="text-[11px] text-mute truncate">Fonte: <a href={l.url} target="_blank" rel="noreferrer" className="hover:underline text-sky-700">{l.label}</a></p>
-              : r.source_ref && <p className="text-[11px] text-mute">{r.source_ref}</p>}
+            {r.figures?.length > 0 && <div className="flex flex-wrap gap-1.5">{r.figures.map((f, i) => <span key={i} className="tag border-brand/40 font-mono text-brand-ink">{fmtFigure(f)}</span>)}</div>}
+            {r.source_ref && <SourceRef text={r.source_ref} />}
           </div>
         )
       })}
@@ -144,11 +142,11 @@ function Detail({ bando, onUse, using, onStudied }) {
         <div className="min-w-0">
           <h3 className="font-display font-bold tracking-tight text-lg">{bando.name}</h3>
           <p className="text-xs text-ink-2">{bando.issuer}{periodText(bando.period)}</p>
-          <span className={`inline-block mt-2 px-2 py-0.5 text-[11px] font-medium rounded border ${BANDO_STATUS_STYLE(bando.status || '')}`}>{bando.status || bando.extraction_status}</span>
+          <span className={`tag mt-2 ${BANDO_STATUS_STYLE(bando.status || '')}`}>{bandoStatus(bando)}</span>
         </div>
         <div className="space-y-1 max-w-xs">
           {noBudget
-            ? <p className="text-xs text-sky-800 rounded-xl bg-sky-500/5 border border-sky-500/20 p-2.5 leading-snug">È un’agevolazione: non si fa un budget di spese{bando.access?.base ? `. Si calcola ${su(bando.access.base)}` : ''}.</p>
+            ? <p className="text-xs text-ink rounded-xl bg-ink/5 border border-ink/20 p-2.5 leading-snug">È un’agevolazione: non si fa un budget di spese{bando.access?.base ? `. Si calcola ${su(bando.access.base)}` : ''}.</p>
             : study.budget_ready && (
               <button onClick={() => onUse(bando.bando_id)} disabled={using} className="btn-primary flex items-center gap-2">
                 {using && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Fai il budget per questo bando
@@ -184,14 +182,14 @@ function Detail({ bando, onUse, using, onStudied }) {
                 <span className="font-mono font-semibold text-brand-ink"><Value v={r.value} /></span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
-                <span className={`px-1.5 py-0.5 rounded border font-medium ${CONF_STYLE[r.confidence] || 'text-ink-2 border-line-strong'}`}>{r.confidence}</span>
+                <span className={`tag ${CONFIDENCE_STYLE[r.confidence] || 'text-ink-2'}`}>{CONFIDENCE_LABEL[r.confidence] || r.confidence}</span>
                 {r.criteria.length > 0 && <span>controlli: {r.criteria.map((c) => `#${c}`).join(' ')}</span>}
               </div>
-              {r.source_ref && <p className="text-xs text-mute leading-relaxed">{r.source_ref}</p>}
+              {r.source_ref && <SourceRef text={r.source_ref} />}
             </div>
           ))}
           {rules.length === 0 && <p className="text-xs text-mute">Nessuna regola numerica pubblicata.</p>}
-          <p className="text-xs text-mute pt-1">Che cosa significano PRIMARIA, SECONDARIA…? Clicca <Term id="confidenza">affidabilità di una regola</Term>.</p>
+          <p className="text-xs text-mute pt-1">Da dove viene ogni regola: <Term id="confidenza">che cosa significano queste etichette</Term>.</p>
         </div>
       )}
 
@@ -203,7 +201,7 @@ function Detail({ bando, onUse, using, onStudied }) {
             {(bando.funding_modes?.modes || []).length === 0 && <p className="text-mute">Dai testi letti non si capisce con che modalità si accede: non la indovino.</p>}
             {(bando.funding_modes?.modes || []).slice(0, 3).map((m, i) => (
               <div key={m.code} className="p-3 bg-field border border-line rounded-xl space-y-1">
-                <div className="flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{m.label}</span>{i === 0 && <span className="px-1.5 py-0.5 rounded border text-[10px] border-brand/50 text-brand-ink">principale</span>}<span className="text-mute">{m.needs_project ? 'chiede un progetto' : 'non chiede un progetto'}</span></div>
+                <div className="flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{m.label}</span>{i === 0 && <span className="tag border-brand/50 text-brand-ink">principale</span>}<span className="text-mute">{m.needs_project ? 'chiede un progetto' : 'non chiede un progetto'}</span></div>
                 <p className="text-ink-2">Si calcola {su(m.base)}.</p>
                 <p className="text-mute">Esempio: {m.example}</p>
                 {m.evidence.map((e, j) => <p key={j} className="text-mute leading-relaxed">«{e}»</p>)}
@@ -227,7 +225,7 @@ function Detail({ bando, onUse, using, onStudied }) {
               {scope[k].length === 0 && <p className="text-mute">Nessuna voce nominata in questo senso nei testi letti.</p>}
               {scope[k].map((v) => (
                 <div key={v.code} className="p-3 bg-field border border-line rounded-xl space-y-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{v.label}</span><span className={`px-1.5 py-0.5 rounded border text-[10px] ${tone}`}>{k === 'excluded' ? 'non ammessa' : 'ammessa'}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{v.label}</span><span className={`tag ${tone}`}>{k === 'excluded' ? 'non ammessa' : 'ammessa'}</span></div>
                   {v.evidence.map((e, i) => <p key={i} className="text-mute leading-relaxed">«{e}»</p>)}
                 </div>
               ))}
@@ -240,7 +238,7 @@ function Detail({ bando, onUse, using, onStudied }) {
 
       {tab === 'cov' && (
         <div className="space-y-3">
-          <p className="text-xs text-ink-2 leading-relaxed">Dei 60 controlli: <strong className="text-brand-ink">{bando.coverage_summary.REGOLA_DEL_BANDO}</strong> sono attivati da regole di questo bando, <strong className="text-sky-700">{bando.coverage_summary.SOLO_DATI}</strong> si fanno solo sui dati che inserisci nelle voci, <strong className="text-ink-2">{bando.coverage_summary.NON_ATTIVO}</strong> restano spenti perché il bando non dà la regola. Passa il mouse su un quadratino per leggere il nome del controllo.</p>
+          <p className="text-xs text-ink-2 leading-relaxed">Dei 60 controlli: <strong className="text-brand-ink">{bando.coverage_summary.REGOLA_DEL_BANDO}</strong> sono attivati da regole di questo bando, <strong className="text-ink">{bando.coverage_summary.SOLO_DATI}</strong> si fanno solo sui dati che inserisci nelle voci, <strong className="text-ink-2">{bando.coverage_summary.NON_ATTIVO}</strong> restano spenti perché il bando non dà la regola. Passa il mouse su un quadratino per leggere il nome del controllo.</p>
           <CoverageGrid coverage={bando.coverage} />
         </div>
       )}
@@ -253,8 +251,8 @@ function Detail({ bando, onUse, using, onStudied }) {
             <div><span className="label">Fonti consultate</span>
               <ul className="mt-1 space-y-1.5">{bando.sources.map((s) => (
                 <li key={s.url} className="flex flex-wrap items-center gap-2">
-                  <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${CONF_STYLE[s.confidence]}`}>{s.confidence}</span>
-                  <a href={s.url} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline inline-flex items-center gap-1">{s.title}<ExternalLink className="w-3 h-3" /></a>
+                  <span className={`tag ${CONFIDENCE_STYLE[s.confidence] || 'text-ink-2'}`}>{CONFIDENCE_LABEL[s.confidence] || s.confidence}</span>
+                  <a href={s.url} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1">{s.title}<ExternalLink className="w-3 h-3" /></a>
                   <span className="text-mute">letta il {s.accessed}</span>
                 </li>))}</ul></div>
           )}
@@ -297,15 +295,12 @@ export default function BandiLibrary({ bandi, selectedId, onSelect, onReload }) 
 
   return (
     <div className="space-y-6">
-      <Guide page="bandi" />
-      <TutorialVideo id="T03" />
+      <Guide page="bandi" video="T03" />
       {error && <div className="p-3 rounded-xl border border-red-500/30 text-red-700 text-xs">{error}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-3 min-w-0">
-          <p className="text-[11px] text-mute leading-relaxed px-1">
-            «N/60» è quanti criteri <em>questo</em> bando attiva, non un punteggio di completezza. <Hint id="bando_controlli_attivi" />
-          </p>
+          <p className="flex items-center gap-1.5 text-[13px] text-mute px-1">{quanti(bandi.length, 'bando in archivio', 'bandi in archivio')} <Hint id="bando_controlli_attivi" /></p>
           {bandi.map((b) => (
             <button key={b.bando_id} onClick={() => load(b.bando_id)}
               className={`w-full text-left card p-4 space-y-2 transition hover:border-line-strong ${openId === b.bando_id ? '!border-brand' : ''}`}>
@@ -314,18 +309,14 @@ export default function BandiLibrary({ bandi, selectedId, onSelect, onReload }) 
                 {selectedId === b.bando_id && <CheckCircle2 className="w-4 h-4 text-brand-ink shrink-0" aria-label="In uso" />}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`px-2 py-0.5 text-[11px] font-medium rounded border ${BANDO_STATUS_STYLE(b.status || '')}`}>{(b.status || '').split(' (')[0] || b.extraction_status}</span>
-                <span className="text-xs text-mute min-w-0 break-words">{b.issuer}</span>
-                {b.last_activity_ts && <span className="text-[11px] text-mute inline-flex items-center gap-1 ml-auto"><Clock className="w-3 h-3" />visto {fmtTs(b.last_activity_ts)}</span>}
+                <span className="text-xs text-mute min-w-0 break-words">{b.issuer} · {b.budget === false ? 'agevolazione' : 'bando'}</span>
               </div>
-              {(b.when || b.first_come || b.budget === false) && <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
-                <span className={`px-2 py-0.5 rounded-full ${b.budget === false ? 'bg-sky-500/15 text-sky-800' : 'bg-tint text-ink-2'}`}>{b.budget === false ? 'Agevolazione' : 'Bando'}</span>
-                {b.when && <span className={`px-2 py-0.5 rounded-full ${b.when.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{b.when.text}</span>}
-                {b.first_come && <span className="px-2 py-0.5 rounded-full bg-ink text-white" title={b.first_come}>Vince chi arriva prima</span>}
-              </div>}
-              <div className="grid grid-cols-3 gap-2 text-[11px] text-ink-2 font-mono">
-                <span>{quanti(b.rules_count, 'regola', 'regole')}</span><span>{quanti(b.requirements_count, 'requisito', 'requisiti')}</span><span>{b.coverage.REGOLA_DEL_BANDO}/60 controlli</span>
+              <div className="flex flex-wrap gap-1.5">
+                <span className={`tag ${BANDO_STATUS_STYLE(b.status || '')}`}>{bandoStatus(b)}</span>
+                {b.when && <span className={`tag ${b.when.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{b.when.text}</span>}
+                {b.first_come && <span className="tag bg-ink text-white" title={b.first_come}>Vince chi arriva prima</span>}
               </div>
+              <p className="text-[11px] text-mute tabular-nums">{quanti(b.rules_count, 'regola', 'regole')} · {quanti(b.requirements_count, 'requisito', 'requisiti')} · {quanti(b.coverage.REGOLA_DEL_BANDO, 'controllo', 'controlli')} su 60</p>
             </button>
           ))}
           {refs.map((r) => (
@@ -333,7 +324,7 @@ export default function BandiLibrary({ bandi, selectedId, onSelect, onReload }) 
               <div className="flex items-center gap-2"><Scale className="w-4 h-4 text-ink-2" /><span className="font-semibold text-xs">{r.title}</span></div>
               <p className="text-xs text-ink-2 leading-relaxed">{r.summary}</p>
               <p className="text-[11px] text-amber-700">{r.note}</p>
-              <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-sky-700 hover:underline inline-flex items-center gap-1">EUR-Lex<ExternalLink className="w-3 h-3" /></a>
+              <a href={r.url} target="_blank" rel="noreferrer" className="text-xs link inline-flex items-center gap-1">EUR-Lex<ExternalLink className="w-3 h-3" /></a>
             </div>
           ))}
         </div>

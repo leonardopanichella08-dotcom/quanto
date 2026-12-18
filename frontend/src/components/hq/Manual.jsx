@@ -97,7 +97,7 @@ export default function Manual() {
         <button className="btn-primary ml-auto" onClick={saveManual} disabled={busy}>{busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Scarica il PDF</button>
       </div>
       <QuantoDocs />
-      <div className="flex flex-wrap gap-1.5">{doc.sections.map((s) => <span key={s} className="px-2 py-0.5 rounded border border-line text-[11px] text-ink-2">{s}</span>)}</div>
+      <div className="flex flex-wrap gap-1.5">{doc.sections.map((s) => <span key={s} className="tag border-line text-ink-2">{s}</span>)}</div>
       <div className="card p-6"><Render markdown={doc.markdown} /></div>
     </div>
   )

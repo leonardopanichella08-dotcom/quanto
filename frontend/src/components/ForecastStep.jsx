@@ -8,7 +8,7 @@ import NumberInput from './NumberInput'
 
 const ORIGIN_TONE = {
   USER_INPUT: 'border-brand/60 bg-brand/10 text-brand-ink',
-  TEMPLATE: 'border-sky-500/30 bg-sky-500/10 text-sky-700',
+  TEMPLATE: 'border-ink/30 bg-ink/10 text-ink',
   DERIVED: 'border-line-strong text-ink-2',
   NONE: 'border-amber-500/30 bg-amber-500/10 text-amber-700',
 }
@@ -29,7 +29,7 @@ function ForecastRow({ r, overrides, setOverride, showWhy, base }) {
       <tr className="border-t border-line align-top">
         <td className="py-2 text-ink-2">
           <span className="font-medium text-ink">{r.label}</span>
-          <span className={`ml-2 px-1.5 py-0.5 rounded border text-[10px] font-medium ${ORIGIN_TONE[r.growth_origin]}`}>{r.growth_origin_label}</span>
+          <span className={`tag ml-2 ${ORIGIN_TONE[r.growth_origin]}`}>{r.growth_origin_label}</span>
         </td>
         <td className="text-right tabular-nums">{fmtEur(r.baseline_eur)}</td>
         <td className="text-right pl-3">
@@ -38,7 +38,7 @@ function ForecastRow({ r, overrides, setOverride, showWhy, base }) {
             <span className="text-mute">%</span>
             {mine !== undefined && <button className="text-mute hover:text-ink" title="Torna alla percentuale proposta" aria-label="Annulla la modifica" onClick={() => setOverride(r.category, undefined)}><RotateCcw className="w-3 h-3" /></button>}
           </span>
-          {changed && <span className="block text-[10px] text-brand-ink">da ricalcolare</span>}
+          {changed && <span className="block text-[11px] text-brand-ink">da ricalcolare</span>}
         </td>
         <td className="text-right font-semibold tabular-nums">{fmtEur(r.forecast_eur)}</td>
       </tr>

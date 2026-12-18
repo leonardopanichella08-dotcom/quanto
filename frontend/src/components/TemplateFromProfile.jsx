@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react'
 import { Info } from './ui'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Upload, Users } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Upload, Users } from 'lucide-react'
 import { api, fileToBase64 } from '../lib/api'
 import { CATEGORY_LABEL, fmtEur, su, quanti } from '../lib/format'
 import NumberInput from './NumberInput'
 
 const BASIS = {
   BUDGET: ['Budget dell’azienda', 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'],
-  PIANO_INVESTIMENTI: ['Piano investimenti', 'bg-sky-500/15 text-sky-700 border-sky-500/30'],
+  PIANO_INVESTIMENTI: ['Piano investimenti', 'bg-ink/10 text-ink border-ink/30'],
   PREVISIONE: ['Previsione dal bilancio', 'bg-amber-500/15 text-amber-700 border-amber-500/30'],
 }
 
@@ -71,12 +71,12 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
 
   return (
     <div className="card">
-      <button onClick={() => setOpen(!open)} className="w-full flex items-center gap-2 px-4 py-3 text-left text-sm font-medium">
-        {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-        Bozza di budget dall’azienda
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center gap-3 px-6 py-4 text-left">
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-tight">Bozza di budget dall’azienda</span><span className="block text-sm text-ink-2 mt-0.5">Le voci prese dai dati e dai piani dell’impresa, da rivedere</span></span>
+        <ChevronDown className={`w-4 h-4 text-mute shrink-0 transition ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="px-4 pb-4 space-y-3">
+        <div className="px-6 pb-6 pt-4 space-y-3 border-t border-line">
           {(() => { const m = bando.funding_modes?.modes?.[0]; return m && !m.needs_project ? (
             <p className="text-xs p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5 text-ink-2 leading-relaxed"><strong className="text-ink">Questo bando non chiede un progetto nuovo</strong> ({m.label.toLowerCase()}). Si calcola {su(m.base)}. {m.ordinary_costs_ok ? 'Le spese che l’azienda sostiene già sono una base valida per questa bozza.' : 'Le spese di bilancio non sono la base: guarda gli acquisti e le persone dei piani dell’azienda.'}</p>
           ) : (
@@ -118,9 +118,9 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
                 <p className="font-medium text-ink">Le spese, voce per voce, e da dove viene ogni numero</p>
                 <div className="overflow-x-auto"><table className="w-full"><thead><tr className="text-left text-mute"><th className="font-medium py-1">Voce di spesa</th><th className="font-medium">Categoria</th><th className="font-medium text-right">Importo</th><th className="font-medium pl-3">Natura e fonte</th></tr></thead>
                   <tbody>{shown.map((b) => { const [label, tone] = BASIS[b.basis] || [b.basis, 'border-line text-ink-2']; return (
-                    <tr key={b.item_id} className="border-t border-line align-top"><td className="py-1 text-ink-2">{b.label}<span className="block text-[10px] text-mute">{b.detail}</span></td>
+                    <tr key={b.item_id} className="border-t border-line align-top"><td className="py-1 text-ink-2">{b.label}<span className="block text-[11px] text-mute">{b.detail}</span></td>
                       <td className="text-ink-2">{CATEGORY_LABEL[b.category]}</td><td className="text-right tabular-nums">{fmtEur(b.amount_eur)}</td>
-                      <td className="pl-3"><span className={`mr-1 px-1.5 py-0.5 rounded border text-[10px] ${b.nature === 'NUOVA' || b.nature === 'CORRENTE' ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`} title={b.nature === 'NUOVA' ? 'Un acquisto in programma: una spesa che il progetto causa' : b.nature === 'CORRENTE' ? 'Una spesa che l’azienda sostiene già: per questo bando è una base valida' : 'Una spesa che l’azienda sostiene comunque: per questo bando non è una spesa di progetto'}>{b.nature === 'NUOVA' ? 'nuova' : b.nature === 'CORRENTE' ? 'corrente' : 'ordinaria'}</span><span className={`px-1.5 py-0.5 rounded border text-[10px] ${tone}`}>{label}</span>{b.sources?.[0]?.filename && <span className="block text-[10px] text-mute truncate max-w-[16rem]" title={b.sources[0].filename}>{b.sources[0].filename}</span>}</td></tr>) })}</tbody></table></div>
+                      <td className="pl-3"><span className={`tag mr-1 ${b.nature === 'NUOVA' || b.nature === 'CORRENTE' ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`} title={b.nature === 'NUOVA' ? 'Un acquisto in programma: una spesa che il progetto causa' : b.nature === 'CORRENTE' ? 'Una spesa che l’azienda sostiene già: per questo bando è una base valida' : 'Una spesa che l’azienda sostiene comunque: per questo bando non è una spesa di progetto'}>{b.nature === 'NUOVA' ? 'nuova' : b.nature === 'CORRENTE' ? 'corrente' : 'ordinaria'}</span><span className={`tag ${tone}`}>{label}</span>{b.sources?.[0]?.filename && <span className="block text-[11px] text-mute truncate max-w-[16rem]" title={b.sources[0].filename}>{b.sources[0].filename}</span>}</td></tr>) })}</tbody></table></div>
                 {rows.length > 8 && <button className="underline text-ink-2" onClick={() => setShowAll(!showAll)}>{showAll ? 'Mostra meno' : `Mostra tutte le ${rows.length} voci`}</button>}
               </div>
 

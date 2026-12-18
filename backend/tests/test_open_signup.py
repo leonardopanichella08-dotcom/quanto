@@ -115,3 +115,38 @@ def test_di_un_indirizzo_ipv6_conta_la_rete_di_casa():
     from app.core.access import _network
     assert _network("2001:db8:1:2::5") == _network("2001:db8:1:2:ffff::9") != _network("2001:db8:1:3::5")
     assert _network("::ffff:203.0.113.7") == _network("203.0.113.7") != _network("203.0.113.8")
+
+
+def test_le_mail_di_benvenuto_da_inviare_sono_le_stesse_in_oggi_e_in_accessi(aperto):
+    """Il caso del 18/12: «2 e-mail da inviare» nella pagina Oggi e poi, in Accessi, nessuna. Ora il numero è la lunghezza dell'elenco."""
+    from app.core import access
+    assert iscriviti().status_code == 200
+    assert iscriviti(email="marco@studio.test", name="http://truffa.test vieni", studio_name="www.truffa.test").status_code == 200
+    hq = H(owner_tok())
+    d = client.get("/api/v2/hq/access-requests", headers=hq).json()
+    assert [m["email"] for m in d["mails"]] == ["giulia@studio.test", "marco@studio.test"] and d["counts"]["mail_to_send"] == 2 and d["counts"]["to_decide"] == 0
+    assert client.get("/api/v2/hq/overview", headers=hq).json()["access"]["mail_to_send"] == 2
+    giulia, marco = d["mails"]
+    assert (giulia["kind"], giulia["name"], giulia["studio"], giulia["phone"]) == ("BENVENUTO", "Giulia Verdi", "Studio Verdi", "+39 333 1234567")
+    assert giulia["body"].startswith("Buongiorno Giulia,") and "Studio Verdi" in giulia["body"] and "giulia@studio.test" in giulia["body"] and PW not in giulia["body"]
+    assert "truffa" not in marco["body"] and marco["body"].startswith("Buongiorno,")                # il nome lo scrive chi si iscrive: un indirizzo web non entra nella mail
+    from urllib.parse import quote
+    assert all(len(quote(m["body"].replace("\n", "\r\n"))) + len(quote(m["subject"])) < 1900 for m in d["mails"])     # oltre i 2.000 caratteri Windows taglia
+
+    r = client.post(f"/api/v2/hq/access-requests/{giulia['id']}/mail-sent", json={"subject": giulia["subject"], "body": "Testo corretto a mano"}, headers=hq)
+    assert r.status_code == 200 and r.json()["mail_sent_at"] and r.json()["mail_body"] == "Testo corretto a mano"
+    r = client.post(f"/api/v2/hq/access-requests/{marco['id']}/mail-sent", json={"sent": False}, headers=hq).json()
+    assert r["mail_skipped_at"] and not r["mail_sent_at"]                                             # «non inviare» non si scrive come «inviata»
+    assert access.outbox() == [] and access.counts()["mail_to_send"] == 0
+
+
+def test_chi_era_in_attesa_riceve_il_benvenuto_e_chi_e_spento_no(aperto):
+    from app.core import access
+    aperto.setenv("QUANTO_OPEN_SIGNUP", "0")
+    assert client.post("/api/v2/auth/register", json={"email": "vecchio@studio.test", "name": "In attesa", "password": PW}).json()["pending"] is True
+    assert access.outbox() == [] and access.counts()["to_decide"] == 1                                # prima si decide, poi si scrive
+    aperto.setenv("QUANTO_OPEN_SIGNUP", "1")
+    assert [m["email"] for m in access.outbox()] == ["vecchio@studio.test"] and access.counts()["to_decide"] == 0
+    d = iscriviti().json()
+    users.update_user(d["user"]["id"], actor="test", active=False)
+    assert "giulia@studio.test" not in [m["email"] for m in access.outbox()]

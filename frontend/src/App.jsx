@@ -455,11 +455,10 @@ function AppInner({ bridge }) {
         footer={TABS.filter(([id]) => ['guida', 'profilo'].includes(id))} onAssistant={assistant.openMenu} />}
       <div className="flex-1 min-w-0">
       <MobileBar onOpen={() => setMenuOpen(true)} onAssistant={assistant.open ? null : assistant.openMenu} />
-      <main className="px-5 md:px-12 pt-10 pb-24 max-w-5xl mx-auto space-y-6">
+      <main className={`px-5 md:px-12 pt-10 pb-24 mx-auto space-y-6 ${tab === 'hq' ? 'max-w-[1440px]' : 'max-w-5xl'}`}>
         {head && <PageHead icon={TABS.find(([id]) => id === tab)[2]} title={head[0]} sub={head[1]}>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {(registry?.offline || (registry && !registry.intact)) && <span className="chip"><span className={`h-1.5 w-1.5 rounded-full ${banner.dot}`} /><span className={banner.tone}>{banner.text}</span></span>}
-            {tab === 'canvas' && bando && <span className="chip">{bando.name}</span>}
           </div>
         </PageHead>}
 

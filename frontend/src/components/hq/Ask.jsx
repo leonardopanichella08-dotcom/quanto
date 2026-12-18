@@ -13,7 +13,7 @@ function Turn({ t }) {
       <p className="ml-auto w-fit max-w-[85%] bg-brand text-white text-sm px-4 py-2 rounded-2xl rounded-br-md">{t.q}</p>
       {t.busy ? <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Cerco nei dati…</p> : (
         <div className="space-y-3">
-          <p className="text-sm leading-relaxed pl-3 border-l-2" style={{ borderColor: '#F1E21B' }}>{t.error || t.r.answer}</p>
+          <p className="text-sm leading-relaxed pl-3 border-l-2 border-line-strong">{t.error || t.r.answer}</p>
           {t.r?.result && <ResultView result={t.r.result} />}
           {t.r?.plan && (
             <div className="text-[11px] text-mute">

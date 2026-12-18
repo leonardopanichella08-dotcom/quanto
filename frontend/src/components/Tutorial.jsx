@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, MessageCircle, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MessageCircle, X, Infinity as InfinityIcon } from 'lucide-react'
 
 /**
  * Il tutorial che si apre al primo ingresso: nove schermate, ognuna con lo schermo vero dell'app dentro una cornice.
@@ -33,7 +33,7 @@ function Visual({ s }) {
     return (
       <div className="tut-welcome">
         <img src="/landing/mascotte-squadra.webp" alt="" />
-        <div className="tut-free"><span className="tut-inf">∞</span><span><b>Token illimitati</b><small>Gratuito al 100%, per ora</small></span></div>
+        <div className="tut-free"><InfinityIcon className="tut-inf" aria-hidden="true" /><span><b>Token illimitati</b><small>Gratuito al 100%, per ora</small></span></div>
       </div>
     )
   }
@@ -52,18 +52,17 @@ function Visual({ s }) {
   if (s.kind === 'assistant') {
     return (
       <div className="tut-asst">
-        <div className="tut-asst-bg" />
         <div className="tut-asst-chat">
           <p className="me">Trova i bandi per il Bar di Giulia</p>
           <p className="it">Apro Finanziamenti e controllo le misure per un bar nel Lazio…</p>
         </div>
-        <span className="tut-asst-btn asst-glow"><MessageCircle className="w-4 h-4" />Assistente<small>fa lui per te</small></span>
+        <span className="tut-asst-btn"><MessageCircle className="w-4 h-4" />Assistente</span>
       </div>
     )
   }
   return (
     <div className="tut-welcome">
-      <span className="tut-asst-btn asst-glow"><MessageCircle className="w-4 h-4" />Assistente<small>fa lui per te</small></span>
+      <span className="tut-asst-btn"><MessageCircle className="w-4 h-4" />Assistente</span>
       <p className="tut-hint">Lo trovi sempre nel menu e, sul telefono, in alto.</p>
     </div>
   )

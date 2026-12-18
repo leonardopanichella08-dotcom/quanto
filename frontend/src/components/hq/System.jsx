@@ -39,9 +39,9 @@ function Health({ data }) {
   return (
     <ul className="card divide-y divide-line">
       {rows.map(([ok, label, text]) => (
-        <li key={label} className="flex items-center gap-3 px-5 py-3.5 text-sm">
-          {ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />}
-          <span className="w-44 shrink-0 font-medium">{label}</span><span className={ok ? 'text-ink-2' : 'text-amber-800'}>{text}</span>
+        <li key={label} className="flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-0.5 px-6 py-4 text-sm">
+          {ok ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700" /> : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />}
+          <span className="w-44 shrink-0 font-medium">{label}</span><span className={`min-w-0 break-words ${ok ? 'text-ink-2' : 'text-amber-800'}`}>{text}</span>
         </li>
       ))}
     </ul>

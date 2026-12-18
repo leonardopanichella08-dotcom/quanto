@@ -58,7 +58,7 @@ export default function RegistrationModal({ isOpen, onClose, merkleRoot, project
             Il server usa una chiave di prova: le certificazioni non valgono come prova. Chi gestisce il server deve impostare QUANTO_SIGNING_KEY.
           </p>
         )}
-        {notice && <p className="text-xs text-sky-700 bg-sky-500/10 border border-sky-500/20 rounded-xl p-3">{notice}</p>}
+        {notice && <p className="text-xs text-ink bg-ink/10 border border-ink/20 rounded-xl p-3">{notice}</p>}
         {error && <p className="text-xs text-red-700 bg-red-500/10 border border-red-500/20 rounded-xl p-3">{error}</p>}
 
         {attestation ? (

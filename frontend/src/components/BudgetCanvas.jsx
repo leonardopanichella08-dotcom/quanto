@@ -10,16 +10,15 @@ import WorkPackages from './WorkPackages'
 import Guide from './Guide'
 import AgentBar from './AgentBar'
 import HowItWorks from './HowItWorks'
-import TutorialVideo from './TutorialVideo'
 import { Hint } from './Help'
 import { ChromeCard, Fold, Info } from './ui'
 import { publishGo, scrollTop, useNav } from '../lib/nav'
 import { fmtTok } from './Tokens'
 import PatternCompare from './PatternCompare'
 import PipelineButton, { StudyResult } from './PipelineButton'
-import { BANDO_STATUS_STYLE, CATEGORY_LABEL, CATEGORY_ORDER, STATUS_LABEL, STATUS_STYLE, fmtEur, fmtNum, fmtPct, su, quanti } from '../lib/format'
+import { BANDO_STATUS_STYLE, bandoStatus, CATEGORY_LABEL, CATEGORY_ORDER, STATUS_LABEL, STATUS_STYLE, fmtEur, fmtNum, fmtPct, su, quanti } from '../lib/format'
 
-const ITEM_STATUS_DOT = { APPROVED: '#10b981', CAP_EXCEEDED_ADJUSTED: '#f59e0b', REJECTED: '#ef4444', MISSING_DOCUMENTS: '#38bdf8' }
+const ITEM_STATUS_DOT = { APPROVED: '#10b981', CAP_EXCEEDED_ADJUSTED: '#f59e0b', REJECTED: '#ef4444', MISSING_DOCUMENTS: '#8a9aa6' }
 
 const NEW_ITEM = {
   PERSONNEL: { ccnl_code: 'COMMERCIO', employee_level: '3', ral_eur: 30000, fte_allocation: 0.5, duration_months: 12 },
@@ -28,11 +27,11 @@ const NEW_ITEM = {
   OVERHEAD: { amount_eur: 5000 },
   TRAINING: { amount_eur: 5000 },
 }
-const OUTCOME_STYLE = { PASS: 'text-emerald-700', ADJUSTED: 'text-amber-700', REJECTED: 'text-red-700', SUSPENDED: 'text-sky-700' }
+const OUTCOME_STYLE = { PASS: 'text-emerald-700', ADJUSTED: 'text-amber-700', REJECTED: 'text-red-700', SUSPENDED: 'text-ink' }
 const OUTCOME_LABEL = { PASS: 'superato', ADJUSTED: 'ridotto', REJECTED: 'respinto', SUSPENDED: 'in attesa di documento' }
 
 const KIND_WORD = { OBBLIGO: 'obblighi', DIVIETO: 'divieti', LIMITE: 'limiti', INFO: 'informazioni', DA_REVISIONARE: 'da rivedere' }
-const KIND_TONE = { OBBLIGO: 'text-sky-700 border-sky-500/30', DIVIETO: 'text-red-700 border-red-500/30', LIMITE: 'text-amber-700 border-amber-500/30', INFO: 'text-ink-2 border-line-strong', DA_REVISIONARE: 'text-ink-2 border-line-strong' }
+const KIND_TONE = { OBBLIGO: 'text-ink border-ink/30', DIVIETO: 'text-red-700 border-red-500/30', LIMITE: 'text-amber-700 border-amber-500/30', INFO: 'text-ink-2 border-line-strong', DA_REVISIONARE: 'text-ink-2 border-line-strong' }
 
 /** Ciò che QUANTO ha letto nel bando e che il budget deve rispettare: obblighi, divieti e limiti, ognuno con i controlli che lo verificano. Si apre solo se serve. */
 function BandoRequirements({ bando }) {
@@ -48,7 +47,7 @@ function BandoRequirements({ bando }) {
         {first.map((r) => (
           <div key={r.seq} className="rounded-2xl bg-tint p-3 space-y-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`px-2 py-0.5 rounded-full border text-[11px] font-medium ${KIND_TONE[r.kind] || KIND_TONE.INFO}`}>{KIND_WORD[r.kind] || r.kind}</span>
+              <span className={`tag ${KIND_TONE[r.kind] || KIND_TONE.INFO}`}>{KIND_WORD[r.kind] || r.kind}</span>
               <span className="font-medium text-ink">{r.topic}</span>
               {(r.criteria || []).map((c) => <span key={c} className="font-mono text-[11px] text-mute">#{c}</span>)}
             </div>
@@ -63,7 +62,7 @@ function BandoRequirements({ bando }) {
 
 function SummaryCard({ label, value, tone = 'text-ink', note }) {
   return (
-    <div className="card p-4 min-w-0">
+    <div className="card p-5 min-w-0">
       <span className="label">{label}</span>
       <div className={`text-xl xl:text-2xl font-semibold mt-1.5 whitespace-nowrap tabular-nums tracking-tight ${tone}`}>{value}</div>
       <p className="text-xs text-mute mt-1">{note}</p>
@@ -263,23 +262,23 @@ export default function BudgetCanvas({
   ].filter(Boolean)
   // barra del bando: la stessa nella pagina normale e in quella di un'agevolazione senza budget
   const bandoBar = (
-      <ChromeCard label={`quanto.app/budget${bando ? `/${bando.bando_id}` : ''}`} bodyClassName="p-4 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="label shrink-0">Bando</span>
-            <select value={bando?.bando_id || ''} onChange={(e) => onSelectBando(e.target.value)} disabled={busy} className="field !w-auto max-w-[260px] md:max-w-sm">
+      <ChromeCard label={`quanto.app/budget${bando ? `/${bando.bando_id}` : ''}`} bodyClassName="p-6 grid md:grid-cols-[minmax(0,1fr)_15rem] gap-x-5 gap-y-3">
+          <label className="space-y-1.5 min-w-0">
+            <span className="label block">Bando</span>
+            <select value={bando?.bando_id || ''} onChange={(e) => onSelectBando(e.target.value)} disabled={busy} className="field">
               <option value="" disabled>Scegli un bando…</option>
               {bandi.map((b) => <option key={b.bando_id} value={b.bando_id} disabled={!b.rules_count || b.budget === false}>{b.name}{/^chius/i.test(b.status || '') ? ' — chiuso' : ''}{b.budget === false ? ' — agevolazione, niente budget' : b.rules_count ? '' : ' — senza regole numeriche'}</option>)}
             </select>
-          </div>
-          {bando && (
-            <>
-              <span className={`px-2 py-0.5 text-[11px] font-medium rounded border ${BANDO_STATUS_STYLE(bando.status || '')}`}>{(bando.status || '').split(' (')[0]}</span>
-              <span className="text-xs text-ink-2">{quanti(bando.rules.length, 'regola', 'regole')} · il bando attiva {bando.coverage_summary.REGOLA_DEL_BANDO} dei 60 controlli</span>
-            </>
-          )}
-          <label className="flex items-center gap-2 md:ml-auto text-xs text-ink-2 w-full md:w-auto min-w-0">Nome del progetto
-            <input value={request.project_id} onChange={(e) => onProjectId(e.target.value)} className="field !w-full md:!w-56 min-w-0 font-mono" />
           </label>
+          <label className="space-y-1.5 min-w-0"><span className="label block">Nome del progetto</span>
+            <input value={request.project_id} onChange={(e) => onProjectId(e.target.value)} className="field min-w-0" title={request.project_id} />
+          </label>
+          {bando && (
+            <p className="md:col-span-2 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+              <span className={`tag ${BANDO_STATUS_STYLE(bando.status || '')}`}>{bandoStatus(bando)}</span>
+              {quanti(bando.rules.length, 'regola', 'regole')} · il bando attiva {bando.coverage_summary.REGOLA_DEL_BANDO} dei 60 controlli
+            </p>
+          )}
         </ChromeCard>
   )
   const study = bando?.study || {}
@@ -291,7 +290,7 @@ export default function BudgetCanvas({
       found={validation ? `${nOk} su ${quanti(validation.items.length, 'voce ammessa', 'voci ammesse')}${nCut ? `, ${nCut} ridotte per rientrare nei tetti` : ''}${nNo ? `, ${nNo} respinte` : ''}.${budgetSet ? (budgetSet.ok ? ' Verificati insieme: nessun conflitto tra i bandi.' : ' Tra i bandi ci sono incompatibilità: guarda il riquadro qui sotto.') : ''}` : null}
       need={needs.length ? <span className="space-y-1 block">{needs.map((n) => <span key={n} className="block">{n}</span>)}</span> : null}
       busy={busy}
-      next={noBudget ? { label: 'Vai all’Allocazione', onClick: () => nav.go('allocation') } : !bando ? { label: 'Vai ai bandi', onClick: onGoBandi } : validation ? { label: 'Confronta con chi ha già vinto', onClick: () => { publishGo(); nav.go('pattern') } } : items.length ? { label: 'Controlla il budget', onClick: onValidate } : null} />
+      next={noBudget ? { label: 'Vai all’Allocazione', onClick: () => nav.go('allocation') } : !bando ? { label: 'Vai ai bandi', onClick: onGoBandi } : validation ? { label: 'Vai al Confronto', onClick: () => { publishGo(); nav.go('pattern') } } : items.length ? { label: 'Controlla il budget', onClick: onValidate } : null} />
   )
 
   if (noBudget) {
@@ -312,17 +311,16 @@ export default function BudgetCanvas({
   return (
     <div className="space-y-6">
       {agent}
-      <Guide page="budget" />
+      <Guide page="budget" video={budgetSet ? 'T13' : 'T12'} />
       <HowItWorks kind="budget" />
-      <TutorialVideo id={budgetSet ? 'T13' : 'T12'} />
 
       {budgetSet && (
-        <div className="card p-4 space-y-2.5">
+        <div className="card px-6 py-5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="label shrink-0">Budget dell’allocazione {budgetSet.fiscal_year}</span>
             {budgetSet.budgets.map((b) => (
               <button key={b.fund_id} onClick={() => onSwitchBudget(b.fund_id)} disabled={busy} aria-pressed={budgetSet.active === b.fund_id}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${budgetSet.active === b.fund_id ? 'bg-brand/25 text-brand-ink border-brand/60' : 'border-line text-ink-2 hover:border-line-strong'}`}>{b.name}</button>
+                className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${budgetSet.active === b.fund_id ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>{b.name}</button>
             ))}
             <button className="btn !py-1 ml-auto" title="Torni a lavorare su un solo budget: quello che hai aperto resta, gli altri escono da questa barra" onClick={() => { if (window.confirm('Esci dal gruppo?' + String.fromCharCode(10, 10) + 'Non si crea un budget unico: ogni bando ha le sue regole e si presenta a parte. Resti sul budget che hai aperto; gli altri escono da questa barra e le modifiche non salvate si perdono. Li riottieni da Allocazione → «Budget dei bandi».')) onCloseBudgetSet() }}>Esci dal gruppo</button>
           </div>
@@ -349,12 +347,12 @@ export default function BudgetCanvas({
 
       {/* documenti a supporto: buste paga, bilanci, F24, bozze di candidatura — funzione secondaria, non serve un bando */}
       <div ref={docsRef} className="card">
-        <button onClick={() => setDocsOpen(!docsOpen)} className="w-full flex items-center gap-2 px-4 py-3 text-left text-sm font-medium">
-          {docsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-          Documenti a supporto (buste paga, conti dell’anno, F24, bozze di candidatura)
+        <button onClick={() => setDocsOpen(!docsOpen)} aria-expanded={docsOpen} className="w-full flex items-center gap-3 px-6 py-4 text-left">
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-tight">Documenti a supporto</span><span className="block text-sm text-ink-2 mt-0.5">Buste paga, conti dell’anno, F24, bozze di candidatura</span></span>
+          <ChevronDown className={`w-4 h-4 text-mute shrink-0 transition ${docsOpen ? 'rotate-180' : ''}`} />
         </button>
         {docsOpen && (
-          <div className="px-4 pb-4">
+          <div className="px-6 pb-6 pt-4 border-t border-line">
             <Documents onUsePayslip={onUsePayslip} onUseBalance={onUseBalance} onUseDraft={onUseDraft} />
           </div>
         )}
@@ -421,11 +419,11 @@ export default function BudgetCanvas({
             <SummaryCard label="Punteggio" value={validation ? `${validation.conformity_score}/100` : '—'} tone="text-brand-ink" note="controlli superati" />
             <SummaryCard label="Richiesto" value={fmtEur(validation?.total_requested_eur)} note={`${items.length} ${items.length === 1 ? 'voce' : 'voci'}`} />
             <SummaryCard label="Ammesso" value={fmtEur(validation?.total_approved_eur)} tone="text-emerald-700" note={validation ? `${statusCount.APPROVED || 0} ok · ${statusCount.CAP_EXCEEDED_ADJUSTED || 0} ridotte` : 'Premi «Controlla il budget»'} />
-            <SummaryCard label="Escluso o ridotto" value={fmtEur(validation?.total_rejected_eur)} tone="text-amber-700" note={validation ? `${statusCount.REJECTED || 0} respinte · ${statusCount.MISSING_DOCUMENTS || 0} in attesa` : '—'} />
+            <SummaryCard label="Escluso o ridotto" value={fmtEur(validation?.total_rejected_eur)} tone={Number(validation?.total_rejected_eur) > 0 ? 'text-amber-700' : 'text-mute'} note={validation ? `${statusCount.REJECTED || 0} respinte · ${statusCount.MISSING_DOCUMENTS || 0} in attesa` : '—'} />
           </div>
 
           {/* le voci: un tocco apre la scheda della voce */}
-          <div className="card p-5 space-y-5">
+          <div className="card p-6 space-y-5">
             <div className="flex items-center justify-between gap-3"><span className="text-[15px] font-semibold tracking-tight">Le voci del budget</span>{validation && <span className="text-xs text-mute">tocca una voce per vedere i controlli o modificarla</span>}</div>
             {items.length === 0 && <p className="text-sm text-mute text-center py-8">Nessuna voce. Parti dalla bozza del tuo profilo, importa un Excel o aggiungi una voce.</p>}
             {groups.map(([cat, list]) => (
@@ -440,10 +438,10 @@ export default function BudgetCanvas({
                     <button key={it.item_id} onClick={() => openItem(it.item_id)}
                       className="w-full text-left px-4 py-3 bg-tint hover:bg-tint-2 rounded-2xl flex items-center gap-3 transition">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-ink truncate">{it.description}</p>
+                        <p className="text-sm font-medium text-ink truncate" title={it.description}>{bando?.name ? it.description.replace(/ — parte finanziata da .*$/, '') : it.description}</p>
                         <p className="text-[11px] text-mute font-mono truncate">{it.item_id.startsWith('TPL-') ? '' : it.item_id}{r && r.criteria_failed.length ? ` · non superati: ${r.criteria_failed.map((c) => `#${c}`).join(' ')}` : ''}</p>
                       </div>
-                      {r && <span className={`px-2 py-0.5 text-[11px] font-medium rounded-full border shrink-0 ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>}
+                      {r && <span className={`tag shrink-0 ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>}
                       <div className="text-right shrink-0 w-24">
                         <div className="text-sm font-medium tabular-nums text-ink">{r ? fmtEur(r.computed_cost_eur) : fmtEur(it.ral_eur ?? it.amount_eur)}</div>
                         {r && r.original_cost_eur !== r.computed_cost_eur && <div className="text-[11px] tabular-nums text-amber-700 line-through">{fmtEur(r.original_cost_eur)}</div>}

@@ -1,7 +1,7 @@
 import React from 'react'
 import { CRITERIA_BLOCKS, fmtEur } from '../lib/format'
 
-export const HEATMAP_CELL = { PASS: '#10b981', ADJUSTED: '#f59e0b', REJECTED: '#ef4444', SUSPENDED: '#38bdf8' }
+export const HEATMAP_CELL = { PASS: '#10b981', ADJUSTED: '#f59e0b', REJECTED: '#ef4444', SUSPENDED: '#8a9aa6' }
 export const HEATMAP_OUTCOME_LABEL = { PASS: 'superato', ADJUSTED: 'ridotto', REJECTED: 'respinto', SUSPENDED: 'in attesa di documento' }
 
 /** Costruisce da una validazione i dati che il grafico si aspetta: una voce dei passi per (voce, criterio),
@@ -43,7 +43,7 @@ export default function CriteriaHeatmap({ items, byKey, notEval, budgetChecks = 
         <div style={grid} className="mb-1">
           <span />
           {CRITERIA_BLOCKS.map((b) => (
-            <div key={b.label} className="text-[10px] text-mute border-l border-line-strong pl-1.5 truncate leading-tight" style={{ gridColumn: `${b.from + 1} / span ${b.to - b.from + 1}` }} title={b.label}>{b.label}</div>
+            <div key={b.label} className="text-[11px] text-mute border-l border-line-strong pl-1.5 truncate leading-tight" style={{ gridColumn: `${b.from + 1} / span ${b.to - b.from + 1}` }} title={b.label}>{b.label}</div>
           ))}
         </div>
         {items.map((it) => (
@@ -56,7 +56,7 @@ export default function CriteriaHeatmap({ items, byKey, notEval, budgetChecks = 
           </div>
         ))}
         <div style={grid} className="pt-1 mt-1 border-t border-line">
-          <div className="text-[11px] font-mono text-fuchsia-700">Intero budget</div>
+          <div className="text-[11px] font-mono text-ink">Intero budget</div>
           {cols.map((n) => {
             const c = budgetChecks.find((x) => x.criterion === n)
             const color = !c ? 'rgba(21,21,15,0.04)' : !showBudget ? 'rgba(21,21,15,0.13)' : c.status === 'PASS' ? '#10b981' : c.status === 'FAIL' ? '#ef4444' : 'transparent'

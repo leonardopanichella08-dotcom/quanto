@@ -12,14 +12,14 @@ const SECTIONS = [['video', 'Video'], ['percorso', 'Percorso rapido'], ['merkle'
 
 function Quickstart() {
   const nav = useNav()
-  const go = ['bandi', 'canvas', 'canvas', 'lab', 'auditor']
+  const go = ['profilo', 'bandi', 'canvas', 'canvas', 'canvas', 'auditor']          // una pagina per ogni passo di QUICKSTART, nello stesso ordine
   return (
     <div className="space-y-4">
-      <p className="text-sm text-ink-2 leading-relaxed max-w-2xl">QUANTO controlla il budget di una domanda di finanziamento: prende le regole del bando, verifica ogni spesa e ti dice cosa è finanziabile, cosa va ridotto e perché. Il percorso è sempre lo stesso, in cinque mosse.</p>
-      <ol className="grid sm:grid-cols-2 xl:grid-cols-5 gap-3">
+      <p className="text-sm text-ink-2 leading-relaxed max-w-2xl">QUANTO controlla il budget di una domanda di finanziamento: prende le regole del bando, verifica ogni spesa e ti dice cosa è finanziabile, cosa va ridotto e perché. Il percorso è sempre lo stesso, in sei passi.</p>
+      <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {QUICKSTART.map((s, i) => (
           <li key={s.t}>
-            <button type="button" onClick={() => nav.go(go[i])} className="card p-4 h-full w-full text-left flex flex-col items-start justify-start gap-2 hover:-translate-y-0.5 transition duration-200">
+            <button type="button" onClick={() => nav.go(go[i])} className="card p-6 h-full w-full text-left flex flex-col items-start justify-start gap-2 hover:-translate-y-0.5 transition duration-200">
               <span className="w-6 h-6 rounded-full bg-liquid text-ink text-xs font-bold flex items-center justify-center">{i + 1}</span>
               <p className="text-sm font-semibold">{s.t}</p>
               <p className="text-xs text-ink-2 leading-relaxed">{s.d}</p>
@@ -27,7 +27,7 @@ function Quickstart() {
           </li>
         ))}
       </ol>
-      <div className="card p-4 space-y-2 max-w-2xl">
+      <div className="card p-6 space-y-3">
         <p className="text-sm font-semibold">Tre cose da tenere a mente</p>
         <ul className="list-disc pl-5 space-y-1.5 text-xs text-ink-2 leading-relaxed">
           <li><strong className="text-ink">I numeri non sono “stimati”.</strong> Il motore fa solo calcoli esatti e ripetibili: stessi dati, stesso risultato.</li>
@@ -93,7 +93,7 @@ function Videos() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-2">Video brevi che mostrano gli strumenti in azione. Li ritrovi anche nella pagina di ogni strumento. I numeri sono esempi con un’azienda di prova fittizia.</p>
-      {Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id].hidden).map((id) => <div key={id} className="space-y-1"><p className="text-[11px] text-mute px-1">Nell’app: {TUTORIALS[id].page}</p><TutorialVideo id={id} /></div>)}
+      {Object.keys(TUTORIALS).filter((id) => !TUTORIALS[id].hidden).map((id) => <div key={id} className="space-y-1"><p className="text-[11px] text-mute px-1">Nell’app: {TUTORIALS[id].page}</p><TutorialVideo variant="card" id={id} /></div>)}
     </div>
   )
 }
@@ -103,7 +103,7 @@ export default function Guida({ anchor }) {
   useEffect(() => { if (SECTIONS.some(([id]) => id === anchor)) setSection(anchor) }, [anchor])
   return (
     <div className="space-y-6">
-      <PageHead icon={BookOpen} title="Guida" sub={<>Tutto quello che serve per capire QUANTO, con parole semplici ed esempi. Nelle altre pagine trovi anche le icone <span className="inline-flex w-4 h-4 rounded-full border border-line-strong text-[10px] items-center justify-center align-middle">?</span> e le parole sottolineate a puntini: cliccale per una spiegazione al volo.</>} />
+      <PageHead icon={BookOpen} title="Guida" sub={<>Tutto quello che serve per capire QUANTO, con parole semplici ed esempi. Nelle altre pagine trovi anche le icone <span className="inline-flex w-4 h-4 rounded-full border border-line-strong text-[11px] items-center justify-center align-middle">?</span> e le parole sottolineate a puntini: cliccale per una spiegazione al volo.</>} />
       <button type="button" className="btn-primary" onClick={() => window.dispatchEvent(new Event('quanto-tutorial'))}>Rivedi il tutorial in 9 schermate</button>
       <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-line">
         {SECTIONS.map(([id, label]) => (
@@ -112,7 +112,7 @@ export default function Guida({ anchor }) {
         ))}
       </div>
       {section === 'video' && <Videos />}
-      {section === 'percorso' && <><TutorialVideo id="T00" /><Quickstart /></>}
+      {section === 'percorso' && <><TutorialVideo variant="card" id="T00" /><Quickstart /></>}
       {section === 'merkle' && <MerkleLab />}
       {section === 'funzioni' && <Functions />}
       {section === 'glossario' && <Glossary />}

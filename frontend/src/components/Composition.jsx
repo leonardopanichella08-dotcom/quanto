@@ -5,8 +5,8 @@ import { Note } from './ui'
 import { idleReason } from '../lib/idleReason'
 
 const ORIGIN = {
-  ANNUAL: ['Bando · spese dell’anno', 'bg-sky-500/15 text-sky-700', '#38bdf8'],
-  PROJECT: ['Bando a progetto', 'bg-violet-500/15 text-violet-700', '#a78bfa'],
+  ANNUAL: ['Bando · spese dell’anno', 'bg-ink/10 text-ink', '#2f3b45'],
+  PROJECT: ['Bando a progetto', 'bg-ink/10 text-ink', '#8a9aa6'],
   MISURA: ['Agevolazione sul lavoro', 'bg-emerald-500/15 text-emerald-700', '#34d399'],
 }
 const HEAD = { ANNUAL: 'Sulle spese dell’anno', PROJECT: 'Sul progetto', MISURA: 'Agevolazioni sul lavoro' }          // titoli dei totali: un credito d'imposta sulle spese dell'anno non è un «bando»
@@ -72,7 +72,7 @@ function Expand({ label, children }) {
   const [open, setOpen] = useState(false)
   return (
     <div>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1 text-xs text-sky-700 hover:underline"><ChevronDown className={`w-3.5 h-3.5 transition ${open ? 'rotate-180' : ''}`} />{open ? 'Nascondi' : label}</button>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1 text-xs link"><ChevronDown className={`w-3.5 h-3.5 transition ${open ? 'rotate-180' : ''}`} />{open ? 'Nascondi' : label}</button>
       {open && <div className="mt-2 rounded-xl bg-white border border-line p-3">{children}</div>}
     </div>
   )
@@ -93,7 +93,7 @@ export function MeasuresPanel({ sel, onHires, onRemove, onGoAgevolazioni, sugges
                 <p className="text-sm font-semibold text-ink">{m.name}</p>
                 <p className="text-xs text-ink-2 leading-snug">{m.tagline}</p>
               </div>
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${m.counted ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>{m.counted ? 'Nel totale' : 'Non nel totale'}</span>
+              <span className={`tag ${m.counted ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>{m.counted ? 'Nel totale' : 'Non nel totale'}</span>
             </div>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
               {m.assigned
@@ -160,7 +160,7 @@ export function TotalPanel({ annual, project, sel, year, projectSummable = true 
           <div key={r.key} className={`rounded-2xl bg-tint p-3.5 space-y-2 ${r.summable ? '' : 'opacity-70'}`}>
             <div className="flex flex-wrap items-start gap-2">
               <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-ink break-words">{r.name}</p><p className="text-[11px] text-mute">{r.issuer}</p></div>
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${ORIGIN[r.kind][1]}`}>{r.noun === 'agevolazione' ? 'Agevolazione · senza budget' : ORIGIN[r.kind][0]}</span>
+              <span className={`tag ${ORIGIN[r.kind][1]}`}>{r.noun === 'agevolazione' ? 'Agevolazione · senza budget' : ORIGIN[r.kind][0]}</span>
             </div>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-1 text-xs text-ink-2">
               <div><span className="label">{r.noun === 'agevolazione' ? 'Valore' : 'Contributo'}</span><div className="text-base font-semibold text-emerald-700 tabular-nums">{fmtEur(r.amount)}</div></div>

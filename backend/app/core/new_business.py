@@ -190,6 +190,34 @@ def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> 
     return saved
 
 
+def as_of_today(saved: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """La ricerca salvata, riletta con la data di oggi e senza toccare la rete.
+
+    I giorni che mancano erano scritti come testo: riaprendo la pagina dopo una settimana si leggeva ancora «mancano 20 giorni», e un bando
+    scaduto nel frattempo restava in elenco come possibile. Qui i giorni si ricontano e ciò che è scaduto esce, con il conto di quante ne sono uscite."""
+    if not saved or not saved.get("result"):
+        return saved
+    today, res = date.today().isoformat(), dict(saved["result"])
+    expired = 0
+    for key in ("items", "elsewhere"):
+        kept = []
+        for x in res.get(key) or []:
+            w = x.get("when") or {}
+            closes = w.get("closes") or x.get("deadline")
+            if closes and closes < today:
+                expired += 1
+                continue
+            kept.append({**x, "when": open_check.when({"closes": closes, "opens": w.get("opens"), "first_come": x.get("first_come")})} if closes or w.get("opens") else x)
+        res[key] = kept
+    groups = res["items"]
+    res["counts"] = {g: sum(1 for x in groups if x.get("group") == g) for g in ("ADATTO", "DA_VERIFICARE", "DA_STUDIARE")} if expired else res.get("counts")
+    res["sections"] = {k: sum(1 for x in groups if x.get("section") == k) for k in SECTION} if expired else res.get("sections")
+    if "automatic" in res:                                      # anche le agevolazioni senza domanda hanno una data di fine: si rilegge dalla misura
+        res["automatic"] = [{**m, "timer": measures.timer(measures.BY_ID[m["id"]])} if m.get("id") in measures.BY_ID else m for m in res["automatic"] or []
+                            if (measures.BY_ID.get(m.get("id")) or {}).get("valid_to", "9999") >= today]
+    return {**saved, "result": {**res, "expired": expired}}
+
+
 def cost_items(scope: str) -> Dict[str, Any]:
     """Le spese previste come voci di budget. Le persone restano fuori: il controllo le vuole una per una, con la loro retribuzione."""
     saved = (clients.get_state(scope, STATE) or {}).get("value")

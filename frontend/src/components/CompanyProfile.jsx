@@ -8,14 +8,14 @@ import { docWords } from '../lib/words'
 
 const ORIGIN = {
   DOCUMENT: ['da documento', 'text-emerald-700 border-emerald-500/30'],
-  MANUAL: ['inserito da te', 'text-sky-700 border-sky-500/30'],
+  MANUAL: ['inserito da te', 'text-ink border-ink/30'],
   DERIVED: ['ricavato', 'text-ink-2 border-line-strong'],
 }
 
 function Origin({ source }) {
   if (!source) return <span className="text-[11px] text-amber-700">manca</span>
   const [label, tone] = ORIGIN[source.origin] || [source.origin, 'text-ink-2 border-line-strong']
-  return <span className={`px-1.5 py-0.5 rounded border text-[11px] ${tone}`} title={source.from || (source.document_id ? `Documento n. ${source.document_id}` : '')}>{label}{source.from ? ` · ${source.from}` : ''}</span>
+  return <span className={`tag ${tone}`} title={source.from || (source.document_id ? `Documento n. ${source.document_id}` : '')}>{label}{source.from ? ` · ${source.from}` : ''}</span>
 }
 
 export function FieldInput({ f, regions, choices, value, onChange }) {
@@ -152,7 +152,7 @@ export default function CompanyProfile({ version = 0, onChanged, target }) {
                       <td key={y} className="py-1 px-1">
                         <NumberInput keepInvalid id={`fin-${k.key}-${y}`} className="field !py-1 !w-32 text-right tabular-nums" aria-label={`${k.label} ${y}`}
                           value={finValue(y, k.key)} onChange={(e) => setFinDraft((d) => ({ ...d, [y]: { ...(d[y] || {}), [k.key]: e.target.value } }))} />
-                        <div className="text-[10px] text-mute text-right mt-0.5 h-3">{finDraft[y] && k.key in finDraft[y] ? 'da salvare' : finSource(y, k.key) ? ORIGIN[finSource(y, k.key).origin]?.[0] : ''}</div>
+                        <div className="text-[11px] text-mute text-right mt-0.5 h-3">{finDraft[y] && k.key in finDraft[y] ? 'da salvare' : finSource(y, k.key) ? ORIGIN[finSource(y, k.key).origin]?.[0] : ''}</div>
                       </td>
                     ))}
                   </tr>
@@ -161,7 +161,7 @@ export default function CompanyProfile({ version = 0, onChanged, target }) {
                   <td />{years.map((y) => (
                     <td key={y} className="py-2 px-1 text-center">
                       <button className="btn !py-1" disabled={!finDraft[y] || busy === `fin-${y}`} onClick={() => saveYear(y)}>{busy === `fin-${y}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}Salva {y}</button>
-                      {ov.financials.find((f) => f.fiscal_year === y)?.partial && <div className="text-[10px] text-amber-700 mt-1">{ov.financials.find((f) => f.fiscal_year === y).partial.pending_lines} righe da verificare</div>}
+                      {ov.financials.find((f) => f.fiscal_year === y)?.partial && <div className="text-[11px] text-amber-700 mt-1">{ov.financials.find((f) => f.fiscal_year === y).partial.pending_lines} righe da verificare</div>}
                     </td>
                   ))}
                 </tr>

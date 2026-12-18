@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "node scripts/build_faq_md.mjs && vite build",
     "vercel-build": "node scripts/build_faq_md.mjs && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "controlla": "node scripts/nomi_non_definiti.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.0",

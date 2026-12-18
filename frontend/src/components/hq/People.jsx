@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { api } from '../../lib/api'
-import { fmtTs } from '../../lib/format'
+import { fmtTs, quanti } from '../../lib/format'
 import { csvText } from '../../lib/csv'
 import { Big, ChartTitle } from './charts'
 
@@ -32,8 +32,8 @@ export default function People() {
     const a = document.createElement('a'); a.href = url; a.download = `iscritti-quanto-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url)
   }
   return (
-    <section className="card p-5 space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <section className="card p-6 space-y-6">
+      <div className="flex flex-wrap items-center gap-3 [&>div:first-child]:mb-0">
         <ChartTitle>Iscritti</ChartTitle>
         <span className="text-xs text-mute">Accesso libero{data.free ? ' · tutto gratuito, token illimitati' : ''}. Lo vedi solo tu.</span>
         <button className="btn ml-auto" onClick={save} disabled={!rows.length}><Download className="w-3.5 h-3.5" />Scarica CSV</button>
@@ -46,21 +46,19 @@ export default function People() {
       </div>
       <input className="field max-w-xs" placeholder="Cerca per nome, e-mail, studio o telefono" value={q} onChange={(e) => setQ(e.target.value)} />
       {rows.length === 0 ? <p className="text-sm text-ink-2">Ancora nessun iscritto. Quando qualcuno preme «Entra gratis» sul sito, lo trovi qui.</p> : (
-        <div className="overflow-x-auto -mx-5 px-5">
-          <table className="w-full text-xs min-w-[860px]">
+        <div className="overflow-x-auto -mx-6 px-6">
+          <table className="w-full text-[13px] min-w-[640px]">
             <thead><tr className="text-left text-mute border-b border-line">
-              {['Chi', 'Contatti', 'Iscritto', 'Da dove', 'Uso', 'Token futuri', 'Ultima attività'].map((h) => <th key={h} className="py-2 pr-3 font-medium">{h}</th>)}
+              {['Chi', 'Contatti', 'Iscritto', 'Uso', 'Token futuri'].map((h) => <th key={h} className="py-2 pr-3 font-medium">{h}</th>)}
             </tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map((p) => (
                 <tr key={p.id} className="align-top">
-                  <td className="py-2.5 pr-3"><span className="block font-medium text-ink">{p.name}</span><span className="text-mute">{p.studio || '—'}</span></td>
-                  <td className="py-2.5 pr-3"><a className="block underline decoration-line-strong" href={`mailto:${p.email}`}>{p.email}</a>{p.phone ? <a className="text-ink-2" href={`tel:${p.phone.replace(/\s/g, '')}`}>{p.phone}</a> : <span className="text-mute">senza telefono</span>}</td>
-                  <td className="py-2.5 pr-3 font-mono whitespace-nowrap">{fmtTs(p.signed_up_at)}{!p.active && <span className="block text-amber-700 font-sans">non attivo</span>}</td>
-                  <td className="py-2.5 pr-3 text-ink-2">{p.source || '—'}<span className="block text-mute">{p.device || ''}</span></td>
-                  <td className="py-2.5 pr-3 text-ink-2 whitespace-nowrap">{p.logins} accessi · {p.actions} operazioni<span className="block text-mute">{p.clients} clienti · tutorial {p.tutorial_seen ? 'visto' : 'no'}</span></td>
-                  <td className="py-2.5 pr-3 whitespace-nowrap"><span className={`font-semibold ${p.future_tokens ? 'text-emerald-700' : 'text-mute'}`}>+{tok(p.future_tokens)}</span><span className="block text-mute">{p.published} pubblicati</span></td>
-                  <td className="py-2.5 pr-3 font-mono whitespace-nowrap text-ink-2">{p.last_seen_at ? fmtTs(p.last_seen_at) : '—'}</td>
+                  <td className="py-3 pr-4"><span className="block font-medium text-ink">{p.name}</span><span className="text-mute">{p.studio || '—'}</span></td>
+                  <td className="py-3 pr-4"><a className="block underline decoration-line-strong" href={`mailto:${p.email}`}>{p.email}</a>{p.phone ? <a className="text-ink-2" href={`tel:${p.phone.replace(/\s/g, '')}`}>{p.phone}</a> : <span className="text-mute">senza telefono</span>}</td>
+                  <td className="py-3 pr-4 tabular-nums whitespace-nowrap">{fmtTs(p.signed_up_at)}<span className="block text-mute">{[p.source && `da ${p.source}`, p.device].filter(Boolean).join(' · ')}</span>{!p.active && <span className="block text-amber-700">non attivo</span>}</td>
+                  <td className="py-3 pr-4 text-ink-2 whitespace-nowrap">{quanti(p.logins, 'accesso', 'accessi')} · {quanti(p.actions, 'operazione', 'operazioni')}<span className="block text-mute">{quanti(p.clients, 'cliente', 'clienti')} · tutorial {p.tutorial_seen ? 'visto' : 'non visto'}</span>{p.last_seen_at && <span className="block text-mute">ultima attività {fmtTs(p.last_seen_at)}</span>}</td>
+                  <td className="py-3 pr-4 whitespace-nowrap"><span className={`font-semibold ${p.future_tokens ? 'text-emerald-700' : 'text-mute'}`}>+{tok(p.future_tokens)}</span><span className="block text-mute">{quanti(p.published, 'pubblicato', 'pubblicati')}</span></td>
                 </tr>
               ))}
             </tbody>

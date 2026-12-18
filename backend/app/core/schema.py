@@ -787,6 +787,11 @@ ALTER TABLE runs ADD COLUMN owner TEXT;
 CREATE INDEX runs_owner_project ON runs (owner, project_id, id);
 """
 
+# «Non inviare»: il titolare può decidere che a un iscritto la mail di benvenuto non serve. È diverso da «inviata»: non si scrive una cosa non vera.
+_MAIL_SKIPPED = """
+ALTER TABLE access_requests ADD COLUMN mail_skipped_at TEXT;
+"""
+
 MIGRATIONS: List[Tuple[int, str, str]] = [
     (1, "init", _INIT),
     (2, "fonte_b", _FONTE_B),
@@ -819,4 +824,5 @@ MIGRATIONS: List[Tuple[int, str, str]] = [
     (29, "registry_scope", _REGISTRY_SCOPE),
     (30, "signup_hits", _SIGNUP_HITS),
     (31, "runs_owner", _RUNS_OWNER),
+    (32, "mail_skipped", _MAIL_SKIPPED),
 ]

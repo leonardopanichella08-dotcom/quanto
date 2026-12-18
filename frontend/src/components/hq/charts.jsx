@@ -4,6 +4,8 @@ import React from 'react'
 const INK = '#1d1d1f'
 const YELLOW = '#F1E21B'
 const TRACK = 'rgba(0,0,0,0.06)'
+/** «2026-12-18» → «18/12»; ciò che non è un giorno resta com'è. */
+const giorno = (x) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(x)); return m ? `${m[2]}/${m[1]}` : String(x) }
 
 // Un numero grande con la sua etichetta; ``onClick`` lo rende un collegamento.
 export function Big({ label, value, note, tone, onClick }) {
@@ -11,7 +13,7 @@ export function Big({ label, value, note, tone, onClick }) {
   return (
     <Tag onClick={onClick} className={`text-left ${onClick ? 'hover:opacity-70 transition' : ''}`}>
       <span className="label block">{label}</span>
-      <span className={`block text-[34px] leading-tight font-semibold tracking-tight font-mono ${tone || 'text-ink'}`}>{value}</span>
+      <span className={`block text-[30px] leading-tight mt-1 font-semibold tracking-tight tabular-nums ${tone || 'text-ink'}`}>{value}</span>
       {note && <span className="block text-xs text-mute mt-0.5">{note}</span>}
     </Tag>
   )
@@ -34,7 +36,7 @@ export function BarList({ rows, selected, onSelect, unit = '', empty = 'Ancora n
                 <span className="font-mono text-ink shrink-0">{r.display ?? r.value}{unit}</span>
               </span>
               <span className="block h-1.5 rounded-full mt-1" style={{ background: TRACK }}>
-                <span className="block h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(r.value > 0 ? 3 : 0, (r.value / top) * 100)}%`, background: r.alert ? YELLOW : INK, opacity: selected && selected !== r.id ? 0.35 : 1 }} />
+                <span className="block h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(r.value > 0 ? 3 : 0, (r.value / top) * 100)}%`, background: INK, opacity: selected && selected !== r.id ? 0.35 : 1 }} />
               </span>
             </Row>
           </li>
@@ -55,7 +57,7 @@ export function DayBars({ days, height = 84 }) {
           <div key={d.day} title={`${d.day}: ${d.n}`} className="flex-1 min-w-0 max-w-[34px] rounded-t-sm transition-all duration-700" style={{ height: `${Math.max(5, (d.n / top) * 100)}%`, background: i === days.length - 1 ? YELLOW : INK, opacity: i === days.length - 1 ? 1 : 0.8 }} />
         ))}
       </div>
-      <div className="flex justify-between text-[10px] text-mute font-mono mt-1"><span>{days[0].day.slice(5)}</span><span>{days[days.length - 1].day.slice(5)}</span></div>
+      <div className="flex justify-between text-[11px] text-mute font-mono mt-1"><span>{giorno(days[0].day)}</span><span>{giorno(days[days.length - 1].day)}</span></div>
     </div>
   )
 }
@@ -66,7 +68,7 @@ export function Donut({ parts, size = 92, center }) {
   const R = 36
   const C = 2 * Math.PI * R
   let off = 0
-  const shades = [INK, YELLOW, '#8e8e93', '#c7c7cc']
+  const shades = [INK, '#b4b4b9', '#8e8e93', '#d9d9dd']
   return (
     <div className="flex items-center gap-4">
       <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={parts.map((p) => `${p.label}: ${p.value}`).join(', ')}>
@@ -88,7 +90,7 @@ export function Donut({ parts, size = 92, center }) {
 
 // Titoletto di un grafico.
 export function ChartTitle({ children, right }) {
-  return <div className="flex items-center justify-between gap-3 mb-3"><h3 className="text-[13px] font-semibold tracking-tight">{children}</h3>{right}</div>
+  return <div className="flex items-center justify-between gap-3 mb-3"><h3 className="text-[15px] font-semibold tracking-tight">{children}</h3>{right}</div>
 }
 
 // Pastiglie per scegliere una vista dentro una sezione.
@@ -117,14 +119,17 @@ export function LineChart({ points, labels = ['', ''], height = 140 }) {
         {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="rgba(0,0,0,0.06)" />)}
         <path d={`${path('a')} L${xy(points.length - 1, 0)[0]},${H - P} L${P},${H - P} Z`} fill="rgba(29,29,31,0.06)" />
         <path d={path('a')} fill="none" stroke="#1d1d1f" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-        {hasB && <path d={path('b')} fill="none" stroke="#e0cf00" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+        {hasB && <path d={path('b')} fill="none" stroke="#b4b4b9" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
       </svg>
-      <div className="flex justify-between text-[10px] text-mute font-mono mt-1"><span>{String(points[0].x).slice(5) || points[0].x}</span>
-        <span className="flex gap-3">{labels[0] && <span className="inline-flex items-center gap-1"><i className="w-2.5 h-0.5 bg-ink inline-block" />{labels[0]}</span>}{hasB && labels[1] && <span className="inline-flex items-center gap-1"><i className="w-2.5 h-0.5 inline-block" style={{ background: '#e0cf00' }} />{labels[1]}</span>}</span>
-        <span>{String(points[points.length - 1].x).slice(5) || points[points.length - 1].x}</span></div>
+      <div className="flex justify-between text-[11px] text-mute font-mono mt-1"><span>{giorno(points[0].x)}</span>
+        <span className="flex gap-3">{labels[0] && <span className="inline-flex items-center gap-1"><i className="w-2.5 h-0.5 bg-ink inline-block" />{labels[0]}</span>}{hasB && labels[1] && <span className="inline-flex items-center gap-1"><i className="w-2.5 h-0.5 inline-block" style={{ background: '#b4b4b9' }} />{labels[1]}</span>}</span>
+        <span>{giorno(points[points.length - 1].x)}</span></div>
     </div>
   )
 }
+
+const COL = { email: 'e-mail', name: 'nome', role: 'livello', active: 'attivo', phone: 'telefono', studio_name: 'studio', created_at: 'creato il', updated_at: 'aggiornato il', last_login_at: 'ultimo accesso', last_seen_at: 'ultima attività', signed_up_at: 'iscritto il', status: 'stato', title: 'titolo', kind: 'tipo', issuer: 'ente', bando_id: 'bando', client_id: 'cliente', user_id: 'utente', ts: 'quando', op: 'operazione', actor: 'chi', summary: 'descrizione', source: 'da dove', device: 'dispositivo', deadline: 'scadenza', valore: 'totale', gruppo: 'gruppo' }
+const cella = (v) => (v == null || v === '' ? '—' : v === true ? 'sì' : v === false ? 'no' : /^\d{4}-\d{2}-\d{2}T/.test(v) ? new Date(v).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : String(v))
 
 // Il risultato di una ricerca del datacenter: grafico se raggruppato, altrimenti tabella.
 export function ResultView({ result }) {
@@ -137,10 +142,10 @@ export function ResultView({ result }) {
       {chart === 'line' && <LineChart points={rows.map((r) => ({ x: r.gruppo, a: r.valore }))} />}
       {chart === 'bar' && <BarList rows={rows.slice(0, 15).map((r) => ({ label: r.gruppo == null ? '(vuoto)' : String(r.gruppo), value: Number(r.valore) || 0 }))} />}
       {!chart && (
-        <div className="overflow-x-auto max-h-[420px] rounded-xl border border-line">
+        <div className="overflow-x-auto max-h-[420px] rounded-2xl bg-white border border-line">
           <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-white"><tr>{columns.map((c) => <th key={c} className="text-left font-medium text-mute px-3 py-2 whitespace-nowrap">{c}</th>)}</tr></thead>
-            <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-line">{columns.map((c) => <td key={c} className="px-3 py-1.5 whitespace-nowrap max-w-[280px] truncate">{r[c] == null ? '—' : String(r[c])}</td>)}</tr>)}</tbody>
+            <thead className="sticky top-0 bg-white"><tr>{columns.map((c) => <th key={c} className="text-left font-medium text-mute px-3 py-2 whitespace-nowrap">{COL[c] || c.replace(/_/g, ' ')}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-line">{columns.map((c) => <td key={c} className="px-3 py-1.5 whitespace-nowrap max-w-[280px] truncate" title={r[c] == null ? undefined : String(r[c])}>{cella(r[c])}</td>)}</tr>)}</tbody>
           </table>
         </div>
       )}

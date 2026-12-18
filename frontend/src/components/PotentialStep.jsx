@@ -22,15 +22,15 @@ function DeMinimisBox({ rows, dm, plan }) {
   const manual = dm.override !== ''
   const ok = est.basis === 'DICHIARATI' || est.basis === 'RNA'
   return (
-    <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3 text-xs space-y-2">
+    <div className="rounded-xl border border-ink/30 bg-ink/5 p-3 text-xs space-y-2">
       <button type="button" className="w-full flex flex-wrap items-center gap-x-4 gap-y-1 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="font-medium text-ink">De minimis disponibile: <span className="tabular-nums">{fmtEur(dm.value)}</span></span>
         {needed != null && <span className="text-ink-2">il piano ne usa {fmtEur(needed)}</span>}
-        <span className={`px-2 py-0.5 rounded border text-[11px] font-medium ${ok ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`} title={basisText}>{manual ? 'scritto da te' : basisLabel}</span>
+        <span className={`tag ${ok ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`} title={basisText}>{manual ? 'scritto da te' : basisLabel}</span>
         <span className="ml-auto text-mute">{open ? 'Chiudi' : 'Dettagli'}</span>
       </button>
       {open && (
-        <div className="space-y-2 pt-2 border-t border-violet-500/20">
+        <div className="space-y-2 pt-2 border-t border-ink/20">
           <p className="text-ink-2 leading-relaxed">Il de minimis è il tetto agli aiuti «piccoli»: {est.plafond_rule || '300.000 € in tre anni'}. Bandi del piano che ci rientrano: {rows.map((r) => r.name).join('; ')}.</p>
           <p className="text-ink-2 leading-relaxed">{manual ? 'Stai usando un valore scritto da te al posto della stima.' : est.note}</p>
           {est.verification && (
@@ -72,7 +72,7 @@ function Legend({ multi }) {
 }
 
 
-const PALETTE = ['#38bdf8', '#a78bfa', '#f472b6', '#34d399', '#fbbf24', '#fb7185', '#2dd4bf', '#818cf8', '#f97316', '#84cc16', '#e879f9', '#94a3b8']
+const PALETTE = ['#2f3b45', '#3f8f78', '#c8a24a', '#8a9aa6', '#b86b4b', '#6f7d4f', '#a9b8b0', '#7a5c61', '#d3b98a', '#4f6d7a', '#b0a8b9', '#94a3b8']
 const NET = '#f59e0b'
 
 /** Il bilancio dell'anno ricostruito con tutti i bandi insieme: per ogni categoria di spesa, quanto copre ciascun bando e quanto resta a carico. Solo somme dei dati del piano. */
@@ -170,7 +170,7 @@ export default function PotentialStep({ results, picked, onPick, dm, plan, planH
                     <thead><tr className="text-left text-mute"><th className="py-1 font-medium">Bando</th><th className="font-medium text-right">Da solo</th><th className="font-medium text-right">Nel piano insieme</th></tr></thead>
                     <tbody>
                       {pickedRows.map((r) => (
-                        <tr key={r.bando_id} className="border-t border-line align-top"><td className="py-1.5 text-ink-2 pr-3">{r.name}{newNames.includes(r.name) && isAll && <span className="ml-1.5 px-1.5 py-px rounded border border-sky-500/30 bg-sky-500/10 text-[10px] font-medium text-sky-700" title="È diventato adatto dall’ultima volta ed è entrato da solo perché è attivo «Tutti i bandi inclusi»">nuovo</span>}{r.de_minimis?.applies && <span className="ml-1.5 px-1.5 py-px rounded border border-violet-500/30 bg-violet-500/10 text-[10px] font-medium text-violet-700" title={r.de_minimis.evidence[0]?.text}>de minimis</span>}{r.estimate?.kind_label && <span className="block text-[10px] text-mute">{r.estimate.kind_label}</span>}{r.fit === 'DA_VERIFICARE' && <span className="ml-1.5 text-[10px] text-amber-700">(da verificare)</span>}
+                        <tr key={r.bando_id} className="border-t border-line align-top"><td className="py-1.5 text-ink-2 pr-3">{r.name}{newNames.includes(r.name) && isAll && <span className="ml-1.5 px-1.5 py-px rounded border border-ink/30 bg-ink/10 text-[11px] font-medium text-ink" title="È diventato adatto dall’ultima volta ed è entrato da solo perché è attivo «Tutti i bandi inclusi»">nuovo</span>}{r.de_minimis?.applies && <span className="ml-1.5 px-1.5 py-px rounded border border-ink/30 bg-ink/10 text-[11px] font-medium text-ink" title={r.de_minimis.evidence[0]?.text}>de minimis</span>}{r.estimate?.kind_label && <span className="block text-[11px] text-mute">{r.estimate.kind_label}</span>}{r.fit === 'DA_VERIFICARE' && <span className="ml-1.5 text-[11px] text-amber-700">(da verificare)</span>}
                           {!((used[r.fund.fund_id] ?? 0) > 0) && (() => { const w = idleReason(r, pickedRows, used); return (
                             <span className="block mt-1 text-[11px] leading-relaxed text-ink-2"><span className="font-medium text-ink">Perché non serve:</span> {w.why}{w.when && <> <span className="font-medium text-ink">Quando servirebbe:</span> {w.when}</>}{newNames.includes(r.name) && isAll ? ' È entrato da solo perché è attivo «Tutti i bandi inclusi» ed è diventato adatto dall’ultima volta.' : ''} <button className="underline hover:text-ink" onClick={() => onPick(picked.filter((id) => id !== r.bando_id), false)}>Toglilo dal piano</button></span>
                           ) })()}</td>

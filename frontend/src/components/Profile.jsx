@@ -248,8 +248,8 @@ function ClientWorkspace({ active, version, bump, onNewBusiness, onWizard, onGoA
   return (
     <div className="space-y-4">
       {next && (
-        <div className={`rounded-2xl border p-4 flex flex-wrap items-center gap-3 ${next.done ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-brand/50 bg-brand/5'}`} role="status">
-          <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${next.done ? 'bg-emerald-500/20 text-emerald-700' : 'bg-brand/25 text-brand-ink'}`}>{next.done ? <CheckCircle2 className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}</span>
+        <div className="card px-6 py-5 flex flex-wrap items-center gap-4" role="status">
+          <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${next.done ? 'bg-emerald-500/20 text-emerald-700' : 'bg-tint text-ink'}`}>{next.done ? <CheckCircle2 className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}</span>
           <div className="min-w-0 flex-1"><p className="label">{next.done ? 'Tutto a posto' : 'Prossimo passo'}</p><p className="text-sm text-ink leading-snug">{next.text}</p></div>
           <button className="btn-primary" onClick={() => go2(next.t)}>{next.btn}<ArrowRight className="w-3.5 h-3.5" /></button>
         </div>
@@ -294,7 +294,7 @@ export default function Profile({ user, isOwner, clients, clientId, onSelectClie
   }, [])
   return (
     <div className="space-y-6">
-      <Guide page="profilo" />
+      <Guide page="profilo" video="T01" />
       <div className="flex items-center gap-4">
         <span className="w-12 h-12 rounded-full bg-tint-2 flex items-center justify-center text-base font-semibold text-ink-2 shrink-0">{(user.name || user.email).slice(0, 1).toUpperCase()}</span>
         <div className="min-w-0">
@@ -313,7 +313,6 @@ export default function Profile({ user, isOwner, clients, clientId, onSelectClie
 
       {section === 'lavori' && (
         <div className="space-y-6">
-          <TutorialVideo id="T01" />
           <div className="card p-6"><ClientsPanel clients={clients} clientId={clientId} onSelect={onSelectClient} onChanged={onClientsChanged} onNew={onNew} /></div>
           {active && (
             <div className="space-y-4" key={active.id}>

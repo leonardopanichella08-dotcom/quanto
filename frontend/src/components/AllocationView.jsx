@@ -23,7 +23,7 @@ import PotentialStep from './PotentialStep'
 import ProjectIdeas from './ProjectIdeas'
 import { BandiChart, ForecastChart, PlanChart, PotentialChart, ProfileChart } from './StepCharts'
 
-const PALETTE = ['#38bdf8', '#a78bfa', '#f472b6', '#34d399', '#fbbf24', '#fb7185', '#2dd4bf', '#818cf8', '#f97316', '#84cc16', '#e879f9', '#94a3b8']
+const PALETTE = ['#2f3b45', '#3f8f78', '#c8a24a', '#8a9aa6', '#b86b4b', '#6f7d4f', '#a9b8b0', '#7a5c61', '#d3b98a', '#4f6d7a', '#b0a8b9', '#94a3b8']
 
 /** Flusso delle spese verso i fondi: lo spessore è proporzionale all'importo coperto (dati del solver, nessun calcolo qui). */
 function Sankey({ plan }) {
@@ -78,7 +78,7 @@ const MISSING_LABEL = { region: 'la regione della sede', province: 'la provincia
 
 // I bandi da studiare, divisi per affinità e ognuno nel suo ordine (il numero è la posizione su tutto il catalogo).
 const CAT_GROUPS = [['ALTA', 'Molto affini', (x) => x.affinity === 'ALTA'], ['MEDIA', 'Affini', (x) => x.affinity === 'MEDIA'], ['BASSA', 'Poco affini', (x) => x.affinity === 'BASSA' && !x.unread], ['UNREAD', 'Scheda da leggere', (x) => !!x.unread]]
-const AFFINITY = { ALTA: ['Molto affine', 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'], MEDIA: ['Affine', 'bg-sky-500/15 text-sky-700 border-sky-500/30'], BASSA: ['Poco affine', 'bg-ink/10 text-ink-2 border-line-strong'] }
+const AFFINITY = { ALTA: ['Molto affine', 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'], MEDIA: ['Affine', 'bg-ink/10 text-ink border-ink/30'], BASSA: ['Poco affine', 'bg-ink/10 text-ink-2 border-line-strong'] }
 
 /** Voce del catalogo non ancora studiata: descrizione ufficiale e motivi dell'affinità; se serve, la si studia con il processo standard. */
 function CatalogCard({ it, onStudied }) {
@@ -91,14 +91,14 @@ function CatalogCard({ it, onStudied }) {
           <p className="text-sm font-semibold text-ink break-words">{it.rank ? <span className="text-mute tabular-nums mr-1">{it.rank}.</span> : null}{it.name}</p>
           <p className="text-[11px] text-mute">{it.issuer || 'Ente non indicato'}{!it.when && it.deadline && it.deadline !== 'non indicata' ? ` · scade il ${it.deadline.split('-').reverse().join('/')}` : ''}{!it.when && it.state === 'IN_ARRIVO' && it.opens ? ` · apre il ${it.opens.split('-').reverse().join('/')}` : ''}</p>
         </div>
-        <span className={`px-2 py-0.5 text-[11px] font-medium rounded border ${tone}`}>{label}</span>
-        {it.budget === false && <span className="px-2 py-0.5 text-[11px] font-medium rounded border border-sky-500/30 bg-sky-500/10 text-sky-700">Agevolazione · niente budget</span>}
+        <span className={`tag ${tone}`}>{label}</span>
+        {it.budget === false && <span className="tag border-ink/30 bg-ink/10 text-ink">Agevolazione · niente budget</span>}
       </div>
       <Timing x={{ ...it, url: it.source_url }} />
       {it.summary && <p className="text-xs text-ink-2 leading-relaxed">{it.summary}</p>}
       <div className="flex flex-wrap gap-1.5 text-[11px]">
-        {(it.form || []).map((f) => <span key={f} className="px-1.5 py-0.5 rounded border border-line-strong text-ink-2">{f}</span>)}
-        {(it.benefit_text || it.benefit_range) && <span className="px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-700">Agevolazione: {it.benefit_text || it.benefit_range}</span>}
+        {(it.form || []).map((f) => <span key={f} className="tag border-line-strong text-ink-2">{f}</span>)}
+        {(it.benefit_text || it.benefit_range) && <span className="tag border-emerald-500/30 text-emerald-700">Agevolazione: {it.benefit_text || it.benefit_range}</span>}
       </div>
       {it.provisional && (
         <div className="rounded-xl bg-white border border-amber-500/30 px-3 py-2 text-xs text-ink-2 leading-relaxed">
@@ -110,8 +110,8 @@ function CatalogCard({ it, onStudied }) {
       {it.to_check.length > 0 && <p className="text-[11px] text-amber-700">Da verificare: {it.to_check.join(', ')}.</p>}
       <div className="flex flex-wrap items-start gap-3 pt-1">
         <PipelineButton bandoId={it.bando_id} label="Studia questo bando" onDone={(r) => onStudied(it, r)} />
-        {it.source_url && <a href={it.source_url} target="_blank" rel="noreferrer" className="text-xs text-sky-700 hover:underline inline-flex items-center gap-1 pt-2"><ExternalLink className="w-3 h-3" />Scheda ufficiale</a>}
-        <button className="text-xs text-sky-700 hover:underline pt-2" aria-expanded={docs} onClick={() => setDocs(!docs)}>{docs ? 'Chiudi i documenti' : 'Documenti per la domanda'}</button>
+        {it.source_url && <a href={it.source_url} target="_blank" rel="noreferrer" className="text-xs link inline-flex items-center gap-1 pt-2"><ExternalLink className="w-3 h-3" />Scheda ufficiale</a>}
+        <button className="text-xs link pt-2" aria-expanded={docs} onClick={() => setDocs(!docs)}>{docs ? 'Chiudi i documenti' : 'Documenti per la domanda'}</button>
       </div>
       {docs && <ApplicationDocs bandoId={it.bando_id} />}
     </div>
@@ -130,7 +130,7 @@ function ProjectCandidates({ items, onStudied }) {
       <ul className="space-y-2">
         {items.map((it) => (
           <li key={it.bando_id} className="rounded-xl bg-white p-3 space-y-2">
-            <div className="flex flex-wrap items-start gap-2"><p className="text-sm font-medium text-ink flex-1 min-w-0 break-words">{it.name}</p><span className={`px-2 py-0.5 text-[11px] font-medium rounded-full border ${AFFINITY[it.affinity][1]}`}>{AFFINITY[it.affinity][0]}</span></div>
+            <div className="flex flex-wrap items-start gap-2"><p className="text-sm font-medium text-ink flex-1 min-w-0 break-words">{it.name}</p><span className={`tag ${AFFINITY[it.affinity][1]}`}>{AFFINITY[it.affinity][0]}</span></div>
             {it.benefit_range && <p className="text-[11px] text-emerald-700">Agevolazione: {it.benefit_range}</p>}
             <PipelineButton bandoId={it.bando_id} label="Studia" onDone={(r) => onStudied(it, r)} />
           </li>
@@ -166,7 +166,7 @@ function Step({ id, title, info, summary, chart, chartNote, alert, children, don
 const DEPT_ORDER = [['COMMERCIALE', 'Marketing e vendite'], ['TECNICO', 'Tecnici e ingegneri'], ['PRODUZIONE', 'Produzione e operai'], ['MAGAZZINO', 'Magazzino e logistica'], ['AMMINISTRAZIONE', 'Amministrazione'], ['IT', 'Informatica e digitale']]
 
 /** La barra in alto: le quattro parti dell'allocazione, una alla volta. Ognuna dice in una riga a che punto è.
- *  Mentre l'azienda si carica (profilo, previsione, giudizio dei bandi) il nero riempie il suo riquadro da sinistra a destra: quando è pieno si passa ai bandi adatti. */
+ *  Mentre l'azienda si carica (profilo, previsione, giudizio dei bandi) una linea sottile si riempie sotto il suo riquadro: quando è piena si passa ai bandi adatti. */
 function SectionNav({ items, current, onGo, loading }) {
   return (
     <nav aria-label="Parti dell’allocazione" className="sticky top-2 z-30">
@@ -178,7 +178,7 @@ function SectionNav({ items, current, onGo, loading }) {
           const body = (on) => (
             <>
               <span className="flex items-center gap-1.5 text-[13px] font-semibold">
-                <span className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] shrink-0 ${on ? 'bg-white text-ink' : x.done ? 'bg-emerald-500 text-white' : 'bg-tint-2 text-ink-2'}`}>{x.done && !on ? '✓' : i + 1}</span>{x.title}
+                <span className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[11px] shrink-0 ${on ? 'bg-white text-ink' : x.done ? 'bg-emerald-500 text-white' : 'bg-tint-2 text-ink-2'}`}>{x.done && !on ? '✓' : i + 1}</span>{x.title}
               </span>
               <span className={`block text-[11px] mt-1 leading-snug ${on ? 'text-white/80' : 'text-ink-2'}`}>{x.line}</span>
             </>
@@ -190,8 +190,7 @@ function SectionNav({ items, current, onGo, loading }) {
                 className={`relative overflow-hidden w-full h-full text-left rounded-2xl px-3 py-2.5 transition ${dark ? 'bg-ink text-white' : x.off ? 'text-mute hover:bg-tint/60' : 'hover:bg-tint'} ${wait ? 'cursor-wait opacity-60' : ''}`}>
                 {body(dark)}
                 {filling && (
-                  <span aria-hidden="true" className="absolute inset-0 rounded-2xl bg-ink text-white px-3 py-2.5 transition-[clip-path] duration-500 ease-out"
-                    style={{ clipPath: `inset(0 ${Math.max(0, 100 - loading.pct)}% 0 0)` }}>{body(true)}</span>
+                  <span aria-hidden="true" className="absolute left-0 bottom-0 h-[3px] bg-ink transition-[width] duration-500 ease-out" style={{ width: `${loading.pct}%` }} />
                 )}
               </button>
             </li>
@@ -203,7 +202,7 @@ function SectionNav({ items, current, onGo, loading }) {
 }
 
 /** «Tutti insieme» non fa sparire niente: ogni bando visto tra gli adatti o con un importo, che qui non si somma, compare con il motivo e con il pulsante che lo risolve. */
-const OUT_TONE = { VERIFY: 'bg-amber-500/15 text-amber-700', PROJECT: 'bg-violet-500/15 text-violet-700', REMOVED: 'bg-ink/10 text-ink-2' }
+const OUT_TONE = { VERIFY: 'bg-amber-500/15 text-amber-700', PROJECT: 'bg-ink/10 text-ink', REMOVED: 'bg-ink/10 text-ink-2' }
 function OutsideSum({ items, more, onMore }) {
   if (!items.length && !more) return null
   return (
@@ -214,7 +213,7 @@ function OutsideSum({ items, more, onMore }) {
           <li key={x.id} className="rounded-2xl border border-line p-3 space-y-1">
             <div className="flex flex-wrap items-start gap-2">
               <p className="text-sm font-medium text-ink min-w-0 flex-1 break-words">{x.name}</p>
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${OUT_TONE[x.kind]}`}>{x.tag}</span>
+              <span className={`tag ${OUT_TONE[x.kind]}`}>{x.tag}</span>
             </div>
             <p className="text-xs text-ink-2 leading-relaxed">{x.why}</p>
             {x.action && <button className="btn !py-1 !text-xs" onClick={x.action[1]}>{x.action[0]}</button>}
@@ -252,7 +251,7 @@ function BudgetsFromPlan({ plan, lines, onOpen, auto = 0 }) {
       </div>
       {error && <p className="text-xs text-red-700">{error}</p>}
       {res && res.no_budget?.length > 0 && (
-        <div className="rounded-xl bg-sky-500/5 border border-sky-500/20 p-3 text-xs text-ink-2 space-y-1">
+        <div className="rounded-xl bg-ink/5 border border-ink/20 p-3 text-xs text-ink-2 space-y-1">
           <p className="font-medium text-ink">Nel piano, ma senza budget: sono agevolazioni</p>
           {res.no_budget.map((n) => <p key={n.fund_id}>• {n.name}{n.base ? `: si calcola ${su(n.base)}` : ''}.</p>)}
         </div>
@@ -280,7 +279,7 @@ function BudgetsFromPlan({ plan, lines, onOpen, auto = 0 }) {
                   </div>
                   <p className="text-ink-2">{quanti(b.cost_items.length, 'voce', 'voci')}{people ? `, di cui ${quanti(people, 'persona', 'persone')} con il loro tempo` : ''}.</p>
                   {v?.error && <p className="text-amber-700">{v.error}</p>}
-                  {v && !v.error && <div className="flex flex-wrap gap-1.5">{Object.entries(v.by_status).map(([k, n]) => <span key={k} className={`px-1.5 py-0.5 rounded border ${STATUS_STYLE[k]}`}>{n} {STATUS_LABEL[k]?.toLowerCase()}</span>)}</div>}
+                  {v && !v.error && <div className="flex flex-wrap gap-1.5">{Object.entries(v.by_status).map(([k, n]) => <span key={k} className={`tag ${STATUS_STYLE[k]}`}>{n} {STATUS_LABEL[k]?.toLowerCase()}</span>)}</div>}
                   {v && !v.error && v.problems.length > 0 && (
                     <ul className="text-[11px] text-amber-700 space-y-0.5">{v.problems.slice(0, 3).map((p) => <li key={p.item_id}>• {p.description.slice(0, 60)}: {p.reason || STATUS_LABEL[p.status]}</li>)}{v.problems.length > 3 && <li className="text-mute">…e altre {v.problems.length - 3}: aprile nella pagina Budget.</li>}</ul>
                   )}
@@ -343,9 +342,9 @@ function RealityPanel({ plan, lines, measures, ateco }) {
                   {REALITY_FIELDS.map(([k, label, ph]) => (
                     <label key={k} className="space-y-1"><span className="label">{label}</span>
                       <input className="field !py-1" inputMode="decimal" placeholder={ph} value={assume[f.fund_id]?.[k] ?? ''} onChange={(e) => set(f.fund_id, k, e.target.value)} />
-                      {f.origin[k] === 'dal bando' && String(assume[f.fund_id]?.[k]) === String(f.assumptions[k]) && <span className="text-[10px] text-mute">letto dal bando</span>}
+                      {f.origin[k] === 'dal bando' && String(assume[f.fund_id]?.[k]) === String(f.assumptions[k]) && <span className="text-[11px] text-mute">letto dal bando</span>}
                       {k === 'probability_pct' && rates[bandoOf(f.fund_id)] && (assume[f.fund_id]?.[k] ?? '') === '' && (
-                        <button type="button" className="block text-[10px] text-ink-2 underline text-left" onClick={() => set(f.fund_id, k, String(rates[bandoOf(f.fund_id)].rate_pct))}>Dal Confronto: {rates[bandoOf(f.fund_id)].text} Usa {rates[bandoOf(f.fund_id)].rate_pct}%</button>)}</label>
+                        <button type="button" className="block text-[11px] text-ink-2 underline text-left" onClick={() => set(f.fund_id, k, String(rates[bandoOf(f.fund_id)].rate_pct))}>Dal Confronto: {rates[bandoOf(f.fund_id)].text} Usa {rates[bandoOf(f.fund_id)].rate_pct}%</button>)}</label>
                   ))}
                 </div>
                 <p className={f.worth_it === false ? 'text-amber-700' : 'text-ink-2'}>{f.message}</p>
@@ -374,7 +373,7 @@ function RealityPanel({ plan, lines, measures, ateco }) {
                   </div>
                 ))}
               </div>
-              <div className="flex justify-between text-[10px] text-mute"><span>mese 1</span><span>mese {cash.rows.length}</span></div>
+              <div className="flex justify-between text-[11px] text-mute"><span>mese 1</span><span>mese {cash.rows.length}</span></div>
             </div>
           )}
           {res.cumulation.length > 0 && (
@@ -409,9 +408,9 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
     <div id={`bando-${r.bando_id}`} className={`rounded-2xl p-4 space-y-3 scroll-mt-24 ${picked ? 'bg-brand/5 ring-1 ring-brand/40' : 'bg-tint'} ${blocked ? 'opacity-95' : ''}`}>
       <div className="space-y-1.5">
         <div className="flex flex-wrap gap-1.5">
-          {r.mode && <span title={`Si calcola ${su(r.mode.base)}`} className={`px-2 py-0.5 text-[11px] font-medium rounded-full ${noBudget ? 'bg-sky-500/15 text-sky-700' : 'bg-white text-ink-2'}`}>{projectOnly ? 'Bando per un progetto' : noBudget ? `Agevolazione · ${r.mode.label.toLowerCase()}` : r.mode.label}</span>}
-          {r.de_minimis?.applies && <span title={r.de_minimis.evidence[0]?.text} className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-violet-500/10 text-violet-700">De minimis</span>}
-          <span className={`px-2 py-0.5 text-[11px] font-medium rounded-full ${tone}`}>{fit}</span>
+          {r.mode && <span title={`Si calcola ${su(r.mode.base)}`} className={`tag ${noBudget ? 'bg-ink/10 text-ink' : 'bg-white text-ink-2'}`}>{projectOnly ? 'Bando per un progetto' : noBudget ? `Agevolazione · ${r.mode.label.toLowerCase()}` : r.mode.label}</span>}
+          {r.de_minimis?.applies && <span title={r.de_minimis.evidence[0]?.text} className="tag bg-ink/10 text-ink">De minimis</span>}
+          <span className={`tag ${tone}`}>{fit}</span>
         </div>
         <p className="text-sm font-semibold text-ink break-words leading-snug">{r.name}</p>
         <p className="text-[11px] text-mute">{r.issuer || 'Ente non indicato'}</p>
@@ -435,7 +434,7 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
           <div><span className="label">Sulle tue spese</span><div className="text-sm font-semibold tabular-nums">{fmtNum(e.covered_pct_of_total, 1)}%</div></div>
         </div>
       ) : r.guarantee ? (
-        <div><span className="label">Importo garantibile</span><div className="text-lg font-display font-semibold text-sky-700 tabular-nums">{fmtEur(r.guarantee.guaranteed_low_eur)} – {fmtEur(r.guarantee.guaranteed_high_eur)}</div></div>
+        <div><span className="label">Importo garantibile</span><div className="text-lg font-display font-semibold text-ink tabular-nums">{fmtEur(r.guarantee.guaranteed_low_eur)} – {fmtEur(r.guarantee.guaranteed_high_eur)}</div></div>
       ) : <p className="text-xs text-amber-700">I documenti ufficiali letti non scrivono una percentuale di agevolazione: il valore in euro non si calcola e non entra nel totale.</p>}
       {e && !projectOnly && e.adjustments.length > 0 && <p className="text-[11px] text-amber-700 inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" />Alcune voci vanno ridotte per rientrare nei tetti (dettagli)</p>}
       {r.fit === 'NON_ADATTO' && <p className="text-xs text-red-700 leading-snug"><span className="font-medium">Perché non è adatto:</span> {(r.checks.find((c) => c.result === 'FAIL') || {}).detail || 'non rientra nei requisiti.'}</p>}
@@ -467,14 +466,14 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
           {e && (
             <div className="overflow-x-auto"><table className="w-full min-w-[320px]"><thead><tr className="text-left text-mute"><th className="font-medium py-1">Spesa</th><th className="font-medium text-right">Prevista</th><th className="font-medium text-right">Ammissibile</th><th className="font-medium text-right">{noBudget ? 'Valore' : 'Contributo'}</th></tr></thead>
               <tbody>{e.by_category.map((c) => (
-                <tr key={c.category} className="border-t border-line"><td className="py-1 text-ink-2">{c.label}{c.note ? <span className="block text-[10px] text-mute">{c.note}</span> : null}</td>
+                <tr key={c.category} className="border-t border-line"><td className="py-1 text-ink-2">{c.label}{c.note ? <span className="block text-[11px] text-mute">{c.note}</span> : null}</td>
                   <td className="text-right tabular-nums">{fmtEur(c.forecast_eur)}</td><td className="text-right tabular-nums">{fmtEur(c.eligible_eur)}</td><td className="text-right tabular-nums text-emerald-700">{fmtEur(c.covered_eur)}</td></tr>))}</tbody></table></div>
           )}
           {r.de_minimis?.applies && <p className="text-ink-2"><span className="font-medium text-ink">De minimis:</span> conta nel tetto degli aiuti «piccoli» in tre anni: 300.000 € per quasi tutte le imprese, meno per agricoltura e pesca.</p>}
           {!r.de_minimis?.applies && r.de_minimis?.mentioned && <p className="text-mute">Il testo cita il de minimis ma dice che questo aiuto non rientra: «{r.de_minimis.evidence[0]?.text}»</p>}
           {r.notes.filter((n) => !n.startsWith('Il bando non dichiara')).map((n) => <p key={n} className="text-mute">• {n}</p>)}
           {r.missing_profile.length > 0 && <p className="text-amber-700">Per decidere servono ancora: {r.missing_profile.map((m) => MISSING_LABEL[m] || m).join(', ')}.</p>}
-          {noBudget && <p className="text-ink-2 rounded-xl bg-sky-500/5 border border-sky-500/20 p-2.5">È un’agevolazione: non si fa un budget di spese{r.mode?.base ? `. Si calcola ${su(r.mode.base)}` : ''}. Nel piano conta già.</p>}
+          {noBudget && <p className="text-ink-2 rounded-xl bg-ink/5 border border-ink/20 p-2.5">È un’agevolazione: non si fa un budget di spese{r.mode?.base ? `. Si calcola ${su(r.mode.base)}` : ''}. Nel piano conta già.</p>}
           {budgetNo && <StudyResult study={budgetNo} />}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             {canBudget && !budgetNo && <button className="btn !py-1" disabled={budgetBusy} onClick={toBudget}>{budgetBusy && <Loader2 className="w-3 h-3 animate-spin" />}Prepara il budget di questo bando</button>}
@@ -1020,8 +1019,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         info="Per ogni bando studiato: se puoi partecipare, quanto potrebbe coprire sulle tue spese e come rientrare nei tetti. Per scegliere quali bandi sommare vai su «Tutti insieme»."
         chartNote="La barra divide i bandi studiati in adatti (verde: sia quelli per le spese dell’anno sia quelli a progetto), da verificare (arancio) e non adatti (rosso). Sotto, gli adatti che da soli coprirebbero di più. Un bando da verificare non ha barra: finché manca un dato non conta in nessuna somma."
         chart={<BandiChart match={match} />}>
-        <TutorialVideo id="T07" />
-        <TutorialVideo id="T05" />
+        <div className="flex flex-wrap gap-x-5 gap-y-2"><TutorialVideo id="T07" /><TutorialVideo id="T05" /></div>
         {st && (
           <div className="rounded-2xl bg-tint p-4 space-y-1.5">
             <p className="text-sm text-ink-2 leading-relaxed"><span className="font-medium text-ink">Cerco tra tutti i bandi aperti del catalogo ({fmtNum(st.open_total, 0)}), non solo tra quelli studiati.</span> Ho letto in breve la scheda di {fmtNum(st.read_total ?? st.read, 0)}: <span className="font-medium text-ink">{st.high} molto affini e {quanti(st.medium, 'affine', 'affini')}</span> ancora da studiare, in ordine nella sezione «Affini da studiare». {st.studied} sono già studiati a fondo e fanno il piano con importi veri. Gli affini hanno un tetto provvisorio ricavato dalla scheda; «Studia» (uno, i 5 più affini o tutti) li porta nel piano con l’importo vero.</p>
@@ -1074,7 +1072,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         summary={`${cat.high || 0} molto affini · ${quanti(cat.medium || 0, 'affine', 'affini')} · ${cat.low || 0} poco affini, su ${fmtNum(st?.open_total || 0, 0)} bandi aperti del catalogo`}>
         <Note>Tutti i bandi aperti del catalogo che possono riguardare l’azienda (territorio, settore e soggetti compatibili) e che QUANTO non ha ancora studiato, in ordine di affinità: prima quelli le cui spese ammesse coprono di più le spese dell’azienda. Lo studio legge i documenti ufficiali: solo dopo compare l’importo vero e il bando entra nei calcoli. Fino ad allora vedi un tetto provvisorio ricavato dalla scheda.</Note>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {[['Molto affini', cat.high || 0, 'text-emerald-700'], ['Affini', cat.medium || 0, 'text-sky-700'], ['Poco affini', Math.max(0, (cat.low || 0) - (cat.unread_candidates || 0)), 'text-ink-2'], ['Scheda da leggere', cat.unread_candidates || 0, 'text-mute']].map(([l, n, tone]) => (
+          {[['Molto affini', cat.high || 0, 'text-emerald-700'], ['Affini', cat.medium || 0, 'text-ink'], ['Poco affini', Math.max(0, (cat.low || 0) - (cat.unread_candidates || 0)), 'text-ink-2'], ['Scheda da leggere', cat.unread_candidates || 0, 'text-mute']].map(([l, n, tone]) => (
             <div key={l} className="rounded-2xl bg-tint px-3 py-2"><span className="label">{l}</span><div className={`text-lg font-semibold tabular-nums ${tone}`}>{n}</div></div>
           ))}
         </div>
@@ -1132,7 +1130,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
           summary={project ? `Scelto: «${project.title}»${inProject ? ' · in uso' : ''}` : (ideas ? `${ideas.ideas.length} idee dai tuoi documenti · ${projectBandi.length === 1 ? 'per il bando che finanzia' : `per i ${projectBandi.length} bandi che finanziano`} progetti` : 'Per i bandi che finanziano progetti')}
           info="I bandi a progetto (ricerca, investimenti) finanziano le spese nuove di un progetto, non i costi correnti. Le idee qui sotto nascono dai documenti dell’azienda e ognuna elenca i bandi che finanziano quel tipo di progetto. Se un bando a progetto non ha un’idea collegata, i tuoi documenti non ne suggeriscono una adatta: non ne invento. Crediti d’imposta, garanzie, assunzioni e spese commerciali non chiedono un progetto.">
           <TutorialVideo id="T09" />
-          <ProjectIdeas data={ideas} error={ideasError} loading={ideasLoading} orphans={orphans} active={project} onAllocate={chooseProject} onClear={() => { setProject(null); setMode('ANNUAL') }} includeCurrent={includeCurrent} setIncludeCurrent={setIncludeCurrent} />
+          <ProjectIdeas data={ideas} error={ideasError} loading={ideasLoading} orphans={orphans} active={project} onAllocate={chooseProject} onClear={() => setProject(null)} includeCurrent={includeCurrent} setIncludeCurrent={setIncludeCurrent} />
         </Step>
       )}
       <Fold id="al-fold-prog-adatti" title="Bandi a progetto adatti" badge={String(nProgetto)} tone={nProgetto ? 'ok' : 'neutral'} open={!!openFolds.PROG_ADATTI} onToggle={() => setOpenFolds((o) => ({ ...o, PROG_ADATTI: !o.PROG_ADATTI }))}

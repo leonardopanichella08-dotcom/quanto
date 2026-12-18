@@ -10,6 +10,12 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-18 · Pagine più sobrie, assistente minimale, mail di benvenuto nel Quartier Generale
+- **Accessi**: `access.outbox()` è l'unico elenco delle e-mail da mandare (benvenuto per l'accesso libero) e `counts()['mail_to_send']` è la sua lunghezza. Riquadro unico in `hq/Outbox.jsx`. «Non inviare» = `mail_skipped_at` (migrazione 32). Le cose da decidere si leggono da `to_decide`, mai da `PENDING`.
+- **Nuova impresa**: `new_business.as_of_today` riconta i giorni della ricerca salvata e toglie le misure scadute.
+- **Stile**: etichette con la classe `.tag`, collegamenti con `.link`, freccia unica per menu e riquadri; testo minimo 11 px; niente celeste e viola. Guida e video della pagina stanno insieme: `<Guide page video>`. Sigle interne tradotte in `lib/format.js` (`bandoStatus`, `CONFIDENCE_LABEL`, `calmo`) e `data/opLabels.js`: un evento nuovo va aggiunto lì.
+- **Assistente**: pagina bianca, tolti luna e mascotte in grande (i file immagine restano). Manuale §39.
+
 ### 2026-12-18 · Permessi delle parti in comune, solo fonti ufficiali, lavori notturni, misure INPS rilette
 - **Permessi**: le rotte di `ingestion` sono del titolare; la scheda di un bando non mostra calcoli e documenti di altri studi (`bandi.for_studio`); `_same_as_last` guarda solo lo stesso studio (migrazione 31, `runs.owner`); limiti orari in `core/limits.py`. `tests/test_permessi.py` prova ogni rotta con cinque tipi di utente e `tests/permessi_rotte.txt` dichiara a chi è aperta: **una rotta nuova va aggiunta lì**, altrimenti la prova fallisce.
 - **Fonti**: regole solo da indirizzi ufficiali (`official_sources.is_official_for`) e da documenti che parlano di quel bando (`pipeline.refusal`). `core/rules_guard.py` ripassa le regole già salvate all'avvio e ogni notte e rimette in revisione quelle che non potevano esserci (`QUANTO_RULES_GUARD=0` lo spegne).

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2, Play } from 'lucide-react'
 import { api } from '../../lib/api'
-import { fmtTs } from '../../lib/format'
+import { fmtTs, quanti } from '../../lib/format'
+import { actorLabel, opLabel } from '../../data/opLabels'
 import { Dossiers } from './HQSections'
 import { BarList, ChartTitle, Donut, Pills } from './charts'
 
@@ -26,44 +27,40 @@ function Timeline({ ops, opsById, initialOp, onReplay }) {
   const replay = async (runId) => {
     try { onReplay((await api.hqRun(runId)).response) } catch (e) { setError(e.message) }
   }
-  const input = 'bg-field border border-line rounded-lg px-2 py-1.5 text-xs'
   return (
     <div className="space-y-4">
-      <div className="card p-3 flex flex-wrap items-center gap-2">
-        <select value={filters.op} onChange={(e) => setFilters({ ...filters, op: e.target.value })} className={`${input} w-full sm:w-auto max-w-full`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={filters.op} onChange={(e) => setFilters({ ...filters, op: e.target.value })} className="field !w-full sm:!w-64">
           <option value="">Tutte le operazioni</option>{ops.map((o) => <option key={o.id} value={o.id}>{o.area} · {o.title}</option>)}
         </select>
-        <input placeholder="nome progetto" value={filters.project} onChange={(e) => setFilters({ ...filters, project: e.target.value })} className={`${input} w-[46%] sm:w-40 font-mono`} />
-        <input placeholder="codice bando" value={filters.bando} onChange={(e) => setFilters({ ...filters, bando: e.target.value })} className={`${input} w-[46%] sm:w-40 font-mono`} />
-        <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className={input}>
+        <input placeholder="Nome del progetto" value={filters.project} onChange={(e) => setFilters({ ...filters, project: e.target.value })} className="field !w-[calc(50%-4px)] sm:!w-44" />
+        <input placeholder="Codice del bando" value={filters.bando} onChange={(e) => setFilters({ ...filters, bando: e.target.value })} className="field !w-[calc(50%-4px)] sm:!w-44" />
+        <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className="field !w-auto">
           <option value="">Ogni esito</option>{Object.entries(STATUS_LABEL).map(([s, l]) => <option key={s} value={s}>{l}</option>)}
         </select>
-        <button onClick={load} className="btn-primary flex items-center gap-1.5">{busy && <Loader2 className="w-3 h-3 animate-spin" />}Aggiorna</button>
-        <span className="text-xs text-mute ml-auto">{events.length} eventi</span>
+        <button onClick={load} className="btn">{busy && <Loader2 className="w-3 h-3 animate-spin" />}Aggiorna</button>
+        <span className="text-xs text-mute ml-auto">{quanti(events.length, 'evento', 'eventi')}</span>
       </div>
       {error && <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 text-xs">{error}</div>}
-      <div className="relative pl-5 space-y-2 before:absolute before:left-[7px] before:top-1 before:bottom-1 before:w-px before:bg-tint-2">
+      <div className="card divide-y divide-line overflow-hidden">
         {events.map((e) => {
           const op = opsById[e.op]
           return (
-            <div key={e.id} className="relative">
-              <span className={`absolute -left-[18px] top-3 w-2.5 h-2.5 rounded-full border-2 border-[#0e0e0e] ${e.status === 'OK' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-              <button onClick={() => setOpen(open === e.id ? null : e.id)} className="w-full text-left card p-3 hover:border-line-strong transition">
+            <div key={e.id}>
+              <button onClick={() => setOpen(open === e.id ? null : e.id)} aria-expanded={open === e.id} className="w-full text-left px-5 py-3.5 hover:bg-field transition">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                  <span className="text-[11px] font-mono text-mute">{fmtTs(e.ts)}</span>
-                  <span className="text-xs font-bold text-brand-ink">{op?.title || e.op}</span>
-                  <span className="text-[11px] text-mute">{op?.area}</span>
-                  <span className={`text-[11px] font-medium ${STATUS_TONE[e.status] || 'text-ink-2'}`}>{STATUS_LABEL[e.status] || e.status}</span>
-                  {e.duration_ms != null && <span className="text-[11px] font-mono text-mute">{e.duration_ms} ms</span>}
-                  <span className="text-[11px] font-mono text-mute ml-auto">{e.actor}</span>
+                  <span className="text-[13px] font-medium text-ink">{op?.title || opLabel(e.op)}</span>
+                  {e.status !== 'OK' && <span className={`tag ${STATUS_TONE[e.status] || 'text-ink-2'}`}>{STATUS_LABEL[e.status] || e.status}</span>}
+                  <span className="text-xs tabular-nums text-mute ml-auto whitespace-nowrap">{fmtTs(e.ts)}</span>
                 </div>
-                <p className="text-xs text-ink-2 mt-1">{e.summary}</p>
+                <p className="text-[13px] text-ink-2 mt-0.5 break-words">{e.summary}</p>
+                <p className="text-xs text-mute mt-0.5 break-words">{[actorLabel(e.actor), op?.area, e.duration_ms != null && `${e.duration_ms} ms`].filter(Boolean).join(' · ')}</p>
                 {(e.project_id || e.bando_id) && <p className="text-[11px] font-mono text-mute mt-0.5">{e.project_id && `progetto ${e.project_id}`}{e.project_id && e.bando_id && ' · '}{e.bando_id && `bando ${e.bando_id}`}</p>}
               </button>
               {open === e.id && (
-                <div className="card p-3 mt-1 space-y-2 !bg-field">
+                <div className="px-5 py-4 space-y-2 bg-field">
                   {op?.stages?.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-2">{op.stages.map((s, i) => <span key={s} className="flex items-center gap-1.5"><span className="px-1.5 py-0.5 rounded bg-tint border border-line">{i + 1}. {s}</span></span>)}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-2">{op.stages.map((s, i) => <span key={s} className="flex items-center gap-1.5"><span className="tag bg-tint border-line">{i + 1}. {s}</span></span>)}</div>
                   )}
                   {e.details && <pre className="text-[11px] font-mono text-ink-2 overflow-x-auto max-h-64">{JSON.stringify(e.details, null, 2)}</pre>}
                   {e.run_id && e.op === 'budget.validate' && <button onClick={() => replay(e.run_id)} className="btn-primary flex items-center gap-1.5"><Play className="w-3 h-3" />Rivedi nell’algoritmo</button>}
@@ -72,7 +69,7 @@ function Timeline({ ops, opsById, initialOp, onReplay }) {
             </div>
           )
         })}
-        {events.length === 0 && !busy && <p className="text-xs text-mute italic">Nessun evento con questi filtri.</p>}
+        {events.length === 0 && !busy && <p className="px-5 py-4 text-sm text-mute">Nessun evento con questi filtri.</p>}
       </div>
     </div>
   )
@@ -87,7 +84,7 @@ function OpDetail({ op, onClear }) {
         <button className="btn !py-1" onClick={onClear}>Mostra tutte</button>
       </div>
       <p className="text-xs text-ink-2 leading-relaxed">{op.description}</p>
-      <ol className="flex flex-wrap gap-x-4 gap-y-1">{op.stages.map((s, i) => <li key={s} className="flex items-center gap-1.5 text-xs text-ink-2"><span className="w-4 h-4 rounded-full bg-black/[0.08] text-[10px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>{s}</li>)}</ol>
+      <ol className="flex flex-wrap gap-x-4 gap-y-1">{op.stages.map((s, i) => <li key={s} className="flex items-center gap-1.5 text-xs text-ink-2"><span className="w-4 h-4 rounded-full bg-black/[0.08] text-[11px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>{s}</li>)}</ol>
       <p className="text-[11px] font-mono text-mute flex flex-wrap gap-x-4">
         <span>{op.stats.count} esecuzioni</span>
         {op.stats.avg_ms != null && <span>media {op.stats.avg_ms} ms</span>}
@@ -108,10 +105,10 @@ export default function Activity({ ops, opsById, onReplay, initialOp = '' }) {
   const errors = used.reduce((a, o) => a + o.stats.errors, 0)
   const pick = (id) => { setOp(op === id ? '' : id); setView('log') }
   return (
-    <div className="space-y-7">
-      <div className="grid lg:grid-cols-[1fr_auto] gap-8 items-start">
+    <div className="space-y-6">
+      <div className="card p-6 grid lg:grid-cols-[1fr_auto] gap-10 items-start">
         <div>
-          <ChartTitle right={<span className="text-xs text-mute">clicca una operazione per filtrare</span>}>Cosa è stato fatto</ChartTitle>
+          <ChartTitle right={<span className="text-xs text-mute">Clicca un’operazione per filtrare</span>}>Cosa è stato fatto</ChartTitle>
           <BarList rows={used.slice(0, 8).map((o) => ({ id: o.id, label: o.title, value: o.stats.count, alert: o.stats.errors > 0 }))} selected={op || undefined} onSelect={pick} empty="Ancora nessuna operazione eseguita." />
           {unused.length > 0 && <details className="mt-3 text-[11px] text-mute"><summary className="cursor-pointer hover:text-ink">Altre {unused.length} operazioni mai eseguite</summary><p className="mt-1.5 leading-relaxed">{unused.map((o) => o.title).join(' · ')}</p></details>}
         </div>

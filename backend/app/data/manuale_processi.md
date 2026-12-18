@@ -759,3 +759,21 @@ Le misure del 2026 erano prese da articoli specializzati. Ora sono controllate s
 - **SIISL**: dal 1° dicembre 2026 la posizione va pubblicata sul portale prima di assumere. La regola è letta su fonti secondarie e si parla di un rinvio: la pagina lo dice.
 
 **Il 2027.** Il disegno di legge di bilancio propone di prorogare gli esoneri, ma al 18 dicembre 2026 non è legge. Per chi si assume nel 2027 QUANTO non conta nulla. Le misure vanno rilette quando la legge è approvata.
+
+## 39. Mail di benvenuto, scadenze rilette ogni giorno e pagine più sobrie (18 dicembre 2026)
+**Quartier Generale: la mail di benvenuto.** Con l'accesso libero chi si iscrive entra subito: non c'è nulla da approvare e nessun indirizzo da confermare. Resta una cosa utile, il benvenuto. Prima «Oggi» scriveva «2 e-mail di conferma da inviare» e in «Accessi» non se ne vedeva nessuna. Ora:
+- **un solo elenco**: il numero in «Oggi» è quello delle bozze che si aprono in «Accessi»;
+- **a chi**: a ogni iscritto che non l'ha ancora ricevuta, e a chi era rimasto in attesa di un'approvazione, per dirgli che ora può entrare. Non al titolare né agli account spenti;
+- **un solo riquadro**: nome, e-mail, studio, telefono, data di iscrizione e la bozza, che si può correggere. «Apri nella posta» la mette nel proprio programma, «L'ho inviata» passa alla prossima;
+- **«Non inviare»** toglie la persona dall'elenco senza scrivere che la mail è partita;
+- QUANTO non spedisce da solo: ogni messaggio lo vede prima il titolare. Nella mail non c'è mai la password.
+
+**Nuova impresa: i giorni si ricontano.** La ricerca salvata teneva il testo del giorno in cui era stata fatta. Esempio: cercando l'11 dicembre una misura che scade il 31, il 18 si leggeva ancora «mancano 20 giorni» invece di 13. Ora i giorni si ricontano a ogni apertura, la pagina dice di che giorno è la ricerca e una misura scaduta nel frattempo esce dall'elenco, con un avviso.
+
+**Parole al posto delle sigle.** Le etichette interne non si vedono più: «Testo ufficiale» e non PRIMARIA, «Letto in parte» e non PARTIAL. Il significato non cambia.
+
+**Guida.** I sei passi del percorso rapido aprono ognuno la sua pagina: prima portavano a quella sbagliata e l'ultimo non si apriva.
+
+**Allocazione.** Il pulsante che toglie il progetto scelto si fermava con un errore: ora funziona. Un controllo automatico cerca errori di questo tipo prima di ogni pubblicazione.
+
+**Assistente.** Una pagina bianca con una domanda, il campo per scrivere e sette scelte. Fa le stesse cose di prima.

@@ -161,7 +161,7 @@ function Detail({ id, onChanged, onUsePayslip, onUseBalance, onUseDraft, next, o
     <div className="card p-5 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <SectionTitle>{TYPES[doc.doc_type]} · {doc.filename}</SectionTitle>
-        <span className={`px-1.5 py-0.5 rounded border text-xs ${STATUS[doc.status][1]}`}>{STATUS[doc.status][0]}</span>
+        <span className={`tag ${STATUS[doc.status][1]}`}>{STATUS[doc.status][0]}</span>
         {doc.status === 'STORED'
           ? <span className="text-xs text-mute">Conservato cifrato; QUANTO non lo legge, resta nel tuo archivio aziendale.</span>
           : doc.method === 'xlsx' ? <span className="text-xs text-mute">Foglio Excel letto · {doc.pages} fogli · {doc.fields.length} dati letti</span>
@@ -337,8 +337,8 @@ export default function Documents({ onUsePayslip, onUseBalance, onUseDraft, onPr
         {(onlyReview ? pending : list).map((d) => (
           <React.Fragment key={d.id}>
           <div id={`doc-${d.id}`} className={`flex flex-wrap items-center gap-2 text-xs p-2 rounded-xl border bg-field ${open === d.id ? 'border-brand/60' : 'border-line'}`}>
-            <button onClick={() => (open === d.id ? setOpen(null) : openDoc(d.id))} aria-expanded={open === d.id} className="font-medium text-ink hover:underline text-left">{open === d.id ? '▾ ' : '▸ '}{TYPES[d.doc_type]} · {d.filename}</button>
-            <span className={`px-1.5 py-0.5 rounded border ${STATUS[d.status][1]}`}>{STATUS[d.status][0]}</span>
+            <button onClick={() => (open === d.id ? setOpen(null) : openDoc(d.id))} aria-expanded={open === d.id} className="font-medium link text-left">{open === d.id ? '▾ ' : '▸ '}{TYPES[d.doc_type]} · {d.filename}</button>
+            <span className={`tag ${STATUS[d.status][1]}`}>{STATUS[d.status][0]}</span>
             <span className="text-mute">{quanti(d.fields, 'campo', 'campi')}{d.to_review ? ` · ${d.to_review} da verificare` : ''} · {d.created_at.slice(0, 10)}</span>
             <span className="ml-auto flex flex-wrap items-center gap-1.5">
               <button className="btn !py-1" disabled={working === `open-${d.id}`} onClick={() => openFile(d)} title="Guarda il file qui, senza scaricarlo">{working === `open-${d.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}Apri</button>

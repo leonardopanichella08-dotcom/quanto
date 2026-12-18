@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Download, ExternalLink, Loader2, PenLine, Pencil } from 'lucide-react'
 import { api, download } from '../lib/api'
-import { fmtEur, quanti } from '../lib/format'
+import { fmtTs, calmo, fmtEur, quanti } from '../lib/format'
 import NumberInput from './NumberInput'
 import { Fold } from './ui'
 import Steps from './Steps'
@@ -28,10 +28,10 @@ export function Timing({ x }) {
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
-        {x.audience && <span className="px-2 py-0.5 rounded-full bg-tint text-ink-2">{x.audience}</span>}
-        {w && <span className={`px-2 py-0.5 rounded-full ${w.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{w.text}</span>}
-        {x.first_come && <span className="px-2 py-0.5 rounded-full bg-ink text-white">Vince chi arriva prima</span>}
-        {x.only_in && <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-800">Solo aprendo in: {x.only_in.slice(0, 3).join(', ')}{x.only_in.length > 3 ? ` e altre ${x.only_in.length - 3}` : ''}</span>}
+        {x.audience && <span className="tag bg-tint text-ink-2">{x.audience}</span>}
+        {w && <span className={`tag ${w.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{w.text}</span>}
+        {x.first_come && <span className="tag bg-ink text-white">Vince chi arriva prima</span>}
+        {x.only_in && <span className="tag bg-ink/10 text-ink">Solo aprendo in: {x.only_in.slice(0, 3).join(', ')}{x.only_in.length > 3 ? ` e altre ${x.only_in.length - 3}` : ''}</span>}
       </div>
       {x.first_come && <p className="text-[11px] text-ink-2 leading-snug">Le domande si esaminano in ordine di arrivo finché ci sono fondi: conviene presentarla appena è pronta. Dalla pagina ufficiale: «{x.first_come}»</p>}
       {x.reached === false && x.url && <p className="text-[11px] text-amber-700">Oggi la pagina ufficiale non ha risposto: aprila e controlla che sia ancora aperto prima di fare domanda.</p>}
@@ -41,7 +41,7 @@ export function Timing({ x }) {
 
 function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
   return (
-    <li className="rounded-2xl bg-field border border-line p-4 space-y-2">
+    <li className="rounded-2xl bg-field p-5 space-y-3">
       <div className="flex items-start gap-3">
         <input type="checkbox" className="mt-1" checked={picked} onChange={onPick} aria-label={`Metti «${x.name}» nella pagina per il cliente`} />
         <div className="min-w-0 flex-1">
@@ -52,8 +52,8 @@ function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
       <Timing x={x} />
       {x.grant_eur > 0 && <p className="text-sm text-ink"><strong className="tabular-nums">{fmtEur(x.grant_eur)}</strong> stimati{x.kind ? ` (${x.kind.toLowerCase()})` : ''} · circa {fmtEur(x.own_eur)} a carico del cliente</p>}
       {!x.grant_eur && x.benefit_text && <p className="text-xs text-ink">Agevolazione indicata dall’ente: {x.benefit_text}</p>}
-      {x.why.length > 0 && <p className="text-xs text-ink-2 leading-relaxed">{x.why.slice(0, 2).join(' · ')}</p>}
-      {x.to_check.length > 0 && <p className="text-xs text-amber-700 leading-relaxed">Da controllare: {x.to_check.join(' · ')}</p>}
+      {x.why.length > 0 && <p className="text-[13px] text-ink-2 leading-relaxed">{x.why.slice(0, 2).map(calmo).join(' · ')}</p>}
+      {x.to_check.length > 0 && <p className="text-[13px] text-ink-2 leading-relaxed"><span className="font-medium text-amber-700">Da controllare.</span> {x.to_check.map((t) => `${t[0].toUpperCase()}${t.slice(1)}`).join(' ')}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         {x.budget && <button className="btn !py-1" disabled={!!busy} onClick={() => onBudget(x)}>{busy === x.bando_id && <Loader2 className="w-3 h-3 animate-spin" />}{x.studied ? 'Prepara il budget' : 'Studia e prepara il budget'}</button>}
         {x.budget && <button className="btn !py-1" onClick={() => onApply(x.bando_id)}><PenLine className="w-3 h-3" />Candidatura</button>}
@@ -79,7 +79,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       setOpts(o)
       const known = o.saved?.answers || o.prefill || {}
       setA({ ...EMPTY, ...Object.fromEntries(Object.entries(known).filter(([k, v]) => FIELDS.includes(k) && v != null)) })
-      if (o.saved) setResult(o.saved.result)
+      if (o.saved) setResult({ ...o.saved.result, at: o.saved.at })
     }).catch((e) => setError(e.message))
   }, [])
   const set = (k, v) => setA((s) => ({ ...s, [k]: v }))
@@ -140,12 +140,13 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold text-ink">{client?.name}</h3>
           <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT', { useGrouping: 'always' })} misure controllate{result.total_eur ? ` per una spesa di ${fmtEur(result.total_eur).replace(',00', '')}` : ', senza importi'}.</p>
-          {result.checked && <p className="text-xs text-ink-2 mt-1">Ultimo controllo: ho riaperto ora {result.checked.of === 1 && result.checked.pages === 1 ? 'la pagina ufficiale della misura proposta' : `le pagine ufficiali di ${quanti(result.checked.pages, 'misura', 'misure')} su ${result.checked.of}`}{result.checked.closed ? `; ${result.checked.closed === 1 ? 'una era chiusa ed è stata tolta' : `${result.checked.closed} erano chiuse e sono state tolte`}` : ''}.</p>}
+          {result.checked && <p className="text-xs text-ink-2 mt-1">{result.at ? `Ricerca del ${fmtTs(result.at)}` : 'Appena controllato'}: ho riaperto {result.checked.of === 1 && result.checked.pages === 1 ? 'la pagina ufficiale della misura proposta' : `le pagine ufficiali di ${quanti(result.checked.pages, 'misura', 'misure')} su ${result.checked.of}`}{result.checked.closed ? `; ${result.checked.closed === 1 ? 'una era chiusa ed è stata tolta' : `${result.checked.closed} erano chiuse e sono state tolte`}` : ''}.</p>}
         </div>
         <button className="btn" onClick={() => { setResult(null) }}><Pencil className="w-3.5 h-3.5" />Cambia le risposte</button>
         {result.items.length > 0 && <><button className="btn-primary" onClick={pdf} disabled={!!busy}>{busy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Pagina per il cliente</button>
         <p className="w-full text-xs text-ink-2">{picked.length ? `Nella pagina: ${picked.length} di 4.` : 'Spunta fino a 4 misure da mettere nella pagina. Senza scelta entrano le prime.'}</p></>}
       </div>
+      {result.expired > 0 && <p className="text-sm text-ink-2">Dall’ultima ricerca {result.expired === 1 ? 'una misura è scaduta e non compare più' : `${result.expired} misure sono scadute e non compaiono più`}. Premi «Cambia le risposte» per rifarla.</p>}
       {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
       {result.items.length === 0 && <p className="card p-6 text-sm text-ink-2">Oggi nessuna misura è adatta con queste risposte. Prova a controllare regione, ATECO e spese, oppure ripeti la ricerca più avanti.</p>}
       {result.items.length > 0 && (
@@ -160,7 +161,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
         const auto = k === 'AGEVOLAZIONE' ? result.automatic || [] : []
         if (!mine.length && !auto.length) return null
         return (
-          <section key={k} className="card p-5 space-y-5" aria-label={title}>
+          <section key={k} className="card p-6 space-y-5" aria-label={title}>
             <div><h3 className="text-lg font-semibold tracking-tight text-ink">{title} <span className="text-mute font-normal">{mine.length + auto.length}</span></h3><p className="text-xs text-ink-2">{sub}</p></div>
             {GROUPS.map(([id, gtitle, gsub]) => {
               const list = mine.filter((x) => x.group === id)
@@ -180,9 +181,9 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
                     <p className="text-sm font-semibold text-ink">{m.name}</p>
                     <p className="text-xs text-ink-2">{m.tagline}</p>
                     <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
-                      {m.value && <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800">{m.value} per assunzione, al massimo</span>}
-                      {m.timer && <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800">{m.timer}</span>}
-                      {m.when && <span className="px-2 py-0.5 rounded-full bg-tint text-ink-2">{m.when}</span>}
+                      {m.value && <span className="tag bg-emerald-500/15 text-emerald-800">{m.value} per assunzione, al massimo</span>}
+                      {m.timer && <span className="tag bg-amber-500/15 text-amber-800">{m.timer}</span>}
+                      {m.when && <span className="tag bg-tint text-ink-2">{m.when}</span>}
                     </div>
                     {m.to_check.length > 0 && <p className="text-xs text-amber-700">Da controllare: {m.to_check.join(' · ')}</p>}
                   </li>

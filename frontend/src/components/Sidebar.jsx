@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Briefcase, Building2, ChevronDown, LogOut, Menu, MessageCircle, Plus, X } from 'lucide-react'
+import { Briefcase, Building2, ChevronDown, Infinity as InfinityIcon, LogOut, Menu, MessageCircle, Plus, X } from 'lucide-react'
 import { Wordmark } from './ui'
 import { api } from '../lib/api'
 import { CreditsRing } from './CreditsBadge'
@@ -33,7 +33,7 @@ function Workspace({ clients, clientId, onChange, onNew }) {
       <div className="relative">
         <Briefcase className="w-4 h-4 text-mute absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <select aria-label="Lavoro attivo" value={clientId || ''} onChange={(e) => (e.target.value === '__new' ? onNew() : onChange(Number(e.target.value)))}
-          className="field !pl-9 !pr-8 appearance-none font-medium truncate">
+          className="no-arrow field !pl-9 !pr-8 font-medium truncate">
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           <option value="__new">+ Nuovo cliente…</option>
         </select>
@@ -52,8 +52,8 @@ function Credits({ onClick }) {
     const later = t.saved_for_later > 0 ? ` · ${fmtTok(t.saved_for_later)} da parte` : ''
     return (
       <button onClick={onClick} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-tint text-left" title="Oggi QUANTO è gratuito: nessun token viene scalato. I premi del Confronto si mettono da parte per quando i token conteranno.">
-        <span className="inf-badge" aria-hidden="true">∞</span>
-        <span className="min-w-0"><span className="block text-[12px] font-semibold inf-shine">Token illimitati</span>
+        <span className="w-7 h-7 rounded-full bg-tint-2 flex items-center justify-center text-ink-2 shrink-0" aria-hidden="true"><InfinityIcon className="block w-4 h-4" /></span>
+        <span className="min-w-0"><span className="block text-[12px] font-medium text-ink">Token illimitati</span>
           <span className="block text-[11px] text-mute truncate">{t.exempt ? 'account del titolare' : `gratis per ora${later}`}</span></span>
       </button>
     )
@@ -78,8 +78,8 @@ export default function Sidebar({ onAssistant, user, isOwner, tab, onGo, clients
       <Workspace clients={clients} clientId={clientId} onChange={onClient} onNew={onNewClient} />
       {clients?.length > 0 && <button className="btn w-full justify-center -mt-2" onClick={onNewClient}>+ Nuovo cliente</button>}
       {onAssistant && (
-        <button className="asst-glow w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-ink text-white text-[14px] font-medium hover:bg-ink/90" onClick={() => { onAssistant(); onClose?.() }}>
-          <MessageCircle className="w-4 h-4 shrink-0" />Assistente<span className="ml-auto text-[10px] font-normal text-white/60">fa lui per te</span>
+        <button className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-ink text-white text-[14px] font-medium hover:bg-ink/90" onClick={() => { onAssistant(); onClose?.() }}>
+          <MessageCircle className="w-4 h-4 shrink-0" />Assistente
         </button>
       )}
       <nav className="flex-1 space-y-5" aria-label="Pagine">
@@ -119,7 +119,7 @@ export function MobileBar({ onOpen, onAssistant }) {
     <div className="md:hidden sticky top-0 z-40 flex items-center gap-3 bg-white border-b border-line px-4 py-2.5">
       <button className="btn !px-2 !py-1.5" onClick={onOpen} aria-label="Apri il menu"><Menu className="w-4 h-4" /></button>
       <Wordmark height={16} className="text-ink" />
-      {onAssistant && <button className="asst-glow ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-ink text-white text-[13px] font-medium" onClick={onAssistant}><MessageCircle className="w-3.5 h-3.5" />Assistente</button>}
+      {onAssistant && <button className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-ink text-white text-[13px] font-medium" onClick={onAssistant}><MessageCircle className="w-3.5 h-3.5" />Assistente</button>}
     </div>
   )
 }

@@ -227,3 +227,22 @@ def test_i_numeri_scritti_a_parole_si_controllano_come_quelli_in_cifre():
     assert unknown_numbers("Assumiamo tre persone.", ["Siamo in cinque"]) == ["tre"]
     modi_di_dire = "Un progetto con tre obiettivi: al cento per cento italiano, mille idee e una sola squadra. Lei sei la nostra guida, primo fra tutti; i venti del cambiamento."
     assert unknown_numbers(modi_di_dire.replace("i venti del", "il vento del"), []) == [] and numeri.a_parole("") == {}
+
+
+def test_la_ricerca_salvata_si_rilegge_con_la_data_di_oggi():
+    """Il caso del 18/12: la stessa scadenza diceva «mancano 20 giorni» qui e «13» nei Bandi, perché il testo era quello del giorno della ricerca."""
+    from datetime import date, timedelta
+
+    from app.core import new_business
+    tra5, ieri = (date.today() + timedelta(days=5)).isoformat(), (date.today() - timedelta(days=1)).isoformat()
+    base = {"group": "DA_VERIFICARE", "section": "BANDO", "first_come": None}
+    vecchio = {"closes": tra5, "opens": None, "days_left": 12, "urgent": True, "text": "Scade · mancano 12 giorni"}
+    saved = {"answers": ANSWERS, "at": "2026-12-11T10:00:00Z", "result": {"total_eur": 0, "elsewhere": [], "automatic": [], "counts": {"DA_VERIFICARE": 3}, "sections": {"BANDO": 3}, "items": [
+        {**base, "bando_id": "VIVO", "deadline": tra5, "when": vecchio},
+        {**base, "bando_id": "SCADUTO", "deadline": ieri, "when": {**vecchio, "closes": ieri}},
+        {**base, "bando_id": "FINESTRE", "deadline": None, "when": {"closes": None, "opens": None, "text": "Si apre a finestre"}}]}}
+    new = new_business.as_of_today(saved)["result"]
+    assert [x["bando_id"] for x in new["items"]] == ["VIVO", "FINESTRE"] and new["expired"] == 1 and new["sections"]["BANDO"] == 2
+    assert new["items"][0]["when"]["text"].endswith("mancano 5 giorni") and new["items"][1]["when"]["text"] == "Si apre a finestre"
+    assert saved["result"]["items"][0]["when"]["text"].endswith("12 giorni")                       # ciò che è salvato non si riscrive
+    assert new_business.as_of_today(None) is None

@@ -25,7 +25,7 @@ function Signals() {
         {rows.map((r) => (
           <li key={`${r.bando_id}-${r.signal}`} className="py-1.5 flex flex-wrap gap-2">
             <span className="text-ink min-w-0 flex-1 break-words">{r.name || r.bando_id}</span>
-            <span className={r.signal === 'NOT_FOR_ME' ? 'text-amber-700' : 'text-sky-700'}>{r.signal === 'NOT_FOR_ME' ? 'non è per l’azienda' : 'invece è per l’azienda'}</span>
+            <span className={r.signal === 'NOT_FOR_ME' ? 'text-amber-700' : 'text-ink'}>{r.signal === 'NOT_FOR_ME' ? 'non è per l’azienda' : 'invece è per l’azienda'}</span>
             <span className="text-mute">giudizio di QUANTO: {(r.engine_fit || '—').toLowerCase().replace('_', ' ')} · {r.studios} {r.studios === 1 ? 'studio' : 'studi'}</span>
           </li>
         ))}
@@ -103,11 +103,11 @@ export default function CatalogHQ() {
             <div key={it.bando_id} className="card p-3 text-xs space-y-2">
               <button className="w-full text-left flex flex-wrap items-center gap-x-3 gap-y-1" onClick={() => setOpen(isOpen ? null : it.bando_id)} aria-expanded={isOpen}>
                 <span className="font-medium text-ink text-sm min-w-0 flex-1 break-words">{it.name}</span>
-                {meta.state && <span className="px-1.5 py-0.5 rounded border border-line-strong text-ink-2">{{ APERTO: 'aperto', CHIUSO: 'chiuso', IN_ARRIVO: 'in arrivo', SCONOSCIUTO: 'senza data' }[meta.state] || meta.state}</span>}
+                {meta.state && <span className="tag border-line-strong text-ink-2">{{ APERTO: 'aperto', CHIUSO: 'chiuso', IN_ARRIVO: 'in arrivo', SCONOSCIUTO: 'senza data' }[meta.state] || meta.state}</span>}
                 {it.curated
-                  ? <span className="px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-700">bando della libreria</span>
-                  : <span className={`px-1.5 py-0.5 rounded border ${it.read_at ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`}>{it.read_at ? 'scheda letta' : 'da leggere'}</span>}
-                {it.rules > 0 && <span className="px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-700">studiato · {it.rules} regole</span>}
+                  ? <span className="tag border-emerald-500/30 text-emerald-700">bando della libreria</span>
+                  : <span className={`tag ${it.read_at ? 'border-emerald-500/30 text-emerald-700' : 'border-amber-500/30 text-amber-700'}`}>{it.read_at ? 'scheda letta' : 'da leggere'}</span>}
+                {it.rules > 0 && <span className="tag border-ink/30 text-ink">studiato · {it.rules} regole</span>}
               </button>
               {it.summary ? <p className="text-ink-2 leading-relaxed">{it.summary}</p>
                 : <p className="text-mute">{it.curated ? 'Bando preparato a mano: regole, requisiti e fonti sono nella sezione Bandi.' : 'Descrizione non ancora letta dalla scheda ufficiale.'}</p>}
@@ -117,7 +117,7 @@ export default function CatalogHQ() {
                   {FIELDS.map(([k, label]) => meta[k] && (
                     <p key={k} className="leading-relaxed"><span className="text-mute">{label} · </span>{Array.isArray(meta[k]) ? meta[k].join(' · ') : String(meta[k])}</p>))}
                   {meta.summary_source && <p className="text-mute">Origine della descrizione: {meta.summary_source}.</p>}
-                  {it.source_url && <a href={it.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-700 hover:underline"><ExternalLink className="w-3 h-3" />Scheda ufficiale</a>}
+                  {it.source_url && <a href={it.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 link"><ExternalLink className="w-3 h-3" />Scheda ufficiale</a>}
                 </div>
               )}
             </div>

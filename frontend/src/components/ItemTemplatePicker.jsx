@@ -22,7 +22,7 @@ export default function ItemTemplatePicker({ onPick }) {
       <div className="max-h-80 overflow-y-auto space-y-3 pr-1">
         {groups.map(([cat, list]) => (
           <div key={cat}>
-            <p className="text-[10px] uppercase tracking-wide text-mute font-semibold px-1 mb-1">{CATEGORY_LABEL[cat]}</p>
+            <p className="text-[11px] uppercase tracking-wide text-mute font-semibold px-1 mb-1">{CATEGORY_LABEL[cat]}</p>
             <div className="space-y-0.5">
               {list.map((t) => (
                 <button key={t.id} onClick={() => onPick(t)} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-tint-2 transition">

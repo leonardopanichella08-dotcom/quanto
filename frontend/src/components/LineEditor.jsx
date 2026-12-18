@@ -23,7 +23,7 @@ function Field({ field, value, onChange }) {
   const label = (
     <span className="flex items-center gap-1.5 text-xs text-ink-2 mb-1">
       {field.label}
-      {field.criteria.map((c) => <span key={c} className="font-mono text-[10px] text-brand-ink">#{c}</span>)}
+      {field.criteria.map((c) => <span key={c} className="font-mono text-[11px] text-brand-ink">#{c}</span>)}
     </span>
   )
   let control

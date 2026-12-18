@@ -3,7 +3,7 @@ import { Download, ExternalLink, FileText, Loader2, RefreshCw } from 'lucide-rea
 import { api, download } from '../lib/api'
 import { Fold, Info } from './ui'
 
-const KIND_TONE = { DOMANDA: 'border-emerald-500/30 text-emerald-700', FORMULARIO: 'border-sky-500/30 text-sky-700', ALLEGATO: 'border-line-strong text-ink-2', ISTRUZIONI: 'border-amber-500/30 text-amber-700', AVVISO: 'border-line-strong text-ink-2' }
+const KIND_TONE = { DOMANDA: 'border-emerald-500/30 text-emerald-700', FORMULARIO: 'border-ink/30 text-ink', ALLEGATO: 'border-line-strong text-ink-2', ISTRUZIONI: 'border-amber-500/30 text-amber-700', AVVISO: 'border-line-strong text-ink-2' }
 const ITEM_ORDER = [['ALLEGATO', 'Documenti da presentare'], ['DOMANDA', 'Domande a cui rispondere'], ['CAMPO', 'Dati da inserire'], ['DICHIARAZIONE', 'Dichiarazioni da rendere']]
 const fmtSize = (n) => (n == null ? '' : n > 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1000))} KB`)
 
@@ -58,13 +58,13 @@ export default function ApplicationDocs({ bandoId, auto = false }) {
                 {data.docs.map((d) => (
                   <li key={d.sha256} className="rounded-xl bg-field border border-line px-3 py-2 text-xs space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${KIND_TONE[d.kind] || KIND_TONE.ALLEGATO}`}>{d.kind_label}</span>
+                      <span className={`tag ${KIND_TONE[d.kind] || KIND_TONE.ALLEGATO}`}>{d.kind_label}</span>
                       <span className="font-medium text-ink break-words min-w-0 flex-1">{d.title}</span>
                       <span className="text-mute">{[d.format && d.format !== 'STUDIO' ? d.format : null, d.pages ? `${d.pages} pag.` : null, fmtSize(d.size_bytes)].filter(Boolean).join(' · ')}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      {d.downloadable && <button className="inline-flex items-center gap-1 text-sky-700 hover:underline" onClick={() => save(d)} disabled={dl === d.sha256}>{dl === d.sha256 ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}Scarica il file</button>}
-                      {d.url && <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-700 hover:underline"><ExternalLink className="w-3 h-3" />Apri sul sito dell’ente</a>}
+                      {d.downloadable && <button className="inline-flex items-center gap-1 link" onClick={() => save(d)} disabled={dl === d.sha256}>{dl === d.sha256 ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}Scarica il file</button>}
+                      {d.url && <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 link"><ExternalLink className="w-3 h-3" />Apri sul sito dell’ente</a>}
                     </div>
                     {d.warnings.map((w) => <p key={w} className="text-amber-700">{w}</p>)}
                   </li>

@@ -56,7 +56,7 @@ export function Hint({ id, className = '' }) {
   return (
     <span ref={ref} className={`inline-flex align-middle ${className}`}>
       <button type="button" onClick={toggle} aria-expanded={Boolean(pos)} aria-label={`Spiegazione: ${h.title}`}
-        className="w-4 h-4 rounded-full border border-line-strong text-[10px] leading-none text-ink-2 hover:text-ink hover:border-line-strong inline-flex items-center justify-center transition">?</button>
+        className="w-4 h-4 rounded-full border border-line-strong text-[11px] leading-none text-ink-2 hover:text-ink hover:border-line-strong inline-flex items-center justify-center transition">?</button>
       {pos && <Popover id={id} pos={pos} onClose={close} />}
     </span>
   )

@@ -140,8 +140,8 @@ export default function FonteB() {
         {list.map((d) => (
           <div key={d.id} className="p-3 rounded-xl border border-line bg-field text-xs space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`px-1.5 py-0.5 rounded border font-medium ${STATUS_STYLE[d.status]}`}>{STATUS_LABEL[d.status]}</span>
-              <button onClick={() => setOpen(d.id)} className="font-medium text-ink hover:underline">{kinds[d.kind]?.label || d.kind} · {d.code} · v{d.version}</button>
+              <span className={`tag ${STATUS_STYLE[d.status]}`}>{STATUS_LABEL[d.status]}</span>
+              <button onClick={() => setOpen(d.id)} className="font-medium link">{kinds[d.kind]?.label || d.kind} · {d.code} · v{d.version}</button>
               <span className="text-mute">dal {d.valid_from}{d.valid_to ? ` al ${d.valid_to}` : ''} · {d.rows} righe</span>
               {d.official && <span className="text-emerald-700 inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />attestato ufficiale da {d.published_by}</span>}
               <span className="ml-auto flex items-center gap-2">

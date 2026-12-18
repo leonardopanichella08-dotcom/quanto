@@ -101,16 +101,16 @@ export default function CatalogBrowser({ onPick, picking }) {
           <div key={it.bando_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-2.5 rounded-xl border border-line bg-field text-xs">
             <span className="font-medium text-ink min-w-0 truncate max-w-[38vw] md:max-w-md" title={it.name}>{it.name}</span>
             <span className="text-mute truncate max-w-[20vw]">{it.issuer}</span>
-            {it.source_url && <a href={it.source_url} target="_blank" rel="noreferrer" className="text-sky-700 hover:underline inline-flex items-center gap-1 shrink-0"><ExternalLink className="w-3 h-3" /></a>}
-            {it.curated ? <span className="px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-700 text-[10px] shrink-0">già nella libreria</span>
-              : (it.rules || it.sources) ? <span className="px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-700 text-[10px] shrink-0">già cercato: {quanti(it.rules, 'regola', 'regole')}</span>
-                : <span className="px-1.5 py-0.5 rounded border border-line-strong text-mute text-[10px] shrink-0">da analizzare</span>}
-            {it.budget === false && <span className="px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-700 text-[10px] shrink-0">agevolazione</span>}
-            {it.when && <span className={`px-1.5 py-0.5 rounded text-[10px] shrink-0 ${it.when.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{it.when.text}</span>}
-            {it.first_come && <span className="px-1.5 py-0.5 rounded bg-ink text-white text-[10px] shrink-0" title={it.first_come}>vince chi arriva prima</span>}
+            {it.source_url && <a href={it.source_url} target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1 shrink-0"><ExternalLink className="w-3 h-3" /></a>}
+            {it.curated ? <span className="tag border-emerald-500/30 text-emerald-700 shrink-0">già nella libreria</span>
+              : (it.rules || it.sources) ? <span className="tag border-ink/30 text-ink shrink-0">già cercato: {quanti(it.rules, 'regola', 'regole')}</span>
+                : <span className="tag border-line-strong text-mute shrink-0">da analizzare</span>}
+            {it.budget === false && <span className="tag border-ink/30 text-ink shrink-0">agevolazione</span>}
+            {it.when && <span className={`tag shrink-0 ${it.when.urgent ? 'bg-amber-500/15 text-amber-800' : 'bg-tint text-ink-2'}`}>{it.when.text}</span>}
+            {it.first_come && <span className="tag bg-ink text-white shrink-0" title={it.first_come}>vince chi arriva prima</span>}
             {it.summary && <p className="w-full text-ink-2 leading-relaxed">{it.summary}</p>}
             {it.not_for_you && <p className="w-full text-red-700 leading-snug"><span className="font-medium">Non per la tua azienda:</span> {it.not_for_you}</p>}
-            <button onClick={() => setDocsOf(docsOf === it.bando_id ? null : it.bando_id)} aria-expanded={docsOf === it.bando_id} className="text-sky-700 hover:underline shrink-0">{docsOf === it.bando_id ? 'Chiudi i documenti' : 'Documenti per la domanda'}</button>
+            <button onClick={() => setDocsOf(docsOf === it.bando_id ? null : it.bando_id)} aria-expanded={docsOf === it.bando_id} className="link shrink-0">{docsOf === it.bando_id ? 'Chiudi i documenti' : 'Documenti per la domanda'}</button>
             {docsOf === it.bando_id && <div className="w-full pt-1"><ApplicationDocs bandoId={it.bando_id} /></div>}
             {!it.curated && !(it.rules || it.sources) && (
               <button onClick={() => onPick({ name: it.name, bando_id: it.bando_id, source_url: it.source_url })} disabled={picking === it.bando_id}

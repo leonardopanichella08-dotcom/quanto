@@ -13,8 +13,8 @@ export default function Today({ data, goto }) {
   const toApprove = mk?.posts?.DA_APPROVARE || 0
   const unlinked = accounts.filter((a) => a.status !== 'collegato').length
   const todo = [
-    acc.PENDING > 0 && { icon: UserPlus, n: acc.PENDING, text: `richiest${acc.PENDING === 1 ? 'a' : 'e'} di accesso da decidere`, go: () => goto('access') },
-    acc.mail_to_send > 0 && { icon: Mail, n: acc.mail_to_send, text: 'e-mail di conferma da inviare', go: () => goto('access') },
+    acc.to_decide > 0 && { icon: UserPlus, n: acc.to_decide, text: `richiest${acc.to_decide === 1 ? 'a' : 'e'} di accesso da decidere`, go: () => goto('access') },
+    acc.mail_to_send > 0 && { icon: Mail, n: acc.mail_to_send, text: `e-mail ${acc.open ? 'di benvenuto' : 'di conferma'} da inviare`, sub: `A ${acc.mail_to.join(', ')}${acc.mail_to_send > acc.mail_to.length ? ` e altri ${acc.mail_to_send - acc.mail_to.length}` : ''}. Le bozze sono pronte.`, go: () => goto('access') },
     data.campaigns_new > 0 && { icon: Megaphone, n: data.campaigns_new, text: data.campaigns_new === 1 ? 'richiesta di campagna da uno studio' : 'richieste di campagna dagli studi', go: () => goto('marketing', 'campaigns') },
     toApprove > 0 && { icon: PenLine, n: toApprove, text: `post LinkedIn da approvare`, go: () => goto('marketing', 'posts') },
     unlinked > 0 && { icon: Linkedin, n: unlinked, text: `account LinkedIn da collegare`, go: () => goto('marketing', 'accounts') },
@@ -25,17 +25,17 @@ export default function Today({ data, goto }) {
   const vmap = Object.fromEntries(visits.map((v) => [v.day, v.visitors]))
 
   return (
-    <div className="space-y-8">
-      <section>
+    <div className="space-y-6">
+      <section className="card p-6">
         <ChartTitle>Da fare</ChartTitle>
         {todo.length === 0
-          ? <p className="text-sm text-ink-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />Niente in sospeso. Le richieste nuove, i post da approvare e le e-mail da inviare compaiono qui.</p>
+          ? <p className="text-sm text-ink-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />Niente in sospeso.</p>
           : (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line -my-2">
               {todo.map((t) => (
                 <li key={t.text}>
-                  <button onClick={t.go} className="w-full text-left flex items-center gap-4 rounded-2xl px-4 py-3 hover:opacity-90 transition" style={{ background: '#F1E21B' }}>
-                    <t.icon className="w-4 h-4 shrink-0" /><span className="text-xl font-semibold font-mono w-8">{t.n}</span><span className="flex-1 text-sm font-medium">{t.text}</span><ArrowRight className="w-4 h-4" />
+                  <button onClick={t.go} className="group w-full text-left flex items-center gap-3 py-3 text-sm">
+                    <t.icon className="w-4 h-4 shrink-0 text-mute" /><span className="flex-1 min-w-0"><b className="font-semibold tabular-nums">{t.n}</b> {t.text}{t.sub && <span className="block text-[13px] text-ink-2 break-words">{t.sub}</span>}</span><ArrowRight className="w-4 h-4 text-mute transition group-hover:translate-x-0.5 group-hover:text-ink" />
                   </button>
                 </li>
               ))}
@@ -43,14 +43,14 @@ export default function Today({ data, goto }) {
           )}
       </section>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="card p-6 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
         <Big label="Visitatori del sito" value={mk ? mk.visitors : '—'} note="ultimi 30 giorni" onClick={() => goto('marketing')} />
-        <Big label="Richieste di accesso" value={mk ? mk.signups : '—'} note={mk?.conversion_pct != null ? `${mk.conversion_pct}% dei visitatori` : 'ultimi 30 giorni'} onClick={() => goto('access')} />
+        <Big label={acc.open ? 'Nuovi iscritti' : 'Richieste di accesso'} value={mk ? mk.signups : '—'} note={mk?.conversion_pct != null ? `${mk.conversion_pct}% dei visitatori` : 'ultimi 30 giorni'} onClick={() => goto('access')} />
         <Big label="Utenti attivi" value={data.auth.users} note={`${data.auth.managers} manager`} onClick={() => goto('access')} />
         <Big label="Budget controllati" value={data.validations} note="dagli studi, da sempre" onClick={() => goto('data')} />
       </div>
 
-      <section className="card p-5">
+      <section className="card p-6">
         <ChartTitle right={<button onClick={() => goto('marketing')} className="text-xs text-ink-2 hover:text-ink">Marketing →</button>}>Visitatori del sito e operazioni nell’app</ChartTitle>
         <LineChart points={days.map((d) => ({ x: d, a: vmap[d] || 0, b: byDay[d] || 0 }))} labels={['visitatori', 'operazioni']} />
       </section>

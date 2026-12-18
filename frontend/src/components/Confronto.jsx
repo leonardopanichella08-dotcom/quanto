@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Fold, Info } from './ui'
-import TutorialVideo from './TutorialVideo'
 import { AlertTriangle, CheckCircle2, Loader2, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { fmtEur, fmtNum, quanti } from '../lib/format'
@@ -10,9 +9,9 @@ import { flashTo, takePublishRequest } from '../lib/nav'
 import Guide from './Guide'
 import AgentBar from './AgentBar'
 
-const COLORS = ['#38bdf8', '#34d399', '#a78bfa', '#f472b6', '#fbbf24', '#fb7185', '#94a3b8', '#d4d4d8']
+const COLORS = ['#2f3b45', '#3f8f78', '#c8a24a', '#8a9aa6', '#b86b4b', '#6f7d4f', '#94a3b8', '#d4d4d8']
 const BY_CATEGORY = { PERSONNEL: 'personnel_pct', CAPITAL_ASSETS: 'assets_pct', CONSULTING: 'consulting_pct', OVERHEAD: 'overhead_pct', TRAINING: 'training_pct' }
-const CONF = { ALTA: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30', MEDIA: 'bg-sky-500/15 text-sky-700 border-sky-500/30', BASSA: 'bg-amber-500/15 text-amber-700 border-amber-500/30' }
+const CONF = { ALTA: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30', MEDIA: 'bg-ink/10 text-ink border-ink/30', BASSA: 'bg-amber-500/15 text-amber-700 border-amber-500/30' }
 const pct = (v) => `${fmtNum((v || 0) * 100, 1)}%`
 
 function ShareBar({ shares, meta, height = 'h-5' }) {
@@ -197,7 +196,7 @@ export default function Confronto({ validation, client, bando }) {
     const seen = new Set(base.map((o) => o.bando_id))
     return [...base, ...extra.filter((e) => !seen.has(e.bando_id))]
   }, [affini, bandi, extra])
-  if (!meta) return <div className="space-y-6"><Guide page="pattern" />{error ? <p className="text-xs text-red-700">{error}</p> : <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Carico…</p>}</div>
+  if (!meta) return <div className="space-y-6"><Guide page="pattern" video="T15" />{error ? <p className="text-xs text-red-700">{error}</p> : <p className="text-xs text-mute flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Carico…</p>}</div>
   const shareMeta = meta.shares
   const bandoName = (id) => bandoOptions.find((b) => b.bando_id === id)?.name || bandi.find((b) => b.bando_id === id)?.name || id
 
@@ -221,10 +220,10 @@ export default function Confronto({ validation, client, bando }) {
   return (
     <div className="space-y-6">
       {agent}
-      <Guide page="pattern" />
+      <Guide page="pattern" video="T15" />
       {error && <div className="p-3 rounded-xl border border-red-500/30 text-red-700 text-xs">{error}</div>}
 
-      <section id="pubblica" className="rounded-3xl border border-emerald-500/40 bg-emerald-500/[0.04] ring-1 ring-emerald-500/20 p-6 space-y-5 scroll-mt-20">
+      <section id="pubblica" className="card p-6 space-y-5 scroll-mt-20">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-semibold tracking-tight">Salva il tuo budget</h3>
@@ -235,9 +234,9 @@ export default function Confronto({ validation, client, bando }) {
           {[[false, 'Solo nel mio studio', 'Lo standard. Resta tuo e allena solo il motore interno dello studio.', null],
             [true, 'Per tutti', 'Anonimo: niente ragione sociale né partita IVA. Allena il motore collettivo. Oggi i token sono illimitati: il premio si mette da parte e varrà in futuro.', `+${fmtTok(bonus)} token`]].map(([val, title, text, tag]) => (
             <button key={String(val)} type="button" role="radio" aria-checked={(form.shared !== false) === val} onClick={() => setForm({ ...form, shared: val })}
-              className={`text-left rounded-2xl p-4 transition space-y-1 ${(form.shared !== false) === val ? 'bg-white border-2 border-ink shadow-sm' : 'bg-white/50 border border-line hover:border-line-strong'}`}>
+              className={`text-left rounded-2xl p-5 transition flex flex-col justify-start gap-1 ${(form.shared !== false) === val ? 'bg-white ring-1 ring-inset ring-ink' : 'bg-field hover:bg-tint-2'}`}>
               <span className="flex items-center gap-2 text-sm font-semibold text-ink"><span className={`w-4 h-4 rounded-full border-2 inline-flex items-center justify-center ${(form.shared !== false) === val ? 'border-ink' : 'border-line-strong'}`}>{(form.shared !== false) === val && <span className="w-2 h-2 rounded-full bg-ink" />}</span>{title}
-                {tag && <span className="ml-auto px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold whitespace-nowrap">{tag}</span>}</span>
+                {tag && <span className="tag ml-auto bg-emerald-500/15 text-emerald-700">{tag}</span>}</span>
               <span className="block text-xs text-ink-2 leading-relaxed pl-6">{text}</span>
             </button>
           ))}
@@ -247,7 +246,7 @@ export default function Confronto({ validation, client, bando }) {
           <p><strong className="text-ink">Si condivide solo</strong>: nicchia (codice ATECO), bando, Regione, dimensione, ripartizione in percentuali ed esito. Mai ragione sociale, partita IVA, importi di una persona né la nota. Dei budget degli altri studi si usano solo gruppi di almeno 3.</p>
           <p><strong className="text-ink">Il premio</strong> è di {fmtTok(bonus)} token, una volta per cliente e bando e al massimo 10 al mese. Per averlo il budget deve essere di un lavoro (un cliente). «Solo nel mio studio» è lo standard e non dà premi: alimenta soltanto il motore interno. Puoi pubblicarlo dopo dall’elenco in fondo e il premio arriva allora. Finché QUANTO è gratuito i token premio si mettono da parte: li vedi nel Profilo, alla voce Token.</p>
         </Info>
-        <div className="rounded-2xl bg-white/70 p-4 space-y-3">
+        <div className="space-y-3">
           <div className="grid sm:grid-cols-4 gap-3">
             <label className="space-y-1"><span className="label">Codice ATECO del lavoro</span><input className="field" value={ateco} onChange={(e) => setAteco(e.target.value)} placeholder="es. 01.11 o 62.01" /></label>
             <label className="space-y-1 sm:col-span-2"><span className="label">Bando scelto (solo quelli affini a questa azienda)</span>
@@ -267,7 +266,7 @@ export default function Confronto({ validation, client, bando }) {
               <ul className="rounded-xl border border-line bg-field divide-y divide-line text-xs">
                 {searchRes.map((m) => (
                   <li key={m.bando_id}><button className="w-full text-left px-3 py-2 hover:bg-white/60 flex flex-wrap items-center gap-2" onClick={() => { setExtra((e) => (e.some((x) => x.bando_id === m.bando_id) ? e : [...e, { bando_id: m.bando_id, name: m.name, tag: 'scelto a mano' }])); setBandoId(m.bando_id); setSearchQ(''); setSearchRes([]) }}>
-                    <span className="text-ink-2 min-w-0 flex-1 break-words">{m.name}</span><span className="text-[10px] text-mute">{m.issuer || ''}</span></button></li>
+                    <span className="text-ink-2 min-w-0 flex-1 break-words">{m.name}</span><span className="text-[11px] text-mute">{m.issuer || ''}</span></button></li>
                 ))}
               </ul>
             )}
@@ -307,8 +306,6 @@ export default function Confronto({ validation, client, bando }) {
         </div>
         {msg && <p className="text-xs text-emerald-700 leading-relaxed">{msg}</p>}
       </section>
-
-      <TutorialVideo id="T15" />
 
       <div className="card p-5 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -350,7 +347,7 @@ export default function Confronto({ validation, client, bando }) {
         {rec && rec.status === 'OK' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`px-2 py-0.5 text-[11px] font-medium rounded border ${CONF[rec.confidence]}`}>Fiducia {rec.confidence.toLowerCase()}</span>
+              <span className={`tag ${CONF[rec.confidence]}`}>Fiducia {rec.confidence.toLowerCase()}</span>
               <span className="text-xs text-ink-2">{quanti(rec.real_templates, 'reale', 'reali')}{rec.example_templates ? ` + ${quanti(rec.example_templates, 'esempio', 'esempi')}` : ''} · {rec.basis_label}{rec.wins ? ` · ${rec.wins} ammessi` : ''}{rec.average_total_eur ? ` · budget medio ${fmtEur(rec.average_total_eur)}` : ''}</span>
             </div>
             <ShareBar shares={rec.recommended} meta={shareMeta} height="h-7" />
@@ -402,7 +399,7 @@ export default function Confronto({ validation, client, bando }) {
             <table className="w-full text-xs"><thead><tr className="text-left text-mute"><th className="py-1.5 font-medium">Cliente · nicchia</th><th className="font-medium">Bando</th><th className="font-medium w-48">Ripartizione</th><th className="font-medium">Esito</th><th className="font-medium">Visibile a</th><th /></tr></thead>
               <tbody>{mine.map((t) => (
                 <tr key={t.id} className="border-t border-line align-top">
-                  <td className="py-2 pr-2 text-ink-2">{t.client_name && <span className="block font-medium text-ink">{t.client_name}</span>}{t.niche}{t.total_eur ? <span className="block text-[10px] text-mute">{fmtEur(t.total_eur)}</span> : null}</td>
+                  <td className="py-2 pr-2 text-ink-2">{t.client_name && <span className="block font-medium text-ink">{t.client_name}</span>}{t.niche}{t.total_eur ? <span className="block text-[11px] text-mute">{fmtEur(t.total_eur)}</span> : null}</td>
                   <td className="pr-2 text-ink-2 max-w-[14rem] break-words">{t.bando_name || bandoName(t.bando_id)}</td>
                   <td className="pr-2"><ShareBar shares={t.shares} meta={shareMeta} height="h-3" /></td>
                   <td><select className="field !py-1 !w-auto" value={t.outcome} onChange={(e) => setOutcome(t, e.target.value)}>{meta.outcomes.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</select></td>
