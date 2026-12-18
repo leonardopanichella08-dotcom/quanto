@@ -25,6 +25,8 @@ def _f(name: str, label: str, type_: str, group: str, cats: Optional[List[str]] 
     d: Dict[str, Any] = {"name": name, "label": label, "type": type_, "group": group, "categories": cats, "criteria": list(crit), "help": help_}
     if options:
         d["options"] = options
+        if name == "expense_type":                         # i nomi delle voci di spesa stanno già in expense_types: il menu li mostra al posto delle sigle
+            d["option_labels"] = {c: expense_types.LABEL[c] for c in options}
     if step:
         d["step"] = step
     return d

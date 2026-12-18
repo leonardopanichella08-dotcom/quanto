@@ -10,6 +10,9 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-18 · I budget salvati si rifanno da soli quando cambiano le regole di calcolo
+- `core/budget_refresh.py`: stessi valori, tabelle di allora; all'avvio del server (thread), all'apertura del lavoro e nel controllo notturno, una volta per `engine_version`. I certificati non si toccano. Esito in HQ → Sistema → Salute. Nei test è spento (`QUANTO_BUDGET_REFRESH=0`). Manuale §36.
+
 ### 2026-12-16 · Campagna di 1.000 prove su 3.000 utenti simulati, e correzione di ciò che ha trovato
 - `backend/tests/campagna/` (10 blocchi da 100, `LEGGIMI.md`), lavoro di CI a parte; le prove ordinarie girano con `--ignore=tests/campagna`.
 - **Sicurezza**: l'Allocazione leggeva il bilancio di un altro studio conoscendone il codice (`fonte_c.balance_expenses(ref, scope)`); formule nei CSV; controllo del titolare sui lavori periodici; corpi JSON scritti male → 4xx (`core/json_guard.py`, `errori.py`); al massimo 20 iscrizioni all'ora dalla stessa rete (migrazione 30, `access.count_signup`); Verifica del registro incrementale (`registry._CHECKPOINT`); pagine caricate a parte (`LazyPage.jsx`, primo caricamento 473 KB).

@@ -68,3 +68,24 @@ def test_il_cliente_aperto_si_ricorda_con_il_numero_dell_account_e_la_voce_con_l
              "const a = workspace.remembered(u), k1 = [...m.keys()]; workspace.remember(u, 51); const b = workspace.remembered(u); workspace.remember(u, null);"
              "console.log(JSON.stringify([a, k1, b, workspace.remembered(u), [...m.keys()]]))")
     assert out == [44, ["quanto_client_7"], 51, None, []]
+
+
+def test_l_avviso_di_un_budget_rifatto_dice_prima_e_dopo_con_i_nomi_delle_voci():
+    out = js("const { refreshNotice } = await import('./src/lib/refreshNotice.js');"
+             "console.log(JSON.stringify([refreshNotice({ before_eur: 1234, after_eur: 2299.2, items: [{ item_id: 'V1', before_eur: 1234, after_eur: 2299.2 }] }, [{ item_id: 'V1', description: 'Macchina' }]),"
+             "refreshNotice({ before_eur: 5, after_eur: 5, items: [{ item_id: 'V2', before_eur: 5, after_eur: 5 }] }),"
+             "refreshNotice({ items: [], ask_apprentices: true })]))")
+    assert "da 1.234,00 € a 2.299,20 €" in out[0][0] and out[0][1] == "Macchina: da 1.234,00 € a 2.299,20 €."
+    assert "resta 5,00 €" in out[1][0] and "V2: stesso importo" in out[1][1] and len(out[2]) == 1 and "«Apprendista»" in out[2][0]
+
+
+def test_ogni_scelta_dei_menu_di_una_voce_ha_un_nome_in_italiano():
+    """«Apprendista» era comparso nel menu come «APPRENTICE»: una scelta nuova senza nome leggibile si ferma qui."""
+    import re
+    from pathlib import Path
+
+    from app.core.field_catalog import FIELDS
+    page = (Path(__file__).parents[2] / "frontend/src/components/LineEditor.jsx").read_text(encoding="utf-8")
+    labels = set(re.findall(r"(\w+): '", page.split("const OPTION_LABEL = {")[1].split("\n}")[0]))
+    missing = {o for f in FIELDS for o in f.get("options") or [] if o not in labels and o not in f.get("option_labels", {})}
+    assert not missing, missing

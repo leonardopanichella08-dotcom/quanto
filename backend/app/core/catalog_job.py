@@ -76,10 +76,10 @@ def recently_closed() -> set:
 
 def night_check(budget_s: float = 45.0, actor: str = "cron") -> Dict[str, Any]:
     """Il controllo di ogni notte: si rileggono le pagine ufficiali e i bandi chiusi escono dal catalogo. Chi ha già un lavoro su uno di questi lo ritrova, segnato come chiuso."""
-    from app.core import ccnl_sources
+    from app.core import budget_refresh, ccnl_sources
     loaded = ccnl_sources.ensure_all(actor)                  # anche le tabelle CCNL che mancano: si caricano dalle fonti ufficiali
     out = open_check.nightly(budget_s=budget_s, actor=actor)
-    return {**out, "deleted": cleanup_stale(actor)["deleted"], "ccnl_loaded": loaded}
+    return {**out, "deleted": cleanup_stale(actor)["deleted"], "ccnl_loaded": loaded, "budgets": budget_refresh.run()}
 
 
 def refresh(enrich: int = 15, actor: str = "cron") -> Dict[str, Any]:

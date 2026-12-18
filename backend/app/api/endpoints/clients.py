@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import actor_of, scope_of
-from app.core import clients
+from app.core import budget_refresh, clients
 
 router = APIRouter()
 
@@ -64,6 +64,8 @@ def get_state(key: str, request: Request) -> dict:
     sc = scope_of(request)
     if "#" not in sc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Scegli prima un lavoro")
+    if key == "budget":
+        budget_refresh.refresh_state(sc)                   # salvato prima di una correzione dei calcoli: si rifà con gli stessi valori prima di mostrarlo
     return _guard(clients.get_state, sc, key) or {"value": None, "updated_at": None}
 
 

@@ -10,6 +10,7 @@ import { ArrowLeft, BookOpen, Calculator, GitCompare, HandCoins, Library, PenLin
 import { PageHead, Wordmark } from './components/ui'
 import { addressFor, canOpen, tabFrom } from './lib/address'
 import { NavContext, profileGo, restoreScroll, scrollTop } from './lib/nav'
+import { refreshNotice } from './lib/refreshNotice'
 import { api, download, fileToBase64, session, workspace } from './lib/api'
 import { PasswordModal } from './components/Login'
 import Tutorial from './components/Tutorial'
@@ -151,6 +152,7 @@ function AppInner({ bridge }) {
       const v = st.value
       if (v?.request) {
         setRequest(v.request); setValidation(v.validation || null)
+        if (v.refresh) setNotice(refreshNotice(v.refresh, v.request.cost_items))
         if (v.bandoId) { try { setBando(await api.bandoDetail(v.bandoId)) } catch { /* il bando potrebbe non esserci più */ } }
       }
       try {

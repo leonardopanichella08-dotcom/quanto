@@ -710,3 +710,11 @@ La campagna (`backend/tests/campagna/`) simula 3.000 utenti su dieci aree. Ogni 
 - **Iscrizioni a raffica**: dalla stessa rete se ne accettano 20 all'ora (`QUANTO_SIGNUPS_PER_HOUR`, 0 = nessun limite). L'indirizzo non si salva: resta per un'ora solo un'impronta.
 - **Notifiche ai gestionali**: ogni evento porta un numero (`event_id`) dentro il corpo firmato. Chi lo riceve due volte può scartare il doppione.
 - **Richieste scritte male** (caratteri illeggibili, dati del tipo sbagliato) ricevono un messaggio chiaro invece di «errore interno».
+
+## 36. I budget salvati si rifanno da soli (18 dicembre 2026)
+Quando una regola di calcolo viene corretta, QUANTO rifà i budget già salvati con gli stessi valori scritti dallo studio e con le tabelle ufficiali di allora. Così cambia solo ciò che dipende dalla correzione.
+- **Budget dei lavori**: si aggiornano al loro posto. Chi li apre legge il totale di prima, quello nuovo e le voci cambiate.
+- **Budget certificati**: il calcolo nuovo si salva accanto. Il certificato resta nel registro, che non si modifica: dice che cosa fu certificato quel giorno. Per certificare i conti nuovi serve un altro codice progetto.
+- **Apprendisti**: prima non si potevano indicare, quindi in un budget vecchio un apprendista risulta a tempo indeterminato e costa troppo. QUANTO non può saperlo dai valori: lo chiede allo studio.
+- **Da rivedere**: se oggi serve un dato che allora non si chiedeva, il budget resta com'era e si conta a parte. Nessun dato viene inventato.
+- **Quando**: alla pubblicazione, all'apertura del lavoro e ogni notte. L'esito sta nel Quartier Generale, in Sistema → Salute.

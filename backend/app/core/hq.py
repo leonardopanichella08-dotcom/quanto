@@ -18,7 +18,7 @@ from collections import defaultdict
 from typing import Any, Dict, List, Optional
 
 from app.core import bandi, events
-from app.core import access, auth, campaigns, db, users
+from app.core import access, auth, budget_refresh, campaigns, db, users
 from app.core.db import connect
 from app.core.operations import OPERATIONS
 from app.core.registry import Registry, current_public_key
@@ -85,6 +85,7 @@ def overview() -> Dict[str, Any]:
         "auth": {"required": auth.auth_required(), "users": users.count_users(), "managers": users.count_users("MANAGER")},
         "access": access.counts(),
         "campaigns_new": campaigns.new_count(),
+        "budget_refresh": budget_refresh.last_report(),
         "operations": operations_catalog(),
         "recent_events": events.list_events(limit=12),
     }

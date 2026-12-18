@@ -6,12 +6,19 @@ import Manual from './Manual'
 import { Pills } from './charts'
 
 /* Sistema: cosa è successo (attività), se tutto è a posto (salute) e come funziona (manuale). */
+const refreshText = (r) => {
+  if (!r) return 'nessun ricalcolo necessario finora'
+  const sum = (k) => (r.saved?.[k] || 0) + (r.certified?.[k] || 0)
+  return `rifatti il ${new Date(r.ts).toLocaleDateString('it-IT')} con le regole di oggi · cambiati ${sum('cambiato')} (certificati ${r.certified?.cambiato || 0}) · invariati ${sum('invariato')} · da rivedere ${sum('da_rivedere')} · senza i valori originali ${sum('senza_dati')}`
+}
+
 function Health({ data }) {
   const rows = [
     [data.registry.intact, 'Registro firmato', data.registry.intact ? `integro · ${data.registry.entries} registrazioni` : 'ALTERATO: una registrazione non torna'],
     [!data.registry.is_dev_key, 'Chiave di firma', data.registry.is_dev_key ? `di prova (${data.registry.key_id}): va sostituita in produzione` : data.registry.key_id],
     [data.auth.required, 'Accesso all’app', data.auth.required ? `protetto · ${data.auth.users} utenti` : 'NON protetto'],
     [!data.storage.volatile, 'Database', `${data.storage.engine} · ${fmtBytes(data.storage.size_bytes)}`],
+    [!(data.budget_refresh?.saved?.da_rivedere || data.budget_refresh?.certified?.da_rivedere), 'Budget salvati', refreshText(data.budget_refresh)],
   ]
   return (
     <ul className="card divide-y divide-line">

@@ -6,13 +6,23 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 import psycopg
 
-from app.core import db, errori
+from contextlib import asynccontextmanager
+
+from app.core import budget_refresh, db, errori
 from app.core.json_guard import JsonGuard
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 
+
+@asynccontextmanager
+async def _avvio(_: FastAPI):
+    budget_refresh.start_in_background()          # se le regole di calcolo sono cambiate, i budget salvati si rifanno da soli
+    yield
+
+
 app = FastAPI(
+    lifespan=_avvio,
     title="QUANTO - Financial Knowledge Operating System",
     version="2.1.0",
     description="Motore di budgeting deterministico, allocazione annuale e asseverazione crittografica (Merkle + registro firmato)",

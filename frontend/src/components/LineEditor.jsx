@@ -10,7 +10,7 @@ const inputCls = 'field !px-2 !py-1.5 font-mono'
 const OPTION_LABEL = {
   PERSONNEL: 'Personale', CAPITAL_ASSETS: 'Beni strumentali', CONSULTING: 'Consulenze', OVERHEAD: 'Spese generali', TRAINING: 'Formazione',
   TERZO_SETTORE: 'Terzo settore', METALMECCANICA: 'Metalmeccanica', COMMERCIO: 'Commercio', CREDITO: 'Credito',
-  PERMANENT: 'Tempo indeterminato', FIXED_TERM: 'Tempo determinato', OCCASIONAL: 'Occasionale',
+  PERMANENT: 'Tempo indeterminato', FIXED_TERM: 'Tempo determinato', APPRENTICE: 'Apprendista', OCCASIONAL: 'Occasionale',
   PROJECT: 'Progetto', B2B: 'Verso altre imprese (B2B)', B2G: 'Verso la pubblica amministrazione (B2G)',
   HARDWARE: 'Hardware', SOFTWARE: 'Software', SERVICE: 'Servizio', IMMATERIAL: 'Bene immateriale', REAL_ESTATE: 'Immobile',
   COMMUNICATION: 'Comunicazione', GUARANTEE: 'Fideiussione/assicurazione', AUDIT: 'Revisione contabile', PENALTY: 'Sanzioni/penali', LEGAL_DISPUTE: 'Contenzioso legale',
@@ -37,7 +37,7 @@ function Field({ field, value, onChange }) {
     control = (
       <select value={value ?? ''} onChange={(e) => set(e.target.value === '' ? undefined : e.target.value)} className={inputCls}>
         {!REQUIRED.has(field.name) && <option value="">— non indicato</option>}
-        {field.options.map((o) => <option key={o} value={o}>{OPTION_LABEL[o] || o}</option>)}
+        {field.options.map((o) => <option key={o} value={o}>{field.option_labels?.[o] || OPTION_LABEL[o] || o}</option>)}
       </select>
     )
   } else if (field.type === 'number') {
