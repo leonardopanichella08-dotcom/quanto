@@ -122,6 +122,8 @@ jobs:
         with:
           node-version: "24"
       # Falliscono solo per vulnerabilità note nelle dipendenze di produzione: gli strumenti di sviluppo (es. Tailwind) non entrano nel pacchetto pubblicato.
-      - run: pip install pip-audit && pip-audit -r backend/requirements.txt
+      # CVE-2026-137940 (Pillow 13.0.0, 22/12/2026): divisione in ImageMath con un TIFF costruito apposta. QUANTO non usa ImageMath e non esiste ancora una versione
+      # corretta: si ignora solo questa voce. Toglierla appena esce Pillow con la correzione (pip index versions pillow).
+      - run: pip install pip-audit && pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940
       - run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
