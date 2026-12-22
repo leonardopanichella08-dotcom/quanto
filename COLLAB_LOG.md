@@ -10,6 +10,15 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-21 · tutti i requisiti o niente, verifica prima del budget, Confronto per tutti
+- Nuovi `core/admission.py` (verifica per cliente, risposte dello studio in `client_state` chiave `requisiti`), rotte `POST /profile/admission` e `/profile/admission/confirm`, `components/AdmissionCheck.jsx`. `eligibility.judge` legge la scheda intera (ATECO, settori, titolo, filiera, cooperative, spesa minima, età, DURC); «esclusivamente» non è più una negazione.
+- `budget_template` rifiuta un bando con un requisito smentito. Confronto: «Per tutti» è lo standard. Tetto provvisorio solo con spesa massima scritta.
+- Test: `tests/test_requisiti_tutti.py`, `tests/test_sessanta_prove_requisiti.py` (60 prove, casi in `tests/sessanta_casi.py`) e i test mirati. Suite intera e campagna al CI. Manuale, capitolo 41.
+
+### 2026-12-19 · un bando è adatto solo con la prova di chi può chiederlo
+- Nuovi `core/eligibility.py` (esame d'ammissione) e `core/open_data.py` (file aperto di Incentivi Italia al posto di incentivi.gov.it, chiuso). Toccati matching, final_check, catalog_meta, relevance, new_business, open_check, rules_guard; pagina `NewBusiness.jsx`.
+- Test: `tests/test_ammissione.py` e i test mirati delle parti toccate. Suite intera e campagna lasciate al CI. Manuale, capitolo 40.
+
 ### 2026-12-18 · Pagine più sobrie, assistente minimale, mail di benvenuto nel Quartier Generale
 - **Accessi**: `access.outbox()` è l'unico elenco delle e-mail da mandare (benvenuto per l'accesso libero) e `counts()['mail_to_send']` è la sua lunghezza. Riquadro unico in `hq/Outbox.jsx`. «Non inviare» = `mail_skipped_at` (migrazione 32). Le cose da decidere si leggono da `to_decide`, mai da `PENDING`.
 - **Nuova impresa**: `new_business.as_of_today` riconta i giorni della ricerca salvata e toglie le misure scadute.

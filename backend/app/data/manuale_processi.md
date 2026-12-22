@@ -79,10 +79,10 @@ Le pagine costruite interamente con JavaScript danno poco testo; i PDF scansiona
 
 ## 4. Il catalogo nazionale
 
-**Da dove viene.** Dalle mappe del sito dei cataloghi ufficiali (incentivi.gov.it e Invitalia) e dalle pagine di ministeri, agenzie, Regioni e Unione europea (sezione 4 bis). Ogni voce ha nome, ente e link. Una volta, in totale, erano circa 6.000 voci; la maggior parte è chiusa.
+**Da dove viene.** Dal file aperto di **Incentivi Italia** (il portale nazionale che dal 24 novembre 2026 ha preso il posto di incentivi.gov.it, vedi capitolo 40), dalla mappa del sito di Invitalia e dalle pagine di ministeri, agenzie, Regioni e Unione europea (sezione 4 bis). Ogni voce ha nome, ente e link. Una volta, in totale, erano circa 6.000 voci; la maggior parte è chiusa.
 
 **Cosa succede ogni notte** (li avvia GitHub, orari UTC; se manca il segreto `CRON_SECRET` il lavoro risulta fallito, vedi capitolo 37):
-1. **03:00, aggiornamento.** Si scarica l'elenco e si aggiungono le voci nuove.
+1. **03:00, aggiornamento.** Si scarica il file nazionale: si aggiungono le voci nuove, si aggiornano quelle già presenti e si tolgono dalle proposte quelle sparite.
 2. **03:30, lettura delle schede.** Per ogni voce si legge la pagina ufficiale: titolo, descrizione breve, forma di agevolazione, costi ammessi, dimensione, regioni, ATECO, date di apertura e chiusura. I dati si salvano nella scheda.
 3. **Pulizia.** Le voci chiuse (data di chiusura passata, o nome che cita solo anni passati e nessuna data) vengono eliminate. Per questo il catalogo «utile» resta di circa 780 voci.
 
@@ -659,7 +659,7 @@ Per ora QUANTO è aperto a tutti e gratuito al 100%.
 - **Dati raccolti**: data di iscrizione e di consenso, provenienza (link o sito da cui arriva), tipo di dispositivo, accessi, operazioni, clienti, budget pubblicati. Il titolare li vede in Quartier Generale → Accessi → «Iscritti» e li scarica in CSV. Le operazioni restano nel registro come sempre.
 - **Tutorial**: al primo ingresso si apre un tutorial di 9 schermate (benvenuto, cliente, agevolazioni, piano, budget, confronto, candidatura, assistente, tutto pronto). Il server ricorda che è stato visto; si rivede dalla Guida.
 - **Token illimitati**: nessuna operazione scala token (`QUANTO_TOKENS_CHARGE` spento); la barra mostra «∞ Token illimitati».
-- **Confronto**: salvare il budget solo nello studio è lo standard e non dà premi. Solo chi lo pubblica per tutti (anonimo) riceve +0,5 token (una volta per cliente e bando, al massimo 10 al mese). Oggi questi premi si mettono da parte: il titolare vede per ogni iscritto quanti token avrà in più quando i token conteranno.
+- **Confronto**: dal 21/12/2026 pubblicare il budget per tutti (anonimo) è lo standard; salvarlo solo nello studio è una scelta e non dà premi. Chi lo pubblica per tutti riceve +0,5 token (una volta per cliente e bando, al massimo 10 al mese). Oggi questi premi si mettono da parte: il titolare vede per ogni iscritto quanti token avrà in più quando i token conteranno.
 
 ## 31. Percentuali legate a una fascia di spesa (15 dicembre 2026)
 Un testo ufficiale può scrivere percentuali con una fascia («40% per programmi fino a 200.000 €») e altre senza («50% delle spese»).
@@ -777,3 +777,71 @@ Le misure del 2026 erano prese da articoli specializzati. Ora sono controllate s
 **Allocazione.** Il pulsante che toglie il progetto scelto si fermava con un errore: ora funziona. Un controllo automatico cerca errori di questo tipo prima di ogni pubblicazione.
 
 **Assistente.** Una pagina nera con una domanda, il campo per scrivere e sette scelte. Il suo pulsante e il simbolo dei token illimitati brillano, così si trovano subito; chi ha chiesto al computer meno animazioni li vede fermi. Fa le stesse cose di prima.
+
+## 40. Un bando è adatto solo se l'ente scrive che l'impresa può chiederlo (19 dicembre 2026)
+**Il caso.** A chi voleva aprire un cinema in Abruzzo, con 120.000 € di spese, QUANTO proponeva come «adatto» il Fondo Salvaguardia imprese, con 30.000 € stimati. Quel fondo è per imprese già aperte, in crisi, con più di 250 dipendenti (o con un marchio storico o attività strategiche). C'erano quattro errori:
+- le **spese ammesse** valevano come prova. Che un bando paghi le attrezzature non dice chi può chiederlo;
+- la frase su **chi può fare domanda** non si confrontava con l'impresa;
+- il «**contributo proprio** pari ad almeno il 25%», cioè i soldi che deve mettere l'impresa, era letto come un contributo del 25%: 120.000 × 25% = 30.000 €, inventati;
+- una pagina che non si leggeva lasciava comunque la misura tra quelle proposte.
+
+**L'esame d'ammissione.** Ora ogni misura passa un esame, anche quelle non ancora studiate. QUANTO prende le parole dell'ente su chi può chiederla e le confronta con l'impresa:
+- **soggetto**: imprese, enti pubblici, associazioni, un solo destinatario già scelto;
+- **stato**: da aprire, già costituita, aperta da almeno un certo tempo, con bilanci approvati;
+- **crisi o danni**: solo per imprese in difficoltà, o colpite da un evento. Una frase come «imprese che non si trovano in difficoltà» dice il contrario, e si legge così;
+- **numeri**: dipendenti minimi e massimi, fatturato minimo;
+- **settore, luogo, forma giuridica** e requisiti rari (marchio storico, accordo già firmato).
+
+**I tre esiti.**
+- **Adatto**: l'ente scrive chi può chiederla, l'impresa ci rientra e nessun controllo decisivo è rimasto aperto.
+- **Da verificare** o **da studiare**: c'è almeno un punto che QUANTO non sa confermare. La pagina dice quale e non mostra cifre. Una condizione che non capisce non si ignora: si mostra.
+- **Esclusa**: un requisito non torna. Il motivo si legge con le parole dell'ente.
+
+Esempio: con le stesse risposte di prima, per il cinema gli adatti sono zero, Smart&Start è da verificare e poche misure sono da studiare. Meglio nessun adatto che uno sbagliato.
+
+**La casella «impresa da costituire» non basta.** Nel catalogo nazionale è spuntata anche per misure che poi chiedono imprese già aperte. Da sola non prova niente: serve la frase.
+
+**Chi entra nel capitale non dà un contributo.** Se l'ente compra quote della società, QUANTO lo dice e non mostra importi.
+
+**Pagine che non si leggono.** Il portale incentivi.gov.it ha chiuso il 24 novembre 2026 e il nuovo indirizzo è incentivitalia.gov.it: per questo tante pagine «non rispondevano». Ora QUANTO legge il file aperto che il portale pubblica ogni notte (dati di Incentivi Italia, licenza CC BY 4.0) e lo riscarica da solo se ha più di 36 ore. Le voci di prima sono state ritrovate con il nuovo indirizzo, senza perdere il lavoro già fatto. Per le altre pagine QUANTO prova due volte; se non ci riesce, e non l'ha letta nelle ultime 72 ore, **la misura non si propone** e finisce tra le escluse con il motivo.
+
+**Altre correzioni.**
+- «Lavoratori» conteneva «oratori» e mandava alcune misure nel settore sport; «24 mesi» era letto come 24 dipendenti.
+- Un bando di un Comune, di una Provincia o di una Camera di commercio chiede sempre di controllare che la sede sia in quel territorio.
+- Le percentuali già salvate che venivano dal «contributo proprio» tornano in attesa di revisione. Il valore resta scritto.
+- Le ricerche di «Nuova impresa» fatte prima di oggi non si mostrano più: le risposte restano e la ricerca si rifà con un clic.
+
+**Cosa resta da sapere.** QUANTO confronta le frasi che riconosce. Per questo una misura mai studiata non è mai «adatta»: al massimo «da studiare», e il testo intero va letto prima di parlarne al cliente.
+
+## 41. Tutti i requisiti o niente, verifica prima del budget, Confronto aperto a tutti (21 dicembre 2026)
+**La regola.** Un bando si consiglia solo se **ogni** requisito di chi può chiederlo è provato per quell'impresa. Basta un requisito smentito e il bando non si usa: niente importo, niente piano, niente budget. Una domanda con un requisito mancante non si può inviare, o viene respinta subito. Che il bando paghi alcune spese del cliente non conta niente.
+
+**I tre esiti, ovunque nell'app** (Allocazione, Nuova impresa, sezione Bandi, Budget):
+- **Adatto**: ogni requisito è provato dai dati dell'impresa o dalle risposte dello studio. Solo questi entrano nelle somme.
+- **Da confermare: non consigliato**: nessun requisito è smentito, ma almeno uno non è provato. Non si mostrano importi né tetti. Lo studio può rispondere requisito per requisito.
+- **Non può chiederlo**: almeno un requisito è smentito. Il motivo si legge con le parole dell'ente.
+
+**I requisiti che ora si controllano, oltre a «già costituita o da costituire»:**
+- **start-up innovativa** iscritta alla sezione speciale: smentita se il profilo dice di no e l'ente la chiede in modo netto («esclusivamente», «possono presentare domanda»). Un premio («maggiorazione per le start-up innovative») o un elenco più largo («comprese le start-up innovative») non è un requisito. La **PMI innovativa** resta da confermare: il profilo non lo dice;
+- **dimensione** scritta nella frase: «solo PMI», «micro e piccole», «microimprese». Una grande impresa non chiede un bando per le PMI;
+- **soci disoccupati o inoccupati**, quando l'ente li chiede;
+- **cooperative**: un fondo per lavoratori costituiti in cooperativa non è per una SRL;
+- **filiera**: «filiera automotive», «filiera degli autobus». Serve farne parte e il codice ATECO da solo non lo dice: da confermare;
+- **codici ATECO e settori** del file nazionale, **settore scritto nel titolo** («Contributo alle edicole», «autotrasporto», «strutture ricettive»), **ente locale** (Comune, Provincia, Camera di commercio): prima si leggevano solo per alcune pagine, ora entrano nell'esame di ogni scheda;
+- **spesa minima** del progetto («progetti da almeno 7,5 milioni»): prima si perdeva. Se lo studio ha indicato la spesa del progetto si confronta; altrimenti è da confermare;
+- **età dell'impresa**: una «Sezione Start up» non è per un'impresa aperta nel 2005. Con cinque anni esatti decide la data scritta nel bando;
+- **DURC**: se il profilo dice che l'impresa non è in regola, nessun aiuto pubblico (DL 69/2013, art. 31);
+- **ente che compra quote** (capitale di rischio): non è un contributo, si mostra e non si consiglia da solo.
+
+**Un errore di lettura corretto.** «Esclusivamente» era letto come «esclusi»: la frase «possono presentare domanda esclusivamente le start-up innovative» passava come se l'ente non chiedesse niente. Ora restringe, come deve.
+
+**La verifica prima del budget.** Dalla sezione Bandi, «Fai il budget per questo bando» apre prima la verifica dei requisiti per il cliente scelto. È il passaggio standard e si può saltare. Per ogni requisito si legge cosa scrive l'ente e come sta l'impresa. Quelli aperti hanno due pulsanti: «Sì, l'impresa lo soddisfa» e «No». La risposta si salva con la data e chi l'ha data. Vale solo per quel cliente e per quella frase: se l'ente cambia il testo, la risposta vecchia non vale più. Con un requisito smentito il budget non si prepara, anche chiamando direttamente la bozza dal Budget. Stessa verifica nel Budget, nell'Allocazione e in Nuova impresa.
+
+**Il catalogo dice il vero.** Confronto voce per voce con il file nazionale: date, importi, forme dell'aiuto, regioni. Correzioni:
+- il «tetto provvisorio» che supponeva un aiuto del 100% quando la scheda non dava la spesa massima è tolto. Si mostra solo la cifra dell'ente;
+- la spesa minima senza massima ora si scrive («Almeno 7.500.000 €»);
+- le regioni ripetute nel file si contano una volta.
+
+**Confronto.** Lo standard è pubblicare il proprio budget per tutti gli studi, sempre senza nomi, cifre esatte o documenti. «Solo per il mio studio» resta una scelta.
+
+**Le prove.** `tests/test_requisiti_tutti.py` prova ogni requisito, le risposte dello studio e il blocco del budget. `tests/test_sessanta_prove_requisiti.py` fa 60 prove di utenti veri: sei imprese di studi diversi contro dieci misure. L'esito atteso è scritto a mano in `tests/sessanta_casi.py`. Ogni prova passa dalle rotte dell'app: iscrizione, cliente, profilo, verifica, risposte, budget. Al primo giro 20 prove su 60 non tornavano: in 12 sbagliava QUANTO (quasi sempre per «esclusivamente»), in 8 l'esito atteso andava precisato (per esempio un bar non è nella filiera dell'auto: è escluso, non da confermare).

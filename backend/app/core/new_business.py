@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from app.core import clients, company_profile as cp, events, matching, measures, open_check, relevance
 
 STATE = "new-business"
+LOGIC = 3                        # si alza quando cambia il modo di scegliere: le ricerche salvate prima non si mostrano più come valide, si rifanno
 # voce che il cliente capisce → categoria del motore
 SPEND: Dict[str, Dict[str, str]] = {
     "attrezzature": {"label": "Macchinari, arredi e attrezzature", "category": "CAPITAL_ASSETS"},
@@ -58,6 +59,8 @@ def _search_profile(scope: str, answers: Dict[str, Any]) -> Dict[str, Any]:
     if answers.get("innovative") is not None and profile.get("company_type") not in ("PERSONE", "DITTA"):
         profile["is_innovative_startup"] = bool(answers["innovative"])
     profile["spend_is_plan"], profile["spend_unknown"], profile["plan_works_eur"] = bool(answers.get("spend")), not answers.get("spend"), (answers.get("spend") or {}).get("lavori")
+    if answers.get("spend"):
+        profile["plan_total_eur"] = round(sum(float(v or 0) for v in (answers.get("spend") or {}).values()), 2)       # la spesa del progetto: decide i bandi con una spesa minima
     hires = answers.get("hires")
     if profile.get("company_status") == "DA_COSTITUIRE" and hires is not None:
         profile["size"] = cp.size_class(int(hires), None)
@@ -82,14 +85,17 @@ def _studied(r: Dict[str, Any], total: float) -> Dict[str, Any]:
     return {"bando_id": r["bando_id"], "name": r["name"], "issuer": r["issuer"], "group": "ADATTO" if r["fit"] == "ADATTO" else "DA_VERIFICARE", "studied": True,
             "kind": est.get("kind_label") or (r.get("mode") or {}).get("label"), "grant_eur": grant, "rate_pct": est.get("rate_pct") if grant else None,
             "own_eur": round(max(0.0, total - grant), 2) if grant else None, "deadline": r["when"]["closes"], "benefit_text": None, "url": r.get("url"), **_timing(r),
-            "why": [c["detail"] for c in r["checks"] if c["result"] == "OK"][:4], "to_check": unknown[:3] or (r["notes"][:1] if r["fit"] != "ADATTO" else []),
+            "why": [c["detail"] for c in sorted(r["checks"], key=lambda c: c["id"] not in ("who", "new_company")) if c["result"] == "OK"][:4],          # prima chi può chiederla, poi il resto
+            "to_check": unknown[:3] or (r["notes"][:1] if r["fit"] != "ADATTO" else []),
             "budget": (r.get("mode") or {}).get("budget") is not False}
 
 
 def _catalog(x: Dict[str, Any]) -> Dict[str, Any]:
     form = x.get("form") or []
-    return {"bando_id": x["bando_id"], "name": x["name"], "issuer": x["issuer"], "group": "DA_STUDIARE", "studied": False,
-            "kind": (", ".join(form) if isinstance(form, list) else str(form)) or None, "grant_eur": None, "rate_pct": None, "own_eur": None,
+    # una scheda del catalogo con un requisito non provato non si consiglia: va tra i «da confermare», non tra i «da studiare»
+    return {"bando_id": x["bando_id"], "name": x["name"], "issuer": x["issuer"], "group": "DA_VERIFICARE" if x.get("admission") == "DA_CONFERMARE" else "DA_STUDIARE", "studied": False,
+            "kind": (", ".join(dict.fromkeys(form)) if isinstance(form, list) else str(form)) or None,          # il file nazionale ripete la stessa forma per ogni linea
+            "grant_eur": None, "rate_pct": None, "own_eur": None,
             "deadline": x["when"]["closes"], **_timing(x), "benefit_text": x.get("benefit_text"), "why": x["reasons"][:4],
             "to_check": [str(t) for t in x["to_check"][:3]], "budget": x.get("budget") is not False, "url": x["source_url"], "for_new": bool(x.get("new_company"))}
 
@@ -179,7 +185,7 @@ def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> 
     excluded_count = len(excluded) if len(excluded) < 20 else sum(1 for r in res["results"] if r["fit"] == "NON_ADATTO" and r["bando_id"] not in shown_elsewhere) + stats["excluded"]
     items = studied + catalog[:30]
     # «misure controllate» = quelle in pagina + quelle escluse: il commercialista deve poter rifare il conto (prima contava solo il catalogo letto)
-    result = {"total_eur": total, "items": items, "elsewhere": other, "automatic": automatic, "checked": res["checked"], "excluded": excluded[:20],
+    result = {"total_eur": total, "items": items, "elsewhere": other, "automatic": automatic, "logic": LOGIC, "checked": res["checked"], "excluded": excluded[:20],
               "searched": len(items) + len(other) + len(automatic) + excluded_count,
               "excluded_count": excluded_count, "unread": stats["unread_candidates"],
               "counts": {g: sum(1 for x in studied + catalog if x["group"] == g) for g in ("ADATTO", "DA_VERIFICARE", "DA_STUDIARE")},
@@ -197,6 +203,9 @@ def as_of_today(saved: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     scaduto nel frattempo restava in elenco come possibile. Qui i giorni si ricontano e ciò che è scaduto esce, con il conto di quante ne sono uscite."""
     if not saved or not saved.get("result"):
         return saved
+    if saved["result"].get("logic") != LOGIC:
+        # la ricerca è di prima del 19/12/2026: proponeva misure senza aver provato chi può chiederle. Le risposte restano, l'elenco si rifà
+        return {**saved, "result": None, "outdated": True}
     today, res = date.today().isoformat(), dict(saved["result"])
     expired = 0
     for key in ("items", "elsewhere"):
@@ -238,7 +247,7 @@ def _still_open(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     out = []
     for x in items:
         f = facts.get(x["bando_id"])
-        if f is None or f.get("closed_on") or (x.get("deadline") or "9999") < date.today().isoformat() and not f.get("closes"):
+        if f is None or f.get("closed_on") or open_check.live_enabled() and not f.get("reached") and not f.get("recent") or (x.get("deadline") or "9999") < date.today().isoformat() and not f.get("closes"):
             continue
         first = f.get("first_come") or x.get("first_come")
         when = open_check.when({**f, "first_come": first}, dated=x.get("deadline"), recurring=(x.get("when") or {}).get("text") if "finestre" in ((x.get("when") or {}).get("text") or "") else None)
@@ -263,6 +272,8 @@ def client_pdf(scope: str, client_name: str, studio: Dict[str, Any], bando_ids: 
     saved = (clients.get_state(scope, STATE) or {}).get("value")
     if not saved:
         raise cp.ProfileError("Fai prima la ricerca: la pagina per il cliente nasce da lì")
+    if saved["result"].get("logic") != LOGIC:
+        raise cp.ProfileError("Questa ricerca è stata fatta con i controlli di prima: rifalla, poi scarica la pagina per il cliente")
     items = saved["result"]["items"] + saved["result"].get("elsewhere", [])
     if bando_ids:
         items = [x for x in items if x["bando_id"] in set(bando_ids)]

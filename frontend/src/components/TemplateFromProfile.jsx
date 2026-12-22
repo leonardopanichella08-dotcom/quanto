@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { Info } from './ui'
 import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Upload, Users } from 'lucide-react'
+import AdmissionCheck from './AdmissionCheck'
 import { api, fileToBase64 } from '../lib/api'
 import { CATEGORY_LABEL, fmtEur, su, quanti } from '../lib/format'
 import NumberInput from './NumberInput'
@@ -56,6 +57,7 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
   const [res, setRes] = useState(null)
   const [error, setError] = useState(null)
   const [showAll, setShowAll] = useState(false)
+  const [admitted, setAdmitted] = useState(null)              // la verifica dei requisiti: con uno smentito la bozza non si fa
 
   const generate = async () => {
     setBusy(true); setError(null)
@@ -77,6 +79,7 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
       </button>
       {open && (
         <div className="px-6 pb-6 pt-4 space-y-3 border-t border-line">
+          <AdmissionCheck bandoId={bando.bando_id} compact onResult={setAdmitted} />
           {(() => { const m = bando.funding_modes?.modes?.[0]; return m && !m.needs_project ? (
             <p className="text-xs p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5 text-ink-2 leading-relaxed"><strong className="text-ink">Questo bando non chiede un progetto nuovo</strong> ({m.label.toLowerCase()}). Si calcola {su(m.base)}. {m.ordinary_costs_ok ? 'Le spese che l’azienda sostiene già sono una base valida per questa bozza.' : 'Le spese di bilancio non sono la base: guarda gli acquisti e le persone dei piani dell’azienda.'}</p>
           ) : (
@@ -91,7 +94,7 @@ export default function TemplateFromProfile({ bando, onApply, onGoProfile, start
             <label className="space-y-1 text-xs text-ink-2"><span className="label">Avvio del progetto (facoltativo)</span>
               <input type="date" className="field !w-40" value={start} onChange={(e) => setStart(e.target.value)} title="Se la indichi, il controllo 46 verifica su ogni voce che la spesa sia dentro la finestra del bando" /></label>
             <label className="inline-flex items-center gap-2 text-xs text-ink-2 pb-2"><input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} />Riduci le voci sopra i tetti del bando</label>
-            <button className="btn-primary" disabled={busy || !(Number(scale) > 0)} onClick={generate}>{busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{res ? 'Rigenera la bozza' : 'Crea la bozza'}</button>
+            <button className="btn-primary" disabled={busy || !(Number(scale) > 0) || admitted?.can_budget === false} onClick={generate}>{busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{res ? 'Rigenera la bozza' : 'Crea la bozza'}</button>
             <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('quanto-assistant', { detail: { task: 'budget', bandoId: bando.bando_id, scale: Number(scale) > 0 ? Number(scale) : undefined } }))}>Fallo fare all’assistente</button>
           </div>
           {error && (

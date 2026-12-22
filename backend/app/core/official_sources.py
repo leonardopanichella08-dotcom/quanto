@@ -11,6 +11,7 @@ Cosa fa il raccoglitore, e cosa NON fa:
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 from datetime import date
@@ -52,7 +53,7 @@ SOURCES: List[Dict[str, Any]] = [
     # -------- agenzie, enti e fondi nazionali
     _s("invitalia", "Invitalia", AGENZIA, "https://www.invitalia.it/", hubs=["https://www.invitalia.it/incentivi-e-strumenti"], topic="imprese, startup, Sud",
        note="già raccolta dalla mappa del sito: ogni scheda è nel catalogo"),
-    _s("incentivi", "incentivi.gov.it (portale nazionale degli incentivi)", AGENZIA, "https://www.incentivi.gov.it/", topic="tutti: nazionali, regionali, camerali",
+    _s("incentivi", "Incentivi Italia (portale nazionale degli incentivi, ex incentivi.gov.it)", AGENZIA, "https://www.incentivitalia.gov.it/", topic="tutti: nazionali, regionali, camerali",
        note="già raccolta dalla mappa del sito: contiene anche molte misure regionali e delle Camere di commercio"),
     _s("simest", "SIMEST", AGENZIA, "https://www.simest.it/", hubs=["https://www.simest.it/finanziamenti"], topic="export, internazionalizzazione"),
     _s("mcc", "Fondo di garanzia per le PMI (Mediocredito Centrale)", AGENZIA, "https://www.fondidigaranzia.mcc.it/", topic="garanzia sul credito",
@@ -75,7 +76,7 @@ SOURCES: List[Dict[str, Any]] = [
     _s("unioncamere", "Unioncamere", CAMERE, "https://www.unioncamere.gov.it/", topic="sistema delle Camere di commercio"),
     _s("pid", "Punto Impresa Digitale (Camere di commercio)", CAMERE, "https://www.puntoimpresadigitale.camcom.it/", topic="digitale, voucher I4.0"),
     _s("camcom", "Camere di commercio (portale nazionale)", CAMERE, "https://www.camcom.gov.it/", topic="contributi alle imprese del territorio",
-       note="i bandi delle singole Camere sono in buona parte già nel catalogo di incentivi.gov.it"),
+       note="i bandi delle singole Camere sono in buona parte già nel catalogo di Incentivi Italia"),
     # -------- Unione europea
     _s("ue_ft", "EU Funding & Tenders Portal", UE, "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/home", topic="tutti i programmi europei",
        note="è un'applicazione JavaScript: serve la sua interfaccia dati, non ancora collegata"),
@@ -148,8 +149,17 @@ def is_official_for(url: Optional[str], bando: Optional[Dict[str, Any]] = None) 
     host = research.host_of(url or "")
     if not host or not (url or "").lower().startswith(("http://", "https://")):
         return False
-    own = research.host_of((bando or {}).get("source_url") or "")
-    return research.classify_url(url) == "UFFICIALE" or is_official_host(host) or (bool(own) and host.removeprefix("www.") == own.removeprefix("www."))
+    own = {research.host_of((bando or {}).get("source_url") or ""), research.host_of(national_link(bando) or "")} - {""}
+    return research.classify_url(url) == "UFFICIALE" or is_official_host(host) or host.removeprefix("www.") in {h.removeprefix("www.") for h in own}
+
+
+def national_link(bando: Optional[Dict[str, Any]]) -> Optional[str]:
+    """La pagina dell'ente che il catalogo nazionale degli incentivi indica per questa misura («Link istituzionale»)."""
+    try:
+        meta = json.loads((bando or {}).get("catalog_meta") or "{}")
+    except (TypeError, ValueError):
+        return None
+    return meta.get("official_url") if isinstance(meta, dict) and meta.get("od") else None
 
 
 # ------------------------------------------------------------------------------------------------ che cosa è un bando
@@ -390,7 +400,7 @@ def registry() -> Dict[str, Any]:
     for s in SOURCES:
         st = states.get(s["id"])
         aggregated = s["id"] in HARVESTED_BY_OTHER
-        count = by_issuer.get(s["name"], 0) if not aggregated else by_issuer.get("incentivi.gov.it" if s["id"] == "incentivi" else "Invitalia", 0)
+        count = by_issuer.get(s["name"], 0) if not aggregated else by_issuer.get("Incentivi Italia" if s["id"] == "incentivi" else "Invitalia", 0)
         if st is None:
             status = "COPERTA" if aggregated else "DA_CONTROLLARE"
         elif aggregated:

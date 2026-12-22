@@ -58,7 +58,7 @@ export default function CatalogBrowser({ onPick, picking }) {
         <div>
           <h3 className="font-semibold text-base flex items-center gap-2"><Layers className="w-4 h-4 text-brand-ink" />Catalogo nazionale dei bandi <Hint id="bando_catalogo" /></h3>
           <p className="text-xs text-ink-2 leading-relaxed max-w-2xl mt-1">
-            Ogni notte QUANTO scarica da solo l'elenco dei bandi nazionali, regionali e comunali (incentivi.gov.it, Invitalia e le pagine di ministeri, Regioni e agenzie):
+            Ogni notte QUANTO scarica da solo l'elenco dei bandi nazionali, regionali e comunali (Incentivi Italia, Invitalia e le pagine di ministeri, Regioni e agenzie):
             {total > 0 && <> oggi ne ha in memoria <strong className="text-ink">{total.toLocaleString('it-IT', { useGrouping: 'always' })}</strong>.</>} Per la maggior parte
             si conosce solo nome, ente e link ufficiale: non sono ancora stati letti. Cercane uno e chiedi a QUANTO di analizzarlo per intero.
           </p>

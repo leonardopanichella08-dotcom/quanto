@@ -26,7 +26,7 @@ def seed(bando_id, name, meta, summary=""):
 
 def test_chi_deve_aprire_ha_bisogno_di_una_frase_che_lo_ammetta():
     fit = relevance.new_company_fit
-    assert fit("Bando X", [], ["Impresa da costituire"]) == "SI"
+    assert fit("Bando X", [], ["Impresa da costituire"]) == "CASELLA"                         # la casella spuntata non è una frase: da sola non prova
     assert fit("Bando X", ["Possono fare domanda le persone fisiche che intendono costituire una società."]) == "SI"
     assert fit("Sostegno alle nuove imprese", []) == "FORSE"
     assert fit("Innovazione", ["Domande da ATS da costituire tra imprese."]) is None               # un raggruppamento non è una nuova impresa
@@ -237,7 +237,7 @@ def test_la_ricerca_salvata_si_rilegge_con_la_data_di_oggi():
     tra5, ieri = (date.today() + timedelta(days=5)).isoformat(), (date.today() - timedelta(days=1)).isoformat()
     base = {"group": "DA_VERIFICARE", "section": "BANDO", "first_come": None}
     vecchio = {"closes": tra5, "opens": None, "days_left": 12, "urgent": True, "text": "Scade · mancano 12 giorni"}
-    saved = {"answers": ANSWERS, "at": "2026-12-11T10:00:00Z", "result": {"total_eur": 0, "elsewhere": [], "automatic": [], "counts": {"DA_VERIFICARE": 3}, "sections": {"BANDO": 3}, "items": [
+    saved = {"answers": ANSWERS, "at": "2026-12-11T10:00:00Z", "result": {"logic": new_business.LOGIC, "total_eur": 0, "elsewhere": [], "automatic": [], "counts": {"DA_VERIFICARE": 3}, "sections": {"BANDO": 3}, "items": [
         {**base, "bando_id": "VIVO", "deadline": tra5, "when": vecchio},
         {**base, "bando_id": "SCADUTO", "deadline": ieri, "when": {**vecchio, "closes": ieri}},
         {**base, "bando_id": "FINESTRE", "deadline": None, "when": {"closes": None, "opens": None, "text": "Si apre a finestre"}}]}}
@@ -246,3 +246,5 @@ def test_la_ricerca_salvata_si_rilegge_con_la_data_di_oggi():
     assert new["items"][0]["when"]["text"].endswith("mancano 5 giorni") and new["items"][1]["when"]["text"] == "Si apre a finestre"
     assert saved["result"]["items"][0]["when"]["text"].endswith("12 giorni")                       # ciò che è salvato non si riscrive
     assert new_business.as_of_today(None) is None
+    vecchia = {**saved, "result": {**saved["result"], "logic": None}}                              # fatta prima dell'esame d'ammissione: non si mostra più, si rifà
+    assert new_business.as_of_today(vecchia)["result"] is None and new_business.as_of_today(vecchia)["answers"] == ANSWERS

@@ -465,7 +465,11 @@ SITEMAP_2 = """<urlset><url><loc>http://incentivi:8080/it/catalogo/bando-giovani
 <url><loc>http://incentivi:8080/it/catalogo/2021-comune-di-dongo-contributi-sostegno-del-commercio</loc></url></urlset>"""
 
 
+MAPPA = {"name": "portale con la mappa", "site": "https://www.incentivi.gov.it", "sitemap": "https://www.incentivi.gov.it/sitemap.xml", "path": "/it/catalogo/"}          # un portale che elenca le misure nella mappa del sito
+
+
 def _catalog_get(monkeypatch, extra=None):
+    monkeypatch.setattr(discovery, "CATALOGS", [MAPPA, discovery.CATALOGS[1]])
     pages = {"https://www.incentivi.gov.it/sitemap.xml": SITEMAP_INDEX, "https://www.incentivi.gov.it/sitemap.xml?page=1": SITEMAP_1, "https://www.incentivi.gov.it/sitemap.xml?page=2": SITEMAP_2}
     pages.update(extra or {})
 

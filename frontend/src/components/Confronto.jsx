@@ -75,7 +75,7 @@ export default function Confronto({ validation, client, bando }) {
   const [region, setRegion] = useState('')
   const [rec, setRec] = useState(null)
   const [recError, setRecError] = useState(null)
-  const [form, setForm] = useState({ shares: {}, total: '', outcome: 'BOZZA', score: '', note: '', shared: false })                   // lo standard è lo studio: si pubblica per tutti solo se lo si sceglie
+  const [form, setForm] = useState({ shares: {}, total: '', outcome: 'BOZZA', score: '', note: '', shared: true })                    // 21/12: lo standard è pubblicare per tutti (anonimo); restare nello studio è una scelta. Prima: si pubblica per tutti solo se lo si sceglie
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState(null)
   const [error, setError] = useState(null)
@@ -227,12 +227,12 @@ export default function Confronto({ validation, client, bando }) {
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-semibold tracking-tight">Salva il tuo budget</h3>
-            <p className="text-sm text-ink-2 mt-1 max-w-xl">Di base resta nel tuo studio. Se lo pubblichi per tutti, in forma anonima, allena il motore di QUANTO e ti mette da parte {fmtTok(bonus)} token.</p>
+            <p className="text-sm text-ink-2 mt-1 max-w-xl">Di base si pubblica per tutti, in forma anonima: allena il motore di QUANTO e ti mette da parte {fmtTok(bonus)} token. Se preferisci, resta solo nel tuo studio.</p>
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Chi vede questo budget">
-          {[[false, 'Solo nel mio studio', 'Lo standard. Resta tuo e allena solo il motore interno dello studio.', null],
-            [true, 'Per tutti', 'Anonimo: niente ragione sociale né partita IVA. Allena il motore collettivo. Oggi i token sono illimitati: il premio si mette da parte e varrà in futuro.', `+${fmtTok(bonus)} token`]].map(([val, title, text, tag]) => (
+          {[[true, 'Per tutti', 'Lo standard. Anonimo: niente ragione sociale né partita IVA. Allena il motore collettivo. Oggi i token sono illimitati: il premio si mette da parte e varrà in futuro.', `+${fmtTok(bonus)} token`],
+            [false, 'Solo nel mio studio', 'Resta tuo e allena solo il motore interno dello studio.', null]].map(([val, title, text, tag]) => (
             <button key={String(val)} type="button" role="radio" aria-checked={(form.shared !== false) === val} onClick={() => setForm({ ...form, shared: val })}
               className={`text-left rounded-2xl p-5 transition flex flex-col justify-start gap-1 ${(form.shared !== false) === val ? 'bg-white ring-1 ring-inset ring-ink' : 'bg-field hover:bg-tint-2'}`}>
               <span className="flex items-center gap-2 text-sm font-semibold text-ink"><span className={`w-4 h-4 rounded-full border-2 inline-flex items-center justify-center ${(form.shared !== false) === val ? 'border-ink' : 'border-line-strong'}`}>{(form.shared !== false) === val && <span className="w-2 h-2 rounded-full bg-ink" />}</span>{title}
@@ -244,7 +244,7 @@ export default function Confronto({ validation, client, bando }) {
         <Info label="Perché pubblicare e cosa si condivide">
           <p>Il motore collettivo è ciò che rende QUANTO più utile di un foglio di calcolo: impara da tanti budget e dice come li hanno composti le aziende simili. Più studi pubblicano, più il consiglio è preciso, anche per i tuoi clienti.</p>
           <p><strong className="text-ink">Si condivide solo</strong>: nicchia (codice ATECO), bando, Regione, dimensione, ripartizione in percentuali ed esito. Mai ragione sociale, partita IVA, importi di una persona né la nota. Dei budget degli altri studi si usano solo gruppi di almeno 3.</p>
-          <p><strong className="text-ink">Il premio</strong> è di {fmtTok(bonus)} token, una volta per cliente e bando e al massimo 10 al mese. Per averlo il budget deve essere di un lavoro (un cliente). «Solo nel mio studio» è lo standard e non dà premi: alimenta soltanto il motore interno. Puoi pubblicarlo dopo dall’elenco in fondo e il premio arriva allora. Finché QUANTO è gratuito i token premio si mettono da parte: li vedi nel Profilo, alla voce Token.</p>
+          <p><strong className="text-ink">Il premio</strong> è di {fmtTok(bonus)} token, una volta per cliente e bando e al massimo 10 al mese. Per averlo il budget deve essere di un lavoro (un cliente). «Per tutti» è lo standard; «Solo nel mio studio» non dà premi e alimenta soltanto il motore interno. Puoi pubblicarlo dopo dall’elenco in fondo e il premio arriva allora. Finché QUANTO è gratuito i token premio si mettono da parte: li vedi nel Profilo, alla voce Token.</p>
         </Info>
         <div className="space-y-3">
           <div className="grid sm:grid-cols-4 gap-3">

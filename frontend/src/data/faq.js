@@ -88,7 +88,7 @@ export const FAQ = [
   {
     cat: 'La ricerca delle agevolazioni',
     items: [
-      ['Dove cerca i bandi QUANTO?', 'In un catalogo nazionale aggiornato ogni notte dalle schede ufficiali (incentivi.gov.it, Invitalia) e da un registro di 90 fonti ufficiali: ministeri, agenzie, Camere di commercio, programmi europei e tutte le Regioni.'],
+      ['Dove cerca i bandi QUANTO?', 'In un catalogo nazionale aggiornato ogni notte dalle schede ufficiali (Incentivi Italia, ex incentivi.gov.it, e Invitalia) e da un registro di 90 fonti ufficiali: ministeri, agenzie, Camere di commercio, programmi europei e tutte le Regioni.'],
       ['Cerca solo tra i bandi già studiati?', 'No. Cerca tra tutti i bandi aperti del catalogo. Le schede non ancora lette vengono lette subito, a lotti, quando si apre l’Allocazione.'],
       ['Che differenza c’è tra «letto in breve» e «studiato a fondo»?', 'La lettura breve è la scheda ufficiale: chi può partecipare, quali spese ammette, di quale regione è. Lo studio a fondo legge avvisi, decreti e allegati e ne ricava le regole numeriche: solo dopo il bando ha un importo vero e un budget controllabile.'],
       ['Che cosa vuol dire «affine»?', 'È un ordinamento dei bandi non ancora studiati: conta quanto le spese ammesse dalla scheda coprono le spese dell’impresa, con un bonus per la regione e il settore e una penalità se il bando è per un altro tipo di impresa.'],
@@ -99,7 +99,7 @@ export const FAQ = [
       ['Che cos’è il «tetto provvisorio»?', 'Per un bando letto solo in breve, se la scheda ha delle cifre, QUANTO mostra un massimo ricavato da quelle cifre. Non è una stima e non entra nei calcoli: serve a capire se vale la pena studiarlo.'],
       ['Posso cercare un bando per nome?', 'Sì: prima tra i bandi in memoria, poi sul web, e se è quello giusto lo si conferma e lo si studia.'],
       ['Come vengono tolti i bandi chiusi?', 'Ogni notte si eliminano le voci certamente chiuse. Un bando già studiato o richiesto da un cliente non si cancella mai in automatico.'],
-      ['Trova anche i bandi regionali e camerali?', 'Sì, da incentivi.gov.it e dai siti delle Regioni e delle Camere di commercio nel registro delle fonti. Alcuni portali regionali costruiti solo in JavaScript non sono leggibili da un server, e lo stato della fonte lo dice.'],
+      ['Trova anche i bandi regionali e camerali?', 'Sì, da Incentivi Italia (ex incentivi.gov.it) e dai siti delle Regioni e delle Camere di commercio nel registro delle fonti. Alcuni portali regionali costruiti solo in JavaScript non sono leggibili da un server, e lo stato della fonte lo dice.'],
       ['Trova i bandi europei?', 'Alcuni programmi europei sono nel registro delle fonti; il portale Funding & Tenders richiede un collegamento dati non ancora attivo.'],
       ['Si possono aggiungere nuovi bandi a mano?', 'Gli utenti possono cercarli e farli studiare; il caricamento di un bando da testo libero è riservato al team interno.'],
       ['Che cosa vedo dei documenti per la domanda?', 'Per ogni bando QUANTO cerca sulla pagina ufficiale moduli, formulari, allegati e istruzioni, li conserva e ne ricava documenti da presentare, domande, dati da inserire e dichiarazioni da rendere, ciascuno con il file da cui viene.'],
@@ -219,7 +219,7 @@ export const FAQ = [
       ['Quanto è sicuro il consiglio?', 'Lo dice sempre: fiducia alta, media o bassa secondo quanti template lo sostengono. Con pochi dati scrive «ancora pochi dati» e non inventa.'],
       ['Che cosa sono i template di esempio?', 'Budget costruiti sulle regole dei bandi curati e verificati con esse, per far partire il consiglio. Non sono aziende reali, non hanno un esito e pesano la metà; escono quando ci sono abbastanza template reali.'],
       ['Il consiglio rispetta le regole del bando?', 'Sì: il consiglio e il budget confrontato sono verificati con le regole di quota del bando; se non le rispettano si propone la versione che le rispetta.'],
-      ['Pubblicare un budget conviene?', 'Salvarlo solo nello studio è lo standard. Pubblicarlo per tutti (anonimo) allena il motore collettivo e dà 0,5 token di premio, al massimo dieci volte al mese. Finché i token sono illimitati, il premio si mette da parte e varrà quando i token conteranno.'],
+      ['Pubblicare un budget conviene?', 'Pubblicarlo per tutti (anonimo) è lo standard: allena il motore collettivo e dà 0,5 token di premio, al massimo dieci volte al mese. Se preferisci, puoi salvarlo solo nello studio, senza premio. Finché i token sono illimitati, il premio si mette da parte e varrà quando i token conteranno.'],
       ['Il Confronto è una previsione di esito?', 'No: è una statistica sulla struttura della spesa. Non sostituisce la verifica dei requisiti formali.'],
       ['Posso confrontare due bandi sullo stesso progetto?', 'Sì: il Confronto lavora sullo stesso budget con lo stesso metodo, così si decide con il cliente su basi omogenee.'],
     ],

@@ -79,8 +79,8 @@ export function BandiChart({ match }) {
   const anyProject = top.some((r) => r.mode?.needs_project)
   return (
     <div className="space-y-2">
-      <Stack parts={[{ v: s.ADATTO, c: GREEN, l: 'Adatti' }, { v: s.DA_VERIFICARE, c: AMBER, l: 'Da verificare' }, { v: s.NON_ADATTO, c: RED, l: 'Non adatti' }]} />
-      <Legend items={[[GREEN, `${quanti(s.ADATTO, 'adatto', 'adatti')}`], [AMBER, `${s.DA_VERIFICARE} da verificare`], [RED, `${s.NON_ADATTO} non adatti`]]} />
+      <Stack parts={[{ v: s.ADATTO, c: GREEN, l: 'Adatti' }, { v: s.DA_VERIFICARE, c: AMBER, l: 'Da confermare' }, { v: s.NON_ADATTO, c: RED, l: 'Non adatti' }]} />
+      <Legend items={[[GREEN, `${quanti(s.ADATTO, 'adatto', 'adatti')}`], [AMBER, `${s.DA_VERIFICARE} da confermare`], [RED, `${s.NON_ADATTO} non adatti`]]} />
       {top.length > 0 && <div className="space-y-1 pt-1">{top.map((r) => <Hbar key={r.bando_id} label={r.mode?.needs_project ? `${r.name} · a progetto` : r.name} value={r.estimate.covered_eur} max={max} color={r.mode?.needs_project ? SLATE : GREEN} right={fmtEur(r.estimate.covered_eur)} />)}</div>}
       {anyProject && <Legend items={[[GREEN, 'si sommano in «Tutti insieme»'], [SLATE, 'a progetto: si calcolano in «Progetti»']]} />}
     </div>

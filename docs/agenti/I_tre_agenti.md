@@ -32,7 +32,9 @@ Prima dei tre agenti, la catena che li alimenta tutti. Ogni passo è **un'idea s
 ### Passo 1. Raccogliere: da dove arrivano i bandi
 **Cosa fa.** Ogni notte il sistema cerca bandi nuovi. Non usa un motore di ricerca: va **direttamente sui siti ufficiali**.
 - **90 fonti** (`official_sources.py`): 16 ministeri e dipartimenti, 18 agenzie e fondi (Invitalia, SIMEST, INPS, ISMEA…), 3 sistemi camerali, 7 fonti UE, 46 Regioni e finanziarie regionali.
-- **Due mappe di sito** (`discovery.py`): incentivi.gov.it e Invitalia, circa 6.000 voci in tutto.
+- **Catalogo nazionale** (`open_data.py`): il file aperto di Incentivi Italia (ex incentivi.gov.it), circa 6.200 misure di cui 800 aperte, riletto ogni notte. In più la mappa del sito di Invitalia (`discovery.py`).
+- **Esame d'ammissione** (`eligibility.py`): su ogni misura, prima di proporla, si confronta con l'impresa la frase dell'ente su chi può chiederla. Le spese ammesse non provano niente.
+- **Tutti i requisiti o niente** (21/12): start-up innovativa, dimensione, ATECO e settore, cooperativa, filiera, spesa minima, età dell'impresa, DURC. Uno smentito = il bando non si consiglia e il budget non si prepara; uno non provato = «da confermare», senza importi, finché lo studio non risponde (`admission.py`).
 - Dalla pagina dell'ente prende i collegamenti il cui testo nomina un *bando, avviso, contributo, voucher, incentivo, finanziamento*. Il **nome del bando è il testo esatto del collegamento**: date, importi e requisiti non si scrivono mai dal nome.
 - Scarta: gare d'appalto, concorsi, graduatorie, delibere, bandi per i Comuni, edizioni passate, nomi di sezione («Bandi e avvisi»), notizie di servizio.
 - Se un sito non risponde o costruisce l'elenco con JavaScript (illeggibile da un server), lo **dice** nello stato della fonte. Nessuna voce inventata.
@@ -416,7 +418,7 @@ Somma dei pesi 4,25. Consiglio: personale (180 + 50 + 5) ÷ 4,25 ≈ **55,3%**, 
 - **Unifica i budget storici** in un'unica tabella con **origine**: `REALE` (di uno studio), `STORICO` (importato da fonte pubblica con indirizzo), `ESEMPIO` (costruito sulle regole). Le tre origini pesano diversamente e il testo dice quali ha usato.
 
 **Cosa chiede all'utente (solo quando serve)**
-Nicchia, bando e esito. E, quando salva, la scelta chiara **«Per tutti» o «Solo nello studio»**.
+Nicchia, bando e esito. E, quando salva, la scelta chiara **«Per tutti» (lo standard dal 21/12/2026) o «Solo nello studio»**.
 
 **Cosa NON fa**
 - Non promette un esito di bando. Dice sempre: *«È un'indicazione statistica sulla struttura della spesa, non una previsione di esito.»*

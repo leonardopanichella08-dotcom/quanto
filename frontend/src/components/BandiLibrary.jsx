@@ -10,6 +10,7 @@ import ResearchPanel from './ResearchPanel'
 import CatalogBrowser from './CatalogBrowser'
 import SourcesPanel from './SourcesPanel'
 import ApplicationDocs from './ApplicationDocs'
+import AdmissionCheck from './AdmissionCheck'
 import { Hint, Term } from './Help'
 
 const COV_STYLE = {
@@ -130,6 +131,8 @@ const TAB_HINT = { rules: 'bando_scheda_regole', reqs: 'bando_scheda_req', spese
 
 function Detail({ bando, onUse, using, onStudied }) {
   const [tab, setTab] = useState('rules')
+  const [checking, setChecking] = useState(false)          // prima del budget, la verifica dei requisiti: è il passo standard (si può saltare)
+  useEffect(() => { setChecking(false) }, [bando.bando_id])
   const rules = bando.rules.filter((r) => r.status === 'PUBLISHED')        // le regole in disaccordo le vede solo il Quartier Generale
   const requirements = bando.requirements.filter((r) => r.kind !== 'DA_REVISIONARE')
   const scope = bando.expense_scope || { excluded: [], eligible: [] }
@@ -147,13 +150,20 @@ function Detail({ bando, onUse, using, onStudied }) {
         <div className="space-y-1 max-w-xs">
           {noBudget
             ? <p className="text-xs text-ink rounded-xl bg-ink/5 border border-ink/20 p-2.5 leading-snug">È un’agevolazione: non si fa un budget di spese{bando.access?.base ? `. Si calcola ${su(bando.access.base)}` : ''}.</p>
-            : study.budget_ready && (
-              <button onClick={() => onUse(bando.bando_id)} disabled={using} className="btn-primary flex items-center gap-2">
+            : study.budget_ready && !checking && (
+              <button onClick={() => setChecking(true)} disabled={using} className="btn-primary flex items-center gap-2">
                 {using && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Fai il budget per questo bando
               </button>
             )}
         </div>
       </div>
+      {checking && !noBudget && (
+        <div className="space-y-2">
+          <p className="text-xs text-ink-2">Prima del budget controllo che il cliente possa davvero chiedere questo bando: con un requisito mancante la domanda non si può inviare.</p>
+          <AdmissionCheck bandoId={bando.bando_id} onContinue={() => onUse(bando.bando_id)} onSkip={() => onUse(bando.bando_id)} />
+          <button className="link text-xs" onClick={() => setChecking(false)}>Chiudi la verifica</button>
+        </div>
+      )}
 
       {bando.benefit && (
         <div className="p-3 rounded-xl bg-field border border-line text-xs text-ink-2 leading-relaxed">

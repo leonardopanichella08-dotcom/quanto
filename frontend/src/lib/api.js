@@ -234,6 +234,8 @@ export const api = {
   forecastTemplate: () => call('/profile/forecast-template').then((r) => r.json()),
   saveForecastTemplate: (growth, label, note) => call('/profile/forecast-template', { method: 'PUT', headers: json, body: JSON.stringify({ growth, label, note }) }).then((r) => r.json()),
   deleteForecastTemplate: () => call('/profile/forecast-template', { method: 'DELETE' }).then((r) => r.json()),
+  admission: (bando_id) => post('/profile/admission', { bando_id }),
+  admissionConfirm: (bando_id, sig, answer) => post('/profile/admission/confirm', { bando_id, sig, answer }),
   profileTemplate: (bando_id, scale_pct, fit, year, project_start) => post('/profile/template', { bando_id, scale_pct, fit, ...(year ? { year } : {}), ...(project_start ? { project_start } : {}) }),
   expenseTypes: () => call('/profile/expense-types').then((r) => r.json()),
   profileExpenses: (year) => call(`/profile/expenses${year ? `?year=${year}` : ''}`).then((r) => r.json()),

@@ -200,6 +200,8 @@ UTENTE    GET    /api/v2/pattern/categories
 UTENTE    POST   /api/v2/pattern/match
 UTENTE    GET    /api/v2/profile
 UTENTE    PUT    /api/v2/profile
+UTENTE    POST   /api/v2/profile/admission
+UTENTE    POST   /api/v2/profile/admission/confirm
 UTENTE    GET    /api/v2/profile/aids
 UTENTE    POST   /api/v2/profile/aids/confirm
 UTENTE    PUT    /api/v2/profile/aids/entries

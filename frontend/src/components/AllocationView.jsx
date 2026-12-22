@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import AdmissionCheck from './AdmissionCheck'
 import { api } from '../lib/api'
 import { fmtEur, fmtNum, su, CATEGORY_LABEL, STATUS_LABEL, STATUS_STYLE, quanti } from '../lib/format'
 import { leggiNumero } from '../lib/numero'
@@ -70,7 +71,7 @@ const TARGETS = [
 
 const FIT = {
   ADATTO: ['Adatto', 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'],
-  DA_VERIFICARE: ['Da verificare', 'bg-amber-500/15 text-amber-700 border-amber-500/30'],
+  DA_VERIFICARE: ['Da confermare', 'bg-amber-500/15 text-amber-700 border-amber-500/30'],
   NON_ADATTO: ['Non adatto', 'bg-red-500/10 text-red-700 border-red-500/30'],
 }
 const CHECK_ICON = { OK: [CheckCircle2, 'text-emerald-700'], FAIL: [XCircle, 'text-red-700'], UNKNOWN: [CircleHelp, 'text-amber-700'] }
@@ -84,6 +85,8 @@ const AFFINITY = { ALTA: ['Molto affine', 'bg-emerald-500/15 text-emerald-700 bo
 function CatalogCard({ it, onStudied }) {
   const [label, tone] = it.unread ? ['Scheda da leggere', 'bg-tint text-ink-2 border-line-strong'] : AFFINITY[it.affinity]
   const [docs, setDocs] = useState(false)
+  const [verify, setVerify] = useState(false)
+  const pending = it.admission === 'DA_CONFERMARE'                // un requisito non provato: la scheda non si consiglia
   return (
     <div className="rounded-2xl border border-line bg-field p-4 space-y-2.5">
       <div className="flex flex-wrap items-start gap-2">
@@ -92,13 +95,14 @@ function CatalogCard({ it, onStudied }) {
           <p className="text-[11px] text-mute">{it.issuer || 'Ente non indicato'}{!it.when && it.deadline && it.deadline !== 'non indicata' ? ` · scade il ${it.deadline.split('-').reverse().join('/')}` : ''}{!it.when && it.state === 'IN_ARRIVO' && it.opens ? ` · apre il ${it.opens.split('-').reverse().join('/')}` : ''}</p>
         </div>
         <span className={`tag ${tone}`}>{label}</span>
+        {pending && <span className="tag bg-amber-500/15 text-amber-700">Da confermare: non consigliato</span>}
         {it.budget === false && <span className="tag border-ink/30 bg-ink/10 text-ink">Agevolazione · niente budget</span>}
       </div>
       <Timing x={{ ...it, url: it.source_url }} />
       {it.summary && <p className="text-xs text-ink-2 leading-relaxed">{it.summary}</p>}
       <div className="flex flex-wrap gap-1.5 text-[11px]">
         {(it.form || []).map((f) => <span key={f} className="tag border-line-strong text-ink-2">{f}</span>)}
-        {(it.benefit_text || it.benefit_range) && <span className="tag border-emerald-500/30 text-emerald-700">Agevolazione: {it.benefit_text || it.benefit_range}</span>}
+        {(it.benefit_text || it.benefit_range) && <span className={`tag ${pending ? 'border-line-strong text-ink-2' : 'border-emerald-500/30 text-emerald-700'}`}>Agevolazione dichiarata dall’ente: {it.benefit_text || it.benefit_range}</span>}
       </div>
       {it.provisional && (
         <div className="rounded-xl bg-white border border-amber-500/30 px-3 py-2 text-xs text-ink-2 leading-relaxed">
@@ -107,8 +111,10 @@ function CatalogCard({ it, onStudied }) {
         </div>
       )}
       {it.reasons.length > 0 && <ul className="text-xs text-ink-2 space-y-0.5">{it.reasons.map((r) => <li key={r} className="flex gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-emerald-600 shrink-0" />{r}</li>)}</ul>}
-      {it.to_check.length > 0 && <p className="text-[11px] text-amber-700">Da verificare: {it.to_check.join(', ')}.</p>}
+      {it.to_check.length > 0 && <p className="text-[11px] text-amber-700">Da confermare prima di consigliarlo: {it.to_check.join(', ')}.</p>}
+      {verify && <AdmissionCheck bandoId={it.bando_id} compact />}
       <div className="flex flex-wrap items-start gap-3 pt-1">
+        {!it.unread && <button className="text-xs link pt-2" onClick={() => setVerify(!verify)}>{verify ? 'Chiudi la verifica' : 'Verifica i requisiti'}</button>}
         <PipelineButton bandoId={it.bando_id} label="Studia questo bando" onDone={(r) => onStudied(it, r)} />
         {it.source_url && <a href={it.source_url} target="_blank" rel="noreferrer" className="text-xs link inline-flex items-center gap-1 pt-2"><ExternalLink className="w-3 h-3" />Scheda ufficiale</a>}
         <button className="text-xs link pt-2" aria-expanded={docs} onClick={() => setDocs(!docs)}>{docs ? 'Chiudi i documenti' : 'Documenti per la domanda'}</button>
@@ -220,7 +226,7 @@ function OutsideSum({ items, more, onMore }) {
           </li>
         ))}
       </ul>
-      {more > 0 && <button className="text-xs underline text-ink-2" onClick={onMore}>{more === 1 ? 'Un altro bando è da verificare' : `Altri ${quanti(more, 'bando', 'bandi')} sono da verificare`}: nessuno ha un importo calcolato, vedili nei bandi</button>}
+      {more > 0 && <button className="text-xs underline text-ink-2" onClick={onMore}>{more === 1 ? 'Un altro bando è da confermare' : `Altri ${quanti(more, 'bando', 'bandi')} sono da confermare`}: nessuno ha un importo calcolato, vedili nei bandi</button>}
     </div>
   )
 }
@@ -389,8 +395,9 @@ function RealityPanel({ plan, lines, measures, ateco }) {
   )
 }
 
-function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', scenario = 'ANNUAL', linked = [], onPickProject }) {
+function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', scenario = 'ANNUAL', linked = [], onPickProject, onRecheck }) {
   const [open, setOpen] = useState(false)
+  const [verify, setVerify] = useState(false)                    // la verifica dei requisiti, requisito per requisito, con le risposte dello studio
   const [signaled, setSignaled] = useState(null)
   const [budgetNo, setBudgetNo] = useState(null)                 // il budget non si può fare: il motivo resta sulla scheda
   const [budgetBusy, setBudgetBusy] = useState(false)
@@ -426,6 +433,8 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
         </div>
       ) : projectOnly && scenario === 'PROJECT' ? (
         <p className="text-sm text-ink-2 leading-snug">{e ? <>Contributo fino al <span className="font-semibold text-ink tabular-nums">{fmtNum(e.rate_pct, 0)}%</span> delle spese del progetto.</> : 'Contributo sulle spese del progetto.'}</p>
+      ) : r.fit === 'DA_VERIFICARE' ? (
+        <p className="text-sm text-ink-2 leading-snug">Non lo consiglio finché tutti i requisiti non sono provati: niente importo, niente budget, niente piano.</p>
       ) : e ? (
         <div className="flex flex-wrap items-end gap-x-6 gap-y-1">
           {r.fit === 'ADATTO'
@@ -438,6 +447,8 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
       ) : <p className="text-xs text-amber-700">I documenti ufficiali letti non scrivono una percentuale di agevolazione: il valore in euro non si calcola e non entra nel totale.</p>}
       {e && !projectOnly && e.adjustments.length > 0 && <p className="text-[11px] text-amber-700 inline-flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" />Alcune voci vanno ridotte per rientrare nei tetti (dettagli)</p>}
       {r.fit === 'NON_ADATTO' && <p className="text-xs text-red-700 leading-snug"><span className="font-medium">Perché non è adatto:</span> {(r.checks.find((c) => c.result === 'FAIL') || {}).detail || 'non rientra nei requisiti.'}</p>}
+      {r.fit === 'DA_VERIFICARE' && <button className="btn !py-1 !text-xs" onClick={() => setVerify(!verify)}>{verify ? 'Chiudi la verifica' : 'Verifica i requisiti'}</button>}
+      {verify && <AdmissionCheck bandoId={r.bando_id} compact onChanged={() => onRecheck?.()} />}
       {r.fit === 'DA_VERIFICARE' && <p className="text-xs text-amber-700 leading-snug"><span className="font-medium">Cosa manca per deciderlo:</span> {(r.checks.find((c) => c.result === 'UNKNOWN' && c.decisive) || {}).detail || 'i documenti ufficiali non scrivono una percentuale che si possa calcolare.'} Non entra nei calcoli finché non è chiarito.</p>}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -476,7 +487,7 @@ function BandoCard({ r, picked, onToggle, onBudget, includeLabel = 'Includi', sc
           {noBudget && <p className="text-ink-2 rounded-xl bg-ink/5 border border-ink/20 p-2.5">È un’agevolazione: non si fa un budget di spese{r.mode?.base ? `. Si calcola ${su(r.mode.base)}` : ''}. Nel piano conta già.</p>}
           {budgetNo && <StudyResult study={budgetNo} />}
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            {canBudget && !budgetNo && <button className="btn !py-1" disabled={budgetBusy} onClick={toBudget}>{budgetBusy && <Loader2 className="w-3 h-3 animate-spin" />}Prepara il budget di questo bando</button>}
+            {canBudget && !budgetNo && r.fit === 'ADATTO' && <button className="btn !py-1" disabled={budgetBusy} onClick={toBudget}>{budgetBusy && <Loader2 className="w-3 h-3 animate-spin" />}Prepara il budget di questo bando</button>}
             {!noBudget && r.rules_count === 0 && <span className="text-[11px] text-amber-700">Il budget non si può controllare: i documenti ufficiali non scrivono regole numeriche.</span>}
             <span className="text-[11px] text-mute">{quanti(r.rules_count, 'regola', 'regole')} · {quanti(r.requirements_count, 'requisito', 'requisiti')}</span>
           </div>
@@ -863,7 +874,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const toggleAnnual = (id) => { allMode.current = false; setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])) }
   const card = (r, scenario) => (
     <BandoCard key={r.bando_id} r={r} picked={(scenario === 'PROJECT' ? projectPicked : picked).includes(r.bando_id)} includeLabel={scenario === 'PROJECT' ? 'Includi nel progetto' : 'Includi nel piano'} scenario={scenario}
-      linked={ideasByBando[r.bando_id] || []} onPickProject={chooseProject} onToggle={() => (scenario === 'PROJECT' ? setProjectPicked((p) => (p.includes(r.bando_id) ? p.filter((x) => x !== r.bando_id) : [...p, r.bando_id])) : toggleAnnual(r.bando_id))} onBudget={onBudgetFrom} />
+      linked={ideasByBando[r.bando_id] || []} onPickProject={chooseProject} onRecheck={() => runMatchRef.current?.()} onToggle={() => (scenario === 'PROJECT' ? setProjectPicked((p) => (p.includes(r.bando_id) ? p.filter((x) => x !== r.bando_id) : [...p, r.bando_id])) : toggleAnnual(r.bando_id))} onBudget={onBudgetFrom} />
   )
   const annualSide = inProject ? (shadow?.kind === 'ANNUAL' ? { plan: shadow.plan, rows: shadow.rows } : null) : (plan && pickedRows.length ? { plan, rows: pickedRows } : null)
   const projectSide = project ? (inProject ? (plan && pickedRows.length ? { plan, rows: pickedRows, title: project.title } : null) : (shadow?.kind === 'PROJECT' ? { plan: shadow.plan, rows: shadow.rows, title: project.title } : null)) : null
@@ -880,7 +891,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         ? `È adatto, ma è una garanzia: non è denaro che arriva all’azienda, copre una parte di un prestito (importo garantibile ${fmtEur(r.guarantee.guaranteed_low_eur)} – ${fmtEur(r.guarantee.guaranteed_high_eur)}). Per questo non si somma ai contributi.`
         : 'È adatto, ma i documenti ufficiali non scrivono una percentuale: il valore in euro non si calcola e quindi non si somma.' })),
     ...results.filter((r) => r.fit === 'DA_VERIFICARE' && r.estimate)
-      .map((r) => ({ id: `dv-${r.bando_id}`, kind: 'VERIFY', name: r.name, tag: 'Da verificare', why: `Da solo varrebbe ${fmtEur(r.estimate.covered_eur)}, ma non si somma finché non è chiarito: ${whyUnknown(r).replace(/\.$/, '')}.`, action: ['Apri la scheda del bando', () => focusBando(r)] })),
+      .map((r) => ({ id: `dv-${r.bando_id}`, kind: 'VERIFY', name: r.name, tag: 'Da confermare', why: `Non lo consiglio e non si somma finché tutti i requisiti non sono provati: ${whyUnknown(r).replace(/\.$/, '')}.`, action: ['Apri la scheda del bando', () => focusBando(r)] })),
   ]
   const outsideMore = results.filter((r) => r.fit === 'DA_VERIFICARE' && !r.estimate).length
   const outside = <OutsideSum items={outsideAll} more={outsideMore} onMore={() => { setSection('bandi'); setTab('DA_VERIFICARE'); setTimeout(() => flashTo('al-fold-verificare'), 300) }} />
@@ -904,7 +915,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const nProgetto = projectFit('ADATTO').length
   const sections = [
     { id: 'azienda', title: 'L’azienda', done: !!hasData && !!match, off: !hasData, line: !ov ? 'Carico il profilo…' : (hasData && !match ? `Profilo al ${ov.completeness_pct}% · calcolo la previsione e giudico i bandi…` : `Profilo al ${ov.completeness_pct}% · spese ${year}: ${match ? fmtEur(match.forecast.total_forecast_eur) : '…'}`) },
-    { id: 'bandi', title: 'Bandi adatti', done: nAdatti > 0, off: !match, line: match ? `${quanti(nAdatti + nProgetto, 'adatto', 'adatti')}: ${nAdatti} per le spese dell’anno${nProgetto ? `, ${nProgetto} a progetto` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare${st ? ` · ${quanti((st.high || 0) + (st.medium || 0), 'affine', 'affini')} da studiare` : ''}` : 'uno per uno' },
+    { id: 'bandi', title: 'Bandi adatti', done: nAdatti > 0, off: !match, line: match ? `${quanti(nAdatti + nProgetto, 'adatto', 'adatti')}: ${nAdatti} per le spese dell’anno${nProgetto ? `, ${nProgetto} a progetto` : ''} · ${match.matching.summary.DA_VERIFICARE} da confermare${st ? ` · ${quanti((st.high || 0) + (st.medium || 0), 'affine', 'affini')} da studiare` : ''}` : 'uno per uno' },
     { id: 'insieme', title: 'Tutti insieme', done: grandTotal > 0 && !inProject, off: !match, line: grandTotal > 0 ? `${fmtEur(grandTotal)} in totale · ${picked.length} ${picked.length === 1 ? 'bando' : 'bandi'}${sel?.counted ? ` + ${sel.counted} agevolaz.` : ''}` : 'somma, piano e budget' },
     { id: 'progetti', title: 'Progetti', done: !!project, off: !match, line: project ? `«${project.title}»${plan && inProject ? ` · ${fmtEur(plan.covered_by_public_funds_eur)} coperti` : ''}` : (nProgetto ? `${quanti(nProgetto, 'bando adatto', 'bandi adatti')} a progetto` : 'bisogni, progetti e budget') },
   ]
@@ -1015,9 +1026,9 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
     <div className="space-y-4">
       {intro('Bandi adatti, uno per uno', 'Ogni bando studiato, preso da solo: quanto darebbe all’azienda se fosse l’unico. Un bando compare tra gli adatti solo se il territorio, il settore (ATECO) e il tipo di soggetto lo permettono; se no finisce in «Non adatti», con il motivo scritto. Quelli che finanziano un progetto stanno nella sezione Progetti.')}
       <Step id="al-bandi" title="Il quadro" done={nAdatti > 0} open={openSteps.bandi !== false} onToggle={() => setOpenSteps((o) => ({ ...o, bandi: o.bandi === false }))}
-        summary={`${quanti(match.matching.summary.ADATTO, 'adatto', 'adatti')}${nProgetto ? ` (${nAdatti} per le spese dell’anno, ${nProgetto} a progetto)` : ''} · ${match.matching.summary.DA_VERIFICARE} da verificare · ${match.matching.summary.NON_ADATTO} non adatti`}
+        summary={`${quanti(match.matching.summary.ADATTO, 'adatto', 'adatti')}${nProgetto ? ` (${nAdatti} per le spese dell’anno, ${nProgetto} a progetto)` : ''} · ${match.matching.summary.DA_VERIFICARE} da confermare · ${match.matching.summary.NON_ADATTO} non adatti`}
         info="Per ogni bando studiato: se puoi partecipare, quanto potrebbe coprire sulle tue spese e come rientrare nei tetti. Per scegliere quali bandi sommare vai su «Tutti insieme»."
-        chartNote="La barra divide i bandi studiati in adatti (verde: sia quelli per le spese dell’anno sia quelli a progetto), da verificare (arancio) e non adatti (rosso). Sotto, gli adatti che da soli coprirebbero di più. Un bando da verificare non ha barra: finché manca un dato non conta in nessuna somma."
+        chartNote="La barra divide i bandi studiati in adatti (verde: sia quelli per le spese dell’anno sia quelli a progetto), da confermare (arancio) e non adatti (rosso). Sotto, gli adatti che da soli coprirebbero di più. Un bando da verificare non ha barra: finché manca un dato non conta in nessuna somma."
         chart={<BandiChart match={match} />}>
         <div className="flex flex-wrap gap-x-5 gap-y-2"><TutorialVideo id="T07" /><TutorialVideo id="T05" /></div>
         {st && (
@@ -1058,10 +1069,10 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         {nProgetto === 0 ? <p className="text-xs text-mute">Nessun bando a progetto è adatto a questa azienda.</p> : <ul className="space-y-1 text-xs text-ink-2">{projectFit('ADATTO').map((r) => <li key={r.bando_id}>• {r.name}</li>)}</ul>}
         {nProgetto > 0 && <button className="btn-primary" onClick={() => goSection('progetti')}>Vai ai progetti</button>}
       </Fold>
-      <Fold id="al-fold-verificare" title="Da verificare" badge={String(match.matching.summary.DA_VERIFICARE)} tone={match.matching.summary.DA_VERIFICARE ? 'warn' : 'neutral'} open={!!openFolds.DA_VERIFICARE} onToggle={() => setOpenFolds((o) => ({ ...o, DA_VERIFICARE: !o.DA_VERIFICARE }))}
+      <Fold id="al-fold-verificare" title="Da confermare: non consigliati" badge={String(match.matching.summary.DA_VERIFICARE)} tone={match.matching.summary.DA_VERIFICARE ? 'warn' : 'neutral'} open={!!openFolds.DA_VERIFICARE} onToggle={() => setOpenFolds((o) => ({ ...o, DA_VERIFICARE: !o.DA_VERIFICARE }))}
         summary="Nulla li esclude, ma manca un dato: non entrano mai nei calcoli">
         <Note>Qui ci sono solo bandi compatibili con la tua azienda per territorio, settore e soggetti, ma di cui un dato non è chiaro (apertura, percentuale, un requisito). Ogni scheda dice che cosa manca. Non vengono sommati né inclusi nel piano finché non sono chiariti.</Note>
-        {match.matching.summary.DA_VERIFICARE === 0 ? <p className="text-xs text-mute">Nessun bando da verificare.</p> : <HScroll>{byFit('DA_VERIFICARE').filter(inKind).map((r) => card(r, 'ANNUAL'))}</HScroll>}
+        {match.matching.summary.DA_VERIFICARE === 0 ? <p className="text-xs text-mute">Nessun bando da confermare.</p> : <HScroll>{byFit('DA_VERIFICARE').filter(inKind).map((r) => card(r, 'ANNUAL'))}</HScroll>}
       </Fold>
       <Fold id="al-fold-non-adatti" title="Non adatti" badge={String(match.matching.summary.NON_ADATTO)} open={!!openFolds.NON_ADATTO} onToggle={() => setOpenFolds((o) => ({ ...o, NON_ADATTO: !o.NON_ADATTO }))}
         summary="Esclusi, ognuno con il motivo">
@@ -1138,7 +1149,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
         <Note>Ogni scheda indica i progetti, tra quelli proposti sopra, che quel bando può finanziare: toccane uno per calcolarlo.</Note>
         {nProgetto === 0 ? <p className="text-xs text-mute">Nessun bando a progetto adatto a questa azienda tra quelli studiati.</p> : <HScroll>{projectFit('ADATTO').map((r) => card(r, 'ANNUAL'))}</HScroll>}
       </Fold>
-      <Fold id="al-fold-prog-verificare" title="Bandi a progetto da verificare" badge={String(projectFit('DA_VERIFICARE').length)} open={!!openFolds.PROG_VERIFICARE} onToggle={() => setOpenFolds((o) => ({ ...o, PROG_VERIFICARE: !o.PROG_VERIFICARE }))}
+      <Fold id="al-fold-prog-verificare" title="Bandi a progetto da confermare" badge={String(projectFit('DA_VERIFICARE').length)} open={!!openFolds.PROG_VERIFICARE} onToggle={() => setOpenFolds((o) => ({ ...o, PROG_VERIFICARE: !o.PROG_VERIFICARE }))}
         summary="Compatibili ma con un dato mancante: non entrano nei progetti">
         {projectFit('DA_VERIFICARE').length === 0 ? <p className="text-xs text-mute">Nessuno.</p> : <HScroll>{projectFit('DA_VERIFICARE').map((r) => card(r, 'ANNUAL'))}</HScroll>}
       </Fold>
@@ -1166,7 +1177,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
   const blocking = (ov?.missing || []).filter((m) => !['legal_name', 'vat_number', 'legal_form'].includes(m.key)).sort((a, b) => (a.scope === 'financial' ? 0 : 1) - (b.scope === 'financial' ? 0 : 1))
   const needLines = [
     blocking.length > 0 && `Per i calcoli manca: ${blocking.slice(0, 3).map((m) => (m.year ? `${m.label} (${m.year})` : m.label)).join(', ')}${blocking.length > 3 ? '…' : ''}.`,
-    nVerify > 0 && `${nVerify === 1 ? '1 bando è da verificare' : `${nVerify} bandi sono da verificare`}: manca un dato per decidere, e finché manca non si somma.`,
+    nVerify > 0 && `${nVerify === 1 ? '1 bando è da confermare' : `${nVerify} bandi sono da confermare`}: un requisito non è provato, e finché non lo è non si consiglia e non si somma.`,
   ].filter(Boolean)
   const agent = (
     <AgentBar current="allocation"

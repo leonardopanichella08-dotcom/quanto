@@ -97,6 +97,21 @@ def province_gap(text: str, profile: Dict[str, Any]) -> Optional[Tuple[str, str]
     return "FAIL", f"Vale solo per la provincia di {PROVINCE_NAMES[only]}; la tua sede è in provincia di {PROVINCE_NAMES[mine]}."
 
 
+_CODE_NAMES = dict(x.split("=") for x in (
+    "AQ=l'aquila CH=chieti PE=pescara TE=teramo MT=matera PZ=potenza CZ=catanzaro CS=cosenza KR=crotone RC=reggio_calabria VV=vibo AV=avellino BN=benevento CE=caserta NA=napoli SA=salerno "
+    "BO=bologna FE=ferrara FC=forli MO=modena PR=parma PC=piacenza RA=ravenna RE=reggio_emilia RN=rimini GO=gorizia PN=pordenone TS=trieste UD=udine FR=frosinone LT=latina RI=rieti RM=roma VT=viterbo "
+    "GE=genova IM=imperia SP=spezia SV=savona BG=bergamo BS=brescia CO=como CR=cremona LC=lecco LO=lodi MN=mantova MI=milano MB=monza PV=pavia SO=sondrio VA=varese AN=ancona AP=ascoli FM=fermo MC=macerata PU=pesaro "
+    "CB=campobasso IS=isernia AL=alessandria AT=asti BI=biella CN=cuneo NO=novara TO=torino VB=verban VC=vercelli BA=bari BT=barletta BR=brindisi FG=foggia LE=lecce TA=taranto CA=cagliari NU=nuoro OR=oristano SS=sassari "
+    "AG=agrigento CL=caltanissetta CT=catania EN=enna ME=messina PA=palermo RG=ragusa SR=siracusa TP=trapani AR=arezzo FI=firenze GR=grosseto LI=livorno LU=lucca MS=massa PI=pisa PT=pistoia PO=prato SI=siena "
+    "BZ=bolzano TN=trento PG=perugia TR=terni AO=aosta BL=belluno PD=padova RO=rovigo TV=treviso VE=venezia VR=verona VI=vicenza").split())
+
+
+def province_named(folded: str, province: Optional[str]) -> bool:
+    """La provincia dell'impresa è scritta nel testo (già semplificato con ``_fold``)."""
+    name = _CODE_NAMES.get(str(province or "").upper(), "").replace("_", " ")
+    return bool(name) and re.search(r"(?<![a-z])" + re.escape(name), folded) is not None
+
+
 def area_names(regions: List[str]) -> List[str]:
     """«Centro-Nord» o «Mezzogiorno» al posto di una fila di regioni."""
     given = set(regions)
@@ -118,13 +133,17 @@ SECTOR_LEXICON: List[Dict[str, Any]] = [
      "ateco": ["01", "02", "03", "10", "11", "12", "55"]},
     {"label": "semiconduttori ed elettronica", "rx": r"semiconduttor|microelettronic|\bchips?\b", "ateco": ["26", "27", "28", "62"]},
     {"label": "turismo e ricettività", "rx": r"turism|ricettiv|albergh|agenzie di viaggio|tour operator|termal|stabilimenti balneari", "ateco": ["55", "56", "79", "90", "91", "92", "93", "96"]},
-    {"label": "cultura, cinema e spettacolo", "rx": r"cinema|audiovisiv|ministero della cultura|ad alta voce|lettura|spettacolo dal vivo|teatr|musei|editoria|culturali e creative|cultura cresce|filiera del libro|\blibrerie\b",
-     "ateco": ["58", "59", "60", "73", "74", "90", "91", "92", "93", "4761", "4762"]},
+    {"label": "cultura e spettacolo", "rx": r"ministero della cultura|spettacolo dal vivo|teatr|musei|culturali e creative|cultura cresce", "ateco": ["58", "59", "60", "73", "74", "90", "91", "92", "93", "4761", "4762"]},
+    {"label": "cinema e audiovisivo", "rx": r"cinema|audiovisiv|film commission", "ateco": ["58", "59", "60", "73", "74", "90"]},
+    {"label": "libri ed editoria", "rx": r"ad alta voce|\blettura\b|editoria\b|filiera del libro|\blibrerie\b|case editrici", "ateco": ["17", "18", "58", "4649", "4761", "4762", "74", "90", "91"]},
+    {"label": "automobili e veicoli", "rx": r"automotive|autoveicol|filiera dell.auto", "ateco": ["13", "22", "24", "25", "26", "27", "28", "29", "30", "33", "45", "62", "71", "72"]},
+    {"label": "tessile, moda e pelle", "rx": r"tessil|filiera della moda|settore moda|conciari|calzatur|abbigliamento", "ateco": ["13", "14", "15", "20", "22", "28", "32", "46", "47", "74"]},
+    {"label": "edilizia", "rx": r"comparto (?:dell.)?edil|imprese edili|settore edil", "ateco": ["41", "42", "43", "71"]},
     {"label": "sanità e assistenza", "rx": r"sanitari[ao]|socio-?sanitar|ospedal|assistenza sociale|farmacie", "ateco": ["21", "32", "86", "87", "88", "4773", "4774"]},
-    {"label": "ricerca industriale e produzione", "rx": r"ricerca industriale|sviluppo sperimentale|\bhorizon\b|\btrl\b|ricerca e sviluppo|ricerca,? sviluppo e innovazione|progetti di ricerca|contratti? di sviluppo|programmi? di sviluppo industriale",
+    {"label": "ricerca industriale e produzione", "broad": True, "rx": r"ricerca industriale|sviluppo sperimentale|\bhorizon\b|\btrl\b|ricerca e sviluppo|ricerca,? sviluppo e innovazione|progetti di ricerca|contratti? di sviluppo|programmi? di sviluppo industriale",
      "not_rx": r"credito d.?imposta",                       # il credito d'imposta per ricerca e sviluppo spetta a ogni settore: non è un bando per l'industria
      "ateco": _MANUF + ["35", "36", "37", "38", "39", "58", "59", "60", "61", "62", "63", "69", "70", "71", "72", "73", "74", "85", "86", "87", "88"]},
-    {"label": "sport", "rx": r"impianti sportivi|natator|oratori|societ[aà] sportive|palestr|\bsport\b", "ateco": ["93", "85"]},
+    {"label": "sport", "rx": r"impianti sportivi|natator|\boratori\b|societ[aà] sportive|palestr|\bsport\b", "ateco": ["93", "85"]},
     {"label": "commercio e servizi alla persona", "rx": r"distrett[oi] del commercio|centri commerciali naturali|esercizi commerciali|negozi di vicinato|commercio al dettaglio|botteghe",
      "ateco": ["45", "46", "47", "55", "56", "79", "82", "95", "96", "68", "73"]},
 ]
@@ -140,15 +159,20 @@ def _digits(ateco: Optional[str]) -> str:
     return re.sub(r"\D", "", str(ateco or ""))
 
 
+def sectors_named(folded: str) -> List[Dict[str, Any]]:
+    """I settori nominati in un testo già semplificato (``_fold``)."""
+    return [e for e in SECTOR_LEXICON if e["_rx"].search(folded) and not (e.get("not_rx") and re.search(e["not_rx"], folded))]
+
+
 def sector_fails(text: str, ateco: Optional[str]) -> List[str]:
     """Settori nominati dal bando ai quali l'ATECO dell'azienda non appartiene. Vuoto se il bando non nomina settori o se l'ATECO è ignoto."""
     d = _digits(ateco)
     if not d:
         return []
-    folded = _fold(text)
-    named = [e for e in SECTOR_LEXICON if e["_rx"].search(folded) and not (e.get("not_rx") and re.search(e["not_rx"], folded))]
+    named = sectors_named(_fold(text))
     if not named:
         return []
+    named = [e for e in named if not e.get("broad")] or named         # «Contratti di sviluppo agroalimentari»: conta l'agroalimentare, non lo sviluppo
     if any(d.startswith(p) for e in named for p in e["ateco"]):
         return []
     return [e["label"] for e in named]
@@ -239,7 +263,7 @@ def locality_fails(name: str, issuer: str, meta: Optional[Dict[str, Any]], profi
         return []
     listed = [str(x).lower() for x in ((meta or {}).get("regions") or [])]
     region = profile.get("region")
-    if listed:
+    if 0 < len(listed) < 15:                                          # un bando comunale che le spunta tutte non dice dov'è il comune
         return []                                                     # la scheda ufficiale dice la regione: decide meta_fails (esclude se non è la tua)
     where = f" ({region})" if region else ""
     return [{"id": "territory", "label": "Territorio",
@@ -288,12 +312,13 @@ _NEWISH = re.compile(r"nuov[ae] (?:micro ?)?impres|neo-?\s?impres|neo-?\s?costit
 
 
 def new_company_fit(head: str, body: List[str], kinds: Optional[List[str]] = None) -> Optional[str]:
-    """La misura accetta chi deve ancora aprire? «SI» se è scritto, «FORSE» se nome o scheda parlano di nuove imprese, None se nessun testo lo dice."""
-    if any("da costituire" in str(k).lower() for k in kinds or []):
-        return "SI"
+    """La misura accetta chi deve ancora aprire? «SI» se è scritto in una frase, «CASELLA» se la scheda spunta solo «Impresa da costituire», «FORSE» se il nome parla di nuove imprese,
+    None se nessun testo lo dice. La casella da sola non prova niente: il Fondo Salvaguardia, per imprese in crisi con oltre 250 dipendenti, le aveva spuntate tutte."""
     for sent in re.split(r"(?<=[.;])\s+|\n", _fold(". ".join([head, *[b for b in body if b]]))):
         if _OPENING.search(sent) and not _OPENING_NOT.search(sent):
             return "SI"
+    if any("da costituire" in str(k).lower() for k in kinds or []):
+        return "CASELLA"
     return "FORSE" if _NEWISH.search(_fold(head)) else None
 
 

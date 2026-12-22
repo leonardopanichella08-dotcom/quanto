@@ -45,6 +45,7 @@ def _isolated_env(monkeypatch, pg_url, request):
     monkeypatch.setenv("QUANTO_BUDGET_REFRESH", "0")                      # il ricalcolo all'avvio lo prova solo test_budget_refresh
     monkeypatch.setenv("QUANTO_RULES_GUARD", "0")                         # lo stesso per il controllo delle regole: lo prova test_permessi
     monkeypatch.setenv("QUANTO_LIVE_CHECK", "0")                          # nei test nessuno riapre le pagine ufficiali: lo fa solo test_open_check, con pagine finte
+    monkeypatch.setenv("QUANTO_OPEN_DATA", "0")                           # il file nazionale degli incentivi non si scarica nei test: lo prova test_open_data con misure finte
     monkeypatch.setenv("QUANTO_SEED_TEMPLATES", "0")                      # gli esempi del motore collettivo li accende solo test_template_examples
     monkeypatch.setenv("QUANTO_FILE_KEY", "11" * 32)
     monkeypatch.delenv("QUANTO_OCR_ENGINE", raising=False)

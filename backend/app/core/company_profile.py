@@ -559,6 +559,8 @@ def profile_values(owner: str) -> Dict[str, Any]:
     if age:                                                    # un'unica risposta, due fatti: sotto i 35 anni implica sotto i 40
         out["founders_under35"] = age == "U35"
         out["founders_under40"] = age in ("U35", "U40")
+    from app.core import admission
+    out["confirmed"] = admission.load(owner)                    # le risposte dello studio sui requisiti dei bandi, solo per questo lavoro
     return out
 
 

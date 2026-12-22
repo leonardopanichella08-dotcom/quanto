@@ -21,6 +21,8 @@ from app.core import events, lifecycle, relevance, research
 from app.core.db import connect
 
 FRESH_H = 12                # un controllo fatto da meno di 12 ore vale per chi propone
+FILE_H = 36                 # le misure del catalogo nazionale si leggono dal file del Ministero, che è di ogni notte
+RECENT_H = 72               # una pagina letta negli ultimi tre giorni vale anche se proprio adesso non risponde
 TOMBSTONE_DAYS = 30         # una voce tolta perché chiusa si riguarda dopo un mese: la misura può riaprire
 GONE_DAYS = 2               # pagina inesistente (404) per almeno due giorni: la misura non si propone più
 
@@ -148,7 +150,12 @@ def read_facts(text: str, url: Optional[str] = None, today: Optional[str] = None
 def fetch_facts(url: str, timeout: float = 9.0) -> Dict[str, Any]:
     """Legge adesso la pagina ufficiale. ``{"error": …}`` se non risponde, ``{"gone": True}`` se non esiste più."""
     try:
-        raw, _final, ctype = research.http_get(url, limited=False, timeout=timeout)
+        try:
+            raw, _final, ctype = research.http_get(url, limited=False, timeout=timeout)
+        except Exception as exc:  # noqa: BLE001 - un secondo tentativo: un errore di rete passeggero non deve far sparire una misura
+            if re.search(r"risposto (?:404|410)", str(exc)):
+                raise
+            raw, _final, ctype = research.http_get(url, limited=False, timeout=min(timeout, 5.0))
         if raw[:4] == b"%PDF" or ctype == "application/pdf":
             text = research.pdf_to_text(raw, budget=6.0)[0]
         else:
@@ -223,11 +230,12 @@ def verify_now(bando_ids: List[str], budget_s: float = 14.0, workers: int = 24, 
         return {}
     with connect() as conn:
         rows = conn.execute(f"SELECT {_COLS} FROM bandi WHERE bando_id IN ({','.join('?' * len(ids))})", ids).fetchall()
-    limit = _iso(_now() - timedelta(hours=FRESH_H))
+    limit, from_file, recent = (_iso(_now() - timedelta(hours=h)) for h in (FRESH_H, FILE_H, RECENT_H))
+    read_now = lambda r: bool(r["checked_at"] and r["checked_at"] >= (from_file if '"od": true' in (r["open_facts"] or "") else limit))          # noqa: E731
     out = {r["bando_id"]: {**json.loads(r["open_facts"] or "{}"), "closed_on": r["closed_on"], "closed_why": r["closed_why"], "checked_at": r["checked_at"], "deadline": r["deadline"],
-                           "reached": bool(r["checked_at"] and r["checked_at"] >= limit), "url": r["source_url"]} for r in rows}
+                           "reached": read_now(r), "recent": bool(r["checked_at"] and r["checked_at"] >= recent), "url": r["source_url"]} for r in rows}
     if live and live_enabled():
-        stale = [r for r in rows if r["source_url"] and not (r["checked_at"] and r["checked_at"] >= limit)]
+        stale = [r for r in rows if r["source_url"] and not read_now(r)]
         for bid, facts in check_rows(stale, workers, budget_s).items():
             out[bid].update({"opens": None, "closes": None, "first_come": None, "new_company": None, **facts} if facts.get("reached") else facts)
             if facts.get("closes"):
@@ -248,7 +256,7 @@ def when(facts: Dict[str, Any], today: Optional[date] = None, dated: Optional[st
         wait_days = (date.fromisoformat(opens) - today).days
         text = f"Apre il {it_date(opens)}, tra {wait_days} {'giorno' if wait_days == 1 else 'giorni'}" + (f" · scade il {it_date(closes)}" if closes else "")
     elif closes:
-        text = f"Scade il {it_date(closes)} · " + ("ultimo giorno" if days == 0 else "manca 1 giorno" if days == 1 else f"mancano {days} giorni")
+        text = "Sempre aperto: l’ente non mette una scadenza vicina" if days > 3650 else f"Scade il {it_date(closes)} · " + ("ultimo giorno" if days == 0 else "manca 1 giorno" if days == 1 else f"mancano {days} giorni")
     elif recurring:
         text = recurring
     elif facts.get("first_come"):

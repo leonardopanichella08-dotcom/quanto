@@ -8,7 +8,7 @@ import psycopg
 
 from contextlib import asynccontextmanager
 
-from app.core import budget_refresh, db, errori, rules_guard
+from app.core import budget_refresh, db, errori, open_data, rules_guard
 from app.core.json_guard import JsonGuard
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -18,6 +18,7 @@ from app.api.router import api_router
 @asynccontextmanager
 async def _avvio(_: FastAPI):
     budget_refresh.start_in_background()          # se le regole di calcolo sono cambiate, i budget salvati si rifanno da soli
+    open_data.start_in_background()               # il catalogo nazionale degli incentivi, se l'ultima lettura non è di oggi
     rules_guard.start_in_background()             # le regole dei bandi scritte da chi non poteva, o lette da siti non ufficiali, tornano «da confermare»
     yield
 

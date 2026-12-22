@@ -1,7 +1,7 @@
 """Stadio 1 — catalogazione continua (schema FKOS): il catalogo dei bandi si aggiorna da solo, senza che nessuno lo chieda.
 
 Solo metadati (nome, ente, scadenza, link): nessuna regola e nessun numero vengono toccati qui. Le voci arrivano dai cataloghi
-istituzionali (incentivi.gov.it, Invitalia) tramite le loro mappe del sito; se c'è un modello linguistico collegato, per alcune pagine
+istituzionali: il file quotidiano di Incentivi Italia (``open_data``, ex incentivi.gov.it) e la mappa del sito di Invitalia; se c'è un modello linguistico collegato, per alcune pagine
 per volta legge ente e scadenza, e ogni dato è accettato solo se la frase di origine compare davvero nella pagina.
 Il lavoro periodico è lanciato da Vercel Cron (vedi vercel.json) su ``/api/v2/cron/catalog-refresh``.
 """
@@ -14,7 +14,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List
 
-from app.core import catalog_meta, discovery, events, lifecycle, llm, open_check, research
+from app.core import catalog_meta, discovery, events, lifecycle, llm, open_check, open_data, research
 from app.core.db import connect
 
 logger = logging.getLogger("quanto.catalog")
@@ -48,7 +48,7 @@ def cleanup_stale(actor: str = "cron") -> Dict[str, Any]:
             # Nessuna data dichiarata dalla pagina e il nome cita solo anni passati: nessuna prova che sia aperto, quindi chiuso.
             years = [int(y) for y in re.findall(r"\b(20[0-3]\d)\b", name)]
             undated = deadline in (None, "non indicata")
-            by_old_year = undated and bool(years) and max(years) < this_year and (deadline == "non indicata" or "incentivi.gov.it" not in (r["source_url"] or ""))
+            by_old_year = undated and bool(years) and max(years) < this_year and (deadline == "non indicata" or "incentivitalia.gov.it" not in (r["source_url"] or ""))
             declared = '"official_state": "CHIUSO"' in (r["catalog_meta"] or "")
             if r["closed_on"] or declared or by_name or by_deadline or by_old_year:
                 stale.append(r["bando_id"])
@@ -85,7 +85,13 @@ def night_check(budget_s: float = 45.0, actor: str = "cron") -> Dict[str, Any]:
 def refresh(enrich: int = 15, actor: str = "cron") -> Dict[str, Any]:
     report: Dict[str, Any] = {"catalogs": {}, "inserted": 0, "enriched": 0, "errors": []}
     closed = recently_closed()
+    report["national"] = open_data.try_sync(actor=actor)            # il catalogo nazionale, tutto, dal file ufficiale della notte
+    if report["national"].get("error"):
+        report["errors"].append(f"Incentivi Italia: {report['national']['error']}")
+    report["inserted"] += report["national"].get("new", 0)
     for cat in discovery.CATALOGS:
+        if cat.get("sitemap") is None and "sitemap" in cat:
+            continue
         try:
             items = discovery.load_catalog(cat, force=True)
         except research.ResearchError as exc:

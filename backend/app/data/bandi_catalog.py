@@ -463,6 +463,18 @@ FONDO_GARANZIA["valuation"] = {
     "evidence": _ev(FONDO_GARANZIA, "Garanzia del 50% (liquidità) o dell'80% (investimenti) sul finanziamento bancario."),
 }
 
+# Chi può chiedere la misura, con le parole della fonte ufficiale (catalogo nazionale degli incentivi e testi di legge, riletti il 19/12/2026). È la prova senza cui nessun bando è «adatto».
+IPERAMMORTAMENTO["who"] = "Imprese e altri soggetti titolari di reddito d'impresa, di qualsiasi forma giuridica, settore e dimensione."
+SABATINI["who"] = ("Micro, piccole e medie imprese (PMI) che alla data della domanda sono regolarmente costituite e iscritte nel Registro delle imprese; "
+                   "non si trovano in condizioni tali da risultare imprese in difficoltà.")
+HORIZON["who"] = "Qualsiasi soggetto giuridico, imprese comprese, stabilito in uno Stato membro o in un paese associato."
+SMART_START["who"] = ("Start-up innovative, localizzate su tutto il territorio nazionale, costituite da non più di 60 mesi. "
+                      "Possono presentare domanda anche le persone fisiche che intendono costituire una start-up innovativa.")
+INVESTIMENTI_SOSTENIBILI_40["who"] = "Imprese di micro, piccola e media dimensione con sede in Molise, Basilicata, Calabria, Campania, Puglia, Sicilia e Sardegna."
+FONDO_GARANZIA["who"] = "Piccole e medie imprese e professionisti che non dispongono di sufficienti garanzie per accedere al credito bancario."
+SIMEST_394["who"] = "Imprese con sede legale e operativa in Italia, iscritte al registro delle imprese, con almeno 2 bilanci depositati."
+FVG_VALIDAZIONE["who"] = "Imprese del territorio regionale di ogni dimensione, comprese start-up innovative e spin-off."
+
 BANDI: List[Dict[str, Any]] = [IPERAMMORTAMENTO, SABATINI, HORIZON, SMART_START, INVESTIMENTI_SOSTENIBILI_40, FONDO_GARANZIA, SIMEST_394, FVG_VALIDAZIONE]
 
 REFERENCES: List[Dict[str, Any]] = [

@@ -61,6 +61,8 @@ per caricare documenti. Utenti di prova locali: solo su localhost, mai in produz
 ## Regole del prodotto (non vanno mai rotte)
 - **Mai inventare dati.** Se un dato manca si chiede o si dichiara come lacuna; nessun valore di default inventato.
 - I calcoli sono **deterministici**: un LLM non decide cifre (se c'è, scrive solo testo controllato a valle).
+- **ADATTO solo con prova di chi può chiederlo** (`core/eligibility.py`, 19/12): la frase dell'ente confrontata con l'impresa. Le spese ammesse e la casella «da costituire» non provano niente; una pagina non letta non si propone; nel dubbio «da verificare» con il motivo. Catalogo nazionale: file aperto di Incentivi Italia (`core/open_data.py`), incentivi.gov.it è chiuso dal 24/11/2026.
+- **Tutti i requisiti o niente** (21/12, manuale cap. 41): un solo requisito smentito (start-up innovativa, dimensione, ATECO o settore, cooperativa, spesa minima, età, DURC…) = non si consiglia e il budget non si prepara (`core/admission.py`, `matching.budget_template`). Un requisito non provato = «da confermare»: niente importi. Lo studio risponde requisito per requisito; la risposta vale per quel cliente e quella frase (`eligibility.signature`). Dalla sezione Bandi il budget passa prima dalla verifica (`AdmissionCheck.jsx`), facoltativa ma standard.
 - Solo i bandi **ADATTI** entrano nelle somme; «da verificare» non si somma mai e non appare in verde.
 - Un bando non pertinente non deve **mai** apparire come possibile (territorio con prova positiva, settore, requisiti dell'impresa).
 - Un'**agevolazione senza budget** (credito d'imposta automatico, garanzia, incentivo alle assunzioni, ristoro) non ha pulsanti verso il Budget e non si chiama «bando».

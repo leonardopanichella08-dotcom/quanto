@@ -25,6 +25,8 @@ SIZE_PATTERNS = [
 _PCT = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,]\d+)?)\s?%")
 _CONTEXT = re.compile(r"intensit|contribut|agevolazion|aiuto|aiuti|fondo perduto|sovvenzion", re.I)
 _NOT_AID = re.compile(r"anticipazion|cauzion|fideiussor|IVA\b|saldo|premialit[àa] dei criteri|punteggio", re.I)
+# la parte che deve mettere l'impresa o un investitore privato: non è un'agevolazione
+OWN_SHARE = re.compile(r"contribut\w+ (?:finanziari\w+ |minim\w+ )?(?:propri|privat|(?:a carico |da parte )?dell['’]impres|(?:a carico |da parte )?d(?:el|ei) (?:beneficiari|proponent|soci|privat))|risorse proprie|mezzi propri|\bapporto\b|investitor\w+ (?:privat|terz|indipendent)|a carico (?:dell['’]impres|de[il] (?:beneficiari|proponent|soci))", re.I)
 _FLAT = re.compile(
     r"(?:contribut[oi]|agevolazion[ei]|intensit[àa](?: di aiuto| dell.agevolazione)?|sovvenzion[ei])[^.\n%]{0,90}?"
     r"(?:pari al|fino al|nella misura (?:massima )?(?:del|pari al)|del|al)\s*(\d{1,3}(?:[.,]\d+)?)\s?%\s*(?:\(?[a-z]*\)?\s*)?(?:fondo perduto\s*)?(?:per (?:i |gli |le )?(?:programmi|progetti|piani) di\s*)?(?:delle|dei|della|degli|sulle|sui)?\s*(?:spese|costi|investiment)",
@@ -80,7 +82,7 @@ def intensity_rows(text: str, url: Optional[str] = None) -> List[Dict[str, Any]]
             seg = seg[:nxt]
             pcts = [_pct(x) for x in _PCT.findall(seg)]
             pcts = [p for p in pcts if 0.05 <= p <= 1.0]
-            if not pcts or _NOT_AID.search(seg):
+            if not pcts or _NOT_AID.search(seg) or OWN_SHARE.search(seg):
                 continue
             context = " ".join(lines[max(0, i - 12): i + 1])
             if not _CONTEXT.search(context):
@@ -89,6 +91,8 @@ def intensity_rows(text: str, url: Optional[str] = None) -> List[Dict[str, Any]]
             break
     flat = re.sub(r"\s+", " ", text or "")
     for m in _FLAT.finditer(flat):
+        if OWN_SHARE.search(m.group(0)):                     # «contributo proprio pari al 25% dei costi»: li mette l'impresa, non l'ente
+            continue
         p = _pct(m.group(1))
         if 0.05 <= p <= 1.0:
             band = spend_band(flat[m.end():m.end() + 220])

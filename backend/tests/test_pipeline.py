@@ -43,15 +43,15 @@ def test_dates_are_read_from_the_official_page_and_classified():
 def test_scan_stores_the_closing_date_and_cleanup_removes_what_is_closed_or_undated_and_old(monkeypatch):
     today = date.today()
     pages = {
-        "https://www.incentivi.gov.it/it/catalogo/chiuso": ("2025-01-10", "2025-02-10"),
-        "https://www.incentivi.gov.it/it/catalogo/aperto": ("2026-01-10", (today + timedelta(days=90)).isoformat()),
-        "https://www.incentivi.gov.it/it/catalogo/senza-date-vecchio-2024": (None, None),
-        "https://www.incentivi.gov.it/it/catalogo/senza-date-attuale": (None, None),
+        "https://www.incentivitalia.gov.it/incentivo/chiuso": ("2025-01-10", "2025-02-10"),
+        "https://www.incentivitalia.gov.it/incentivo/aperto": ("2026-01-10", (today + timedelta(days=90)).isoformat()),
+        "https://www.incentivitalia.gov.it/incentivo/senza-date-vecchio-2024": (None, None),
+        "https://www.incentivitalia.gov.it/incentivo/senza-date-attuale": (None, None),
     }
-    Ingestion.catalog("CAT-CLOSED-AAA111", "Misura Chiusa", "incentivi.gov.it", None, "https://www.incentivi.gov.it/it/catalogo/chiuso")
-    Ingestion.catalog("CAT-OPEN-BBB222", "Misura Aperta", "incentivi.gov.it", None, "https://www.incentivi.gov.it/it/catalogo/aperto")
-    Ingestion.catalog("CAT-OLD-CCC333", "Voucher Digitale 2024", "incentivi.gov.it", None, "https://www.incentivi.gov.it/it/catalogo/senza-date-vecchio-2024")
-    Ingestion.catalog("CAT-NODATE-DDD444", "Sostegno Alle Imprese", "incentivi.gov.it", None, "https://www.incentivi.gov.it/it/catalogo/senza-date-attuale")
+    Ingestion.catalog("CAT-CLOSED-AAA111", "Misura Chiusa", "Incentivi Italia", None, "https://www.incentivitalia.gov.it/incentivo/chiuso")
+    Ingestion.catalog("CAT-OPEN-BBB222", "Misura Aperta", "Incentivi Italia", None, "https://www.incentivitalia.gov.it/incentivo/aperto")
+    Ingestion.catalog("CAT-OLD-CCC333", "Voucher Digitale 2024", "Incentivi Italia", None, "https://www.incentivitalia.gov.it/incentivo/senza-date-vecchio-2024")
+    Ingestion.catalog("CAT-NODATE-DDD444", "Sostegno Alle Imprese", "Incentivi Italia", None, "https://www.incentivitalia.gov.it/incentivo/senza-date-attuale")
     monkeypatch.setattr(lifecycle, "_read", lambda url: (*pages[url], None))
 
     report = lifecycle.scan_catalog(limit=50, workers=2, budget_s=10)
@@ -76,7 +76,7 @@ def fake_doc(url, text, kind="PDF"):
 
 
 def test_pipeline_searches_downloads_reads_and_reports_completeness(monkeypatch):
-    Ingestion.catalog("CAT-PIPE-EEE555", "Fondo Prova Pipeline", "Ente", None, "https://www.incentivi.gov.it/it/catalogo/fondo-prova")
+    Ingestion.catalog("CAT-PIPE-EEE555", "Fondo Prova Pipeline", "Ente", None, "https://www.incentivitalia.gov.it/incentivo/fondo-prova")
     url = "https://www.ente.gov.it/avviso/regolamento.pdf"
     def fake_search(name, hint="", supplied=None, discover=None):
         mine = [{"url": u, "title": u, "tier": "UFFICIALE", "score": 1000, "is_pdf": False, "user_supplied": True, "preselected": True} for u in supplied or []]

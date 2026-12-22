@@ -139,6 +139,9 @@ def run(bando_id: str, urls: Optional[List[str]] = None, max_docs: int = MAX_DOC
     supplied = [u for u in (urls or []) if u.startswith(("http://", "https://"))]
     if b.get("source_url") and b["source_url"] not in supplied:
         supplied.append(b["source_url"])
+    link = official_sources.national_link(b)                # la pagina dell'ente indicata dal catalogo nazionale: lì ci sono il bando e gli allegati
+    if link and link not in supplied:
+        supplied.append(link)
     known = {research.normalize_url(s["url"]) for s in events.list_bando_sources(bando_id) if s.get("url")}
 
     try:

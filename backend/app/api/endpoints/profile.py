@@ -132,6 +132,40 @@ def match(body: ForecastBody, request: Request) -> dict:
     return cp.localize(owner, {"forecast": fc, "matching": result, "de_minimis": de_minimis.estimate(owner, body.year)})
 
 
+class AdmissionBody(BaseModel):
+    bando_id: str = Field(..., max_length=64)
+
+
+class ConfirmBody(BaseModel):
+    bando_id: str = Field(..., max_length=64)
+    sig: str = Field(..., min_length=8, max_length=32, pattern=r"^[0-9a-f]+$", description="L'impronta del requisito (data dalla verifica)")
+    answer: str = Field(..., description="SI (l'impresa lo soddisfa), NO, oppure TOGLI per ritirare la risposta")
+
+
+def _admission(fn, *a):
+    from app.core import admission
+    try:
+        return fn(*a)
+    except admission.AdmissionError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato") from None
+
+
+@router.post("/admission", summary="Verifica dei requisiti: il cliente può chiedere questo bando? Ogni requisito con la frase dell'ente e lo stato dell'impresa")
+def admission_check(body: AdmissionBody, request: Request) -> dict:
+    from app.core import admission
+    owner = scope_of(request)
+    return cp.localize(owner, _admission(admission.verify, owner, body.bando_id))
+
+
+@router.post("/admission/confirm", summary="Lo studio risponde su un requisito da confermare (sì, no o ritira)")
+def admission_confirm(body: ConfirmBody, request: Request) -> dict:
+    from app.core import admission
+    owner = scope_of(request)
+    return cp.localize(owner, _admission(admission.confirm, owner, body.bando_id, body.sig, body.answer, actor_of(request)))
+
+
 @router.post("/template", summary="Bozza di budget per un bando, ricavata dai bilanci dell'azienda (da modificare)")
 def template(body: TemplateBody, request: Request) -> dict:
     owner = scope_of(request)

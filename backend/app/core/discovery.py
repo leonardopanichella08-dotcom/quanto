@@ -2,7 +2,7 @@
 
 Tre canali, tutti su siti ufficiali e tutti leggibili anche da un server cloud (dove i motori gratuiti sono bloccati):
 
-1. **Cataloghi** — le sitemap dei portali che elencano gli incentivi: ``incentivi.gov.it`` (5.900 misure: nazionali, regionali, comunali, CCIAA, GAL) e Invitalia.
+1. **Cataloghi** — Incentivi Italia (il portale nazionale, ex incentivi.gov.it: le misure già lette dal file ufficiale con ``open_data``) e la sitemap di Invitalia.
    Il nome del bando si confronta, anche in modo approssimativo, con il titolo (ricavato dall'indirizzo) di ogni misura.
 2. **Elenchi ufficiali** — le pagine-indice di Invitalia e MIMIT.
 3. **Portali per famiglia** — se il nome richiama un programma (Erasmus+, coesione/FSE/FESR/PNRR, PSR/agricoltura, energia, export…) si parte dai portali ufficiali di quel
@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.core import research
 
 CATALOGS: List[Dict[str, Any]] = [
-    {"name": "incentivi.gov.it", "site": "https://www.incentivi.gov.it", "sitemap": "https://www.incentivi.gov.it/sitemap.xml", "path": "/it/catalogo/"},
+    {"name": "Incentivi Italia", "site": "https://www.incentivitalia.gov.it", "sitemap": None, "path": "/incentivo/"},          # ex incentivi.gov.it: non ha una mappa del sito, si legge dal file (open_data)
     {"name": "Invitalia", "site": "https://www.invitalia.it", "sitemap": "https://www.invitalia.it/sitemap.xml", "path": "/incentivi-e-strumenti/"},
 ]
 CATALOG_TTL = 6 * 3600
@@ -91,7 +91,11 @@ def _title_from_url(url: str) -> str:
 
 
 def load_catalog(cat: Dict[str, Any], force: bool = False) -> List[Tuple[str, str]]:
-    """[(indirizzo, titolo ricavato dall'indirizzo)] di tutte le misure del catalogo, con cache di alcune ore."""
+    """[(indirizzo, titolo)] di tutte le misure del catalogo. Senza mappa del sito si leggono dal database; le mappe restano in cache alcune ore."""
+    if not cat["sitemap"]:
+        from app.core.db import connect
+        with connect() as conn:
+            return [(r["source_url"], r["name"]) for r in conn.execute("SELECT source_url, name FROM bandi WHERE source_url LIKE ?", (cat["site"] + cat["path"] + "%",)).fetchall()]
     with _LOCK:
         hit = _CACHE.get(cat["name"])
         if hit and not force and time.monotonic() - hit[0] < CATALOG_TTL:

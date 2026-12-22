@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from app.core import bandi, funding_modes, funds, numeri, relevance, valuation
+from app.core import bandi, eligibility, funding_modes, funds, numeri, open_data, relevance, valuation
 from app.core.company_profile import CATEGORIES, CATEGORY_LABEL, REGIONS
 from app.core.db import connect
 from app.core.deterministic_engine import DeterministicEngine
@@ -122,6 +122,12 @@ def _applicant_hints(detail: Dict[str, Any]) -> List[str]:
     hints = [r["text"][:200] for r in detail.get("requirements", []) if r["kind"] != "DA_REVISIONARE" and "Chi può presentare" in r["topic"]
              and not _FORM_NOISE.search(r["text"]) and "manuale utente" not in (r.get("source_ref") or "").lower()]
     return hints[:3]
+
+
+def _applicant_texts(detail: Dict[str, Any]) -> List[str]:
+    """Le frasi ufficiali su chi può fare domanda, intere: quelle con cui si fa l'esame d'ammissione."""
+    return [r["text"] for r in detail.get("requirements", []) if r["kind"] != "DA_REVISIONARE" and ("Chi può presentare" in r["topic"] or "Beneficiar" in r["topic"])
+            and not _FORM_NOISE.search(r["text"]) and "manuale utente" not in (r.get("source_ref") or "").lower()][:40]
 
 
 BENEFIT_EXPLANATION = {
@@ -309,18 +315,35 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
             missing.append(miss)
         checks.append(c)
 
+    # l'esame d'ammissione: chi può chiederla, parola per parola. Senza questa prova nessun bando è «adatto», qualunque spesa ammetta
+    with connect() as conn:
+        row_meta = conn.execute("SELECT catalog_meta FROM bandi WHERE bando_id=?", (bando_id,)).fetchone()
+    sheet = json.loads(row_meta["catalog_meta"]) if row_meta and row_meta["catalog_meta"] else {}
+    curated_who = bandi.curated_who(bando_id)
+    judged = eligibility.judge({**sheet, "title": detail.get("name", ""), "issuer": detail.get("issuer") or "", **({"who": curated_who} if curated_who else {})}, profile, _applicant_texts(detail) if not curated_who else [], today, by_hand=bool(curated_who))
+    for c in judged:
+        if c["id"] in {x["id"] for x in checks} and c["id"] != "who":
+            continue
+        if c.get("missing"):
+            missing.append(c["missing"])
+        checks.append({k: v for k, v in c.items() if k != "missing"})
+    equity = eligibility.is_equity(sheet.get("form") or [], [sheet.get("who") or "", sheet.get("gives") or "", sheet.get("what_it_is") or "", *req_texts] if not curated_who else [])
+    if equity and "instrument" not in {c["id"] for c in checks}:
+        checks.append({"id": "instrument", "label": "Che cosa dà", "decisive": True, "result": "UNKNOWN", "detail": "Non è un contributo: l'ente compra una quota dell'impresa e ne diventa socio. Non si conta come soldi a fondo perduto."})
+
     opening = profile.get("company_status") == "DA_COSTITUIRE"
+    if opening and "new_company" in {c["id"] for c in checks}:
+        checks = [c for c in checks if c["id"] != "new_company"]        # qui sotto si rifà con tutti i testi del bando studiato (anche i requisiti letti)
     if opening:                                               # chi deve ancora aprire: serve una prova scritta che la misura lo accetti
-        with connect() as conn:
-            row_meta = conn.execute("SELECT catalog_meta FROM bandi WHERE bando_id=?", (bando_id,)).fetchone()
-        kinds = json.loads(row_meta["catalog_meta"]).get("applicant_type") if row_meta and row_meta["catalog_meta"] else None
-        accepts = relevance.new_company_fit(detail.get("name", ""), [(detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", *req_texts], kinds)
-        checks.append({"id": "new_company", "label": "Impresa da costituire", "decisive": True, "result": {"SI": "OK", "FORSE": "UNKNOWN"}.get(accepts, "FAIL"),
-                       "detail": {"SI": "Accetta anche chi deve ancora costituire l'impresa.", "FORSE": "È per nuove imprese: controlla nel bando se si può fare domanda prima di costituirla."}.get(
+        accepts = relevance.new_company_fit(detail.get("name", ""), [(detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", curated_who or "", sheet.get("who") or "",
+                                                                     sheet.get("gives") or "", *req_texts], sheet.get("applicant_type"))
+        checks.append({"id": "new_company", "label": "Impresa da costituire", "decisive": True, "result": {"SI": "OK", "FORSE": "UNKNOWN", "CASELLA": "UNKNOWN"}.get(accepts, "FAIL"),
+                       "detail": {"SI": "Accetta anche chi deve ancora costituire l'impresa.", "FORSE": "È per nuove imprese: controlla nel bando se si può fare domanda prima di costituirla.",
+                                  "CASELLA": "La scheda spunta «Impresa da costituire», ma nessuna frase del testo lo conferma: va letto nel bando."}.get(
                            accepts, "Nei testi letti non c'è scritto che accetta chi deve ancora costituire l'impresa: si riguarda dopo l'apertura.")})
 
     name_low = f"{detail.get('name', '')}".lower()
-    if "start-up" in name_low or "startup" in name_low or "start up" in name_low:
+    if ("start-up" in name_low or "startup" in name_low or "start up" in name_low) and "startup" not in {c["id"] for c in checks}:
         flag = profile.get("is_innovative_startup")
         # «start-up» da sola vuol dire impresa giovane; la start-up innovativa è un'altra cosa (registro speciale). Solo se il bando lo scrive si esclude chi non è iscritto
         innovative = any(re.search(r"start[ -]?up\W+(?:\w+\W+){0,3}innovativ|innovativ\w*\W+(?:\w+\W+){0,2}start[ -]?up", t, re.I)
@@ -348,7 +371,7 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
     fund = None
     estimate = None
     guarantee = None
-    val = valuation.value_bando(bando_id, detail, rules, profile, by_cat)
+    val = None if equity else valuation.value_bando(bando_id, detail, rules, profile, by_cat)
     for c in (val or {}).get("doubts", []):                  # un beneficio che c'è solo a certe condizioni fiscali resta «da verificare»: non entra nelle somme
         if c.get("missing"):
             missing.append(c["missing"])
@@ -386,14 +409,10 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
         notes.append("Il bando non dichiara un'aliquota di contributo (la percentuale delle spese che viene rimborsata): il beneficio non si può quantificare in automatico. "
                      + BENEFIT_EXPLANATION.get(btype, f"Tipo di aiuto: {btype}." if btype else ""))
 
-    fails = [c for c in checks if c["result"] == "FAIL"]
-    unknown_decisive = [c for c in checks if c["result"] == "UNKNOWN" and c["decisive"]]
-    if fails:
-        fit = "NON_ADATTO"
-    elif unknown_decisive or (estimate is None and guarantee is None):
-        fit = "DA_VERIFICARE"
-    else:
-        fit = "ADATTO"
+    # le risposte dello studio sui requisiti da confermare (solo per questo cliente e sulla stessa frase dell'ente)
+    checks = eligibility.apply_confirmations(checks, (profile.get("confirmed") or {}).get(bando_id))
+    from app.core import final_check
+    fit = final_check.fit_of(checks, estimate is not None or guarantee is not None)
     return {"bando_id": bando_id, "name": detail["name"], "issuer": detail.get("issuer"), "status": detail.get("status"), "fit": fit, "checks": checks, "estimate": estimate,
             "audience": relevance.audience(detail.get("name", ""), [(detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", *req_texts]),
             "regions": bandi.curated_limits(bando_id).get("regions") or [], "deadline": row.get("deadline"), "url": row.get("source_url"), "texts": [(detail.get("catalog") or {}).get("summary") or "", (detail.get("benefit") or {}).get("summary") or "", *req_texts],
@@ -404,6 +423,8 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
 
 def match_all(profile: Dict[str, Any], by_cat: Dict[str, float], year: int, by_type: Optional[Dict[str, Dict[str, Any]]] = None, live: bool = True) -> Dict[str, Any]:
     """Tutti i bandi studiati (curati o con regole/requisiti letti), dal più utile al meno utile, dopo la verifica finale (``final_check``)."""
+    if live:
+        open_data.ensure_fresh()
     out = []
     for b in bandi.list_bandi():
         if not (b["curated"] or b["rules_count"] or b["requirements_count"]):
@@ -509,6 +530,10 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
     if access.get("budget") is False:                      # un credito d'imposta automatico o una garanzia non hanno un budget di spese da presentare
         raise cp.ProfileError(f"«{detail['name']}» è un'agevolazione che non chiede un budget di spese" + (f": si calcola {funding_modes.su(access['base'])}." if access.get("base") else ".")
                               + " Non c'è nulla da compilare: la trovi nel piano dell'Allocazione.")
+    from app.core import admission
+    no = admission.blocked(owner, bando_id)              # un requisito smentito: la domanda non si può inviare, il budget sarebbe lavoro buttato
+    if no:
+        raise cp.ProfileError(f"Il cliente non può chiedere «{detail['name']}»: {no} Il budget non si prepara.")
     rules = _rules(detail)
     fin = cp._load_financials(owner)
     years = [y for y in sorted(fin) if any(fin[y][0].get(cp.FIN_KEY[c]) is not None for c in CATEGORIES)]

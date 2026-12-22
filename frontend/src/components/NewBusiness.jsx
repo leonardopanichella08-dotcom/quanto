@@ -5,6 +5,7 @@ import { fmtTs, calmo, fmtEur, quanti } from '../lib/format'
 import NumberInput from './NumberInput'
 import { Fold } from './ui'
 import Steps from './Steps'
+import AdmissionCheck from './AdmissionCheck'
 
 const AGES = [['U35', 'Meno di 35 anni'], ['U40', 'Da 35 a 39 anni'], ['OVER40', '40 anni o più'], [null, 'Non lo so']]
 const YESNO = [[true, 'Sì'], [false, 'No'], [null, 'Non lo so']]
@@ -17,12 +18,12 @@ const SECTIONS = [
   ['AGEVOLAZIONE', 'Agevolazioni', 'Sconti, garanzie e sgravi: non c’è un budget da approvare.'],
 ]
 const GROUPS = [
-  ['ADATTO', 'Adatti', 'I controlli fatti sui testi ufficiali sono passati.'],
-  ['DA_VERIFICARE', 'Da verificare', 'Manca una risposta o una frase del bando. Nessun importo finché non è chiaro.'],
-  ['DA_STUDIARE', 'Da studiare', 'La scheda ufficiale è compatibile. Il bando va letto prima di proporlo.'],
+  ['ADATTO', 'Adatti', 'L’ente scrive chi può chiederla e la tua impresa ci rientra. Ogni requisito letto è stato controllato.'],
+  ['DA_VERIFICARE', 'Da confermare: non consigliati', 'Almeno un requisito non è provato. Finché non lo confermi non li consiglio: niente importo e niente budget.'],
+  ['DA_STUDIARE', 'Requisiti provati, bando da studiare', 'Ogni requisito della scheda ufficiale è provato. Prima del budget va letto il bando intero.'],
 ]
 
-/** Per chi è, quando scade, se vince chi arriva prima e se la pagina ufficiale è stata riletta oggi. */
+/** Per chi è, quando scade e se vince chi arriva prima. Una misura la cui pagina ufficiale non si è potuta leggere non arriva qui. */
 export function Timing({ x }) {
   const w = x.when
   return (
@@ -34,12 +35,12 @@ export function Timing({ x }) {
         {x.only_in && <span className="tag bg-ink/10 text-ink">Solo aprendo in: {x.only_in.slice(0, 3).join(', ')}{x.only_in.length > 3 ? ` e altre ${x.only_in.length - 3}` : ''}</span>}
       </div>
       {x.first_come && <p className="text-[11px] text-ink-2 leading-snug">Le domande si esaminano in ordine di arrivo finché ci sono fondi: conviene presentarla appena è pronta. Dalla pagina ufficiale: «{x.first_come}»</p>}
-      {x.reached === false && x.url && <p className="text-[11px] text-amber-700">Oggi la pagina ufficiale non ha risposto: aprila e controlla che sia ancora aperto prima di fare domanda.</p>}
     </div>
   )
 }
 
 function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
+  const [verify, setVerify] = useState(false)            // la verifica dei requisiti per il cliente: prima del budget, per ogni misura non ancora adatta
   return (
     <li className="rounded-2xl bg-field p-5 space-y-3">
       <div className="flex items-start gap-3">
@@ -54,9 +55,11 @@ function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
       {!x.grant_eur && x.benefit_text && <p className="text-xs text-ink">Agevolazione indicata dall’ente: {x.benefit_text}</p>}
       {x.why.length > 0 && <p className="text-[13px] text-ink-2 leading-relaxed">{x.why.slice(0, 2).map(calmo).join(' · ')}</p>}
       {x.to_check.length > 0 && <p className="text-[13px] text-ink-2 leading-relaxed"><span className="font-medium text-amber-700">Da controllare.</span> {x.to_check.map((t) => `${t[0].toUpperCase()}${t.slice(1)}`).join(' ')}</p>}
+      {verify && <AdmissionCheck bandoId={x.bando_id} compact onContinue={x.budget ? () => onBudget(x) : undefined} continueLabel={x.studied ? 'Prepara il budget' : 'Studia e prepara il budget'} />}
       <div className="flex flex-wrap gap-2 pt-1">
-        {x.budget && <button className="btn !py-1" disabled={!!busy} onClick={() => onBudget(x)}>{busy === x.bando_id && <Loader2 className="w-3 h-3 animate-spin" />}{x.studied ? 'Prepara il budget' : 'Studia e prepara il budget'}</button>}
-        {x.budget && <button className="btn !py-1" onClick={() => onApply(x.bando_id)}><PenLine className="w-3 h-3" />Candidatura</button>}
+        {x.budget && x.group === 'ADATTO' && <button className="btn !py-1" disabled={!!busy} onClick={() => onBudget(x)}>{busy === x.bando_id && <Loader2 className="w-3 h-3 animate-spin" />}Prepara il budget</button>}
+        {x.group !== 'ADATTO' && <button className="btn !py-1" onClick={() => setVerify(!verify)}>{verify ? 'Chiudi la verifica' : 'Verifica i requisiti'}</button>}
+        {x.budget && x.group === 'ADATTO' && <button className="btn !py-1" onClick={() => onApply(x.bando_id)}><PenLine className="w-3 h-3" />Candidatura</button>}
         {x.url && <a className="btn !py-1" href={x.url} target="_blank" rel="noreferrer"><ExternalLink className="w-3 h-3" />Scheda ufficiale</a>}
       </div>
     </li>
@@ -74,12 +77,14 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
   const [picked, setPicked] = useState([])
   const [open, setOpen] = useState(false)
   const [show, setShow] = useState('ALL')
+  const [outdated, setOutdated] = useState(false)         // ricerca fatta prima dell’esame d’ammissione: si rifà
   useEffect(() => {
     api.newBusiness().then((o) => {
       setOpts(o)
       const known = o.saved?.answers || o.prefill || {}
       setA({ ...EMPTY, ...Object.fromEntries(Object.entries(known).filter(([k, v]) => FIELDS.includes(k) && v != null)) })
-      if (o.saved) setResult({ ...o.saved.result, at: o.saved.at })
+      if (o.saved?.result) setResult({ ...o.saved.result, at: o.saved.at })
+      setOutdated(!!o.saved?.outdated)
     }).catch((e) => setError(e.message))
   }, [])
   const set = (k, v) => setA((s) => ({ ...s, [k]: v }))
@@ -132,7 +137,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
   }
   const pick = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < 4 ? [...p, id] : p))
 
-  if (!result) return <Steps title={client?.name} steps={steps} finishLabel="Trova i finanziamenti" busyLabel="Cerco in tutto il catalogo…" onFinish={search} />
+  if (!result) return <>{outdated && <p className="card p-4 mb-4 text-sm text-ink-2">Ora QUANTO controlla parola per parola chi può chiedere ogni misura. La ricerca di prima non vale più: le tue risposte sono già qui, ti basta scorrerle e cercare di nuovo.</p>}<Steps title={client?.name} steps={steps} finishLabel="Trova i finanziamenti" busyLabel="Leggo le misure e controllo chi può chiederle…" onFinish={search} /></>
 
   return (
     <div className="space-y-6">
@@ -140,7 +145,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold text-ink">{client?.name}</h3>
           <p className="text-sm text-ink-2">{result.searched.toLocaleString('it-IT', { useGrouping: 'always' })} misure controllate{result.total_eur ? ` per una spesa di ${fmtEur(result.total_eur).replace(',00', '')}` : ', senza importi'}.</p>
-          {result.checked && <p className="text-xs text-ink-2 mt-1">{result.at ? `Ricerca del ${fmtTs(result.at)}` : 'Appena controllato'}: ho riaperto {result.checked.of === 1 && result.checked.pages === 1 ? 'la pagina ufficiale della misura proposta' : `le pagine ufficiali di ${quanti(result.checked.pages, 'misura', 'misure')} su ${result.checked.of}`}{result.checked.closed ? `; ${result.checked.closed === 1 ? 'una era chiusa ed è stata tolta' : `${result.checked.closed} erano chiuse e sono state tolte`}` : ''}.</p>}
+          {result.checked && <p className="text-xs text-ink-2 mt-1">{result.at ? `Ricerca del ${fmtTs(result.at)}` : 'Appena controllato'}: ho riaperto {result.checked.of === 1 && result.checked.pages === 1 ? 'la pagina ufficiale della misura proposta' : `le pagine ufficiali di ${quanti(result.checked.pages, 'misura', 'misure')} su ${result.checked.of}`}{result.checked.unread ? `; ${result.checked.unread === 1 ? 'una non si è potuta leggere e non è proposta' : `${result.checked.unread} non si sono potute leggere e non sono proposte`}` : ''}{result.checked.closed ? `; ${result.checked.closed === 1 ? 'una era chiusa ed è stata tolta' : `${result.checked.closed} erano chiuse e sono state tolte`}` : ''}.</p>}
         </div>
         <button className="btn" onClick={() => { setResult(null) }}><Pencil className="w-3.5 h-3.5" />Cambia le risposte</button>
         {result.items.length > 0 && <><button className="btn-primary" onClick={pdf} disabled={!!busy}>{busy === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Pagina per il cliente</button>

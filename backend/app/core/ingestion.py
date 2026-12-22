@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import TypeAdapter, ValidationError
 
-from app.core import research
+from app.core import benefit_extract, research
 from app.core.db import connect
 from app.core.requirements_extractor import extract_figure_rules, extract_more_rules, extract_requirements
 from app.models.schemas import GrantRuleSet
@@ -124,6 +124,8 @@ def extract_deterministic(text: str, ambiguous: Optional[Dict[str, List[str]]] =
             continue
         values: List[str] = []
         for m in pattern.finditer(text):
+            if key == "contribution_rate_pct" and benefit_extract.OWN_SHARE.search(m.group(0)):      # il «contributo proprio» lo mette l'impresa: non è quanto paga il bando
+                continue
             try:
                 v = normalize_value(key, convert(m))
             except (ValueError, InvalidOperation):

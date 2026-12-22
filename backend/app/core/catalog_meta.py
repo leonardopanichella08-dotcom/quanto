@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from app.core import events, funding_modes, lifecycle, relevance, research
+from app.core import eligibility, events, funding_modes, lifecycle, relevance, research
 from app.core.db import connect
 
 # etichetta nella pagina -> chiave
@@ -386,6 +386,8 @@ def amount_range(text: Optional[str]) -> Optional[Dict[str, Optional[float]]]:
     if not nums:
         return None
     low = text.lower()
+    if low.startswith("almeno"):
+        return {"min": nums[0], "max": None}
     if low.startswith("fino") or len(nums) == 1:
         return {"min": None, "max": nums[0]}
     return {"min": min(nums[:2]), "max": max(nums[:2])}
@@ -405,13 +407,11 @@ def provisional_estimate(meta: Dict[str, Any], by_cat: Dict[str, float]) -> Opti
     base = sum(by_cat.get(c, 0.0) for c in cats)
     if base <= 0:
         return None
-    if spend and spend["max"]:
-        intensity = min(1.0, ben["max"] / spend["max"])
-        base = min(base, spend["max"])
-        how = f"agevolazione massima {int(ben['max']):,} € su spesa massima {int(spend['max']):,} € = al massimo il {round(intensity * 100)}% delle spese ammesse".replace(",", ".")
-    else:
-        intensity = 1.0
-        how = f"la scheda indica solo l'agevolazione massima ({int(ben['max']):,} €): senza percentuale il tetto è quel valore".replace(",", ".")
+    if not (spend and spend["max"]):
+        return None                                      # 21/12: senza la spesa massima il «tetto» supponeva il 100% delle spese, un numero inventato. Si mostra solo la cifra dell'ente
+    intensity = min(1.0, ben["max"] / spend["max"])
+    base = min(base, spend["max"])
+    how = f"agevolazione massima {int(ben['max']):,} € su spesa massima {int(spend['max']):,} € = al massimo il {round(intensity * 100)}% delle spese ammesse".replace(",", ".")
     amount = min(ben["max"], base * intensity)
     return {"ceiling_eur": round(amount, 2), "intensity_pct": round(intensity * 100), "covered_base_eur": round(base, 2), "how": how,
             "provisional": True, "note": "Tetto ricavato dalle cifre della scheda: non è una stima. Lo studio a fondo lo trasforma in importo vero."}
@@ -446,10 +446,10 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
                                    "AND b.extraction_status = 'NOT_STARTED' AND b.meta_at IS NULL AND b.closed_on IS NULL AND (b.deadline IS NULL OR b.deadline = 'non indicata' OR b.deadline >= ?)", (today,)).fetchall()
     with connect() as conn:                                        # i bandi curati hanno già la loro scheda: la stessa misura non si propone due volte
         curated = {re.sub(r"\W", "", r["name"].lower().split("—")[0]) for r in conn.execute("SELECT name FROM bandi WHERE catalog_status='CURATED'").fetchall()}
-    curated |= {"benistrumentalinuovasabatini"}
+    curated |= {"benistrumentalinuovasabatini", "fondodigaranziaperlepiccoleemedieimprese"}
     unread_rows = [r for r in unread_rows if not is_invitalia(r["source_url"])]
     without = len(unread_rows)
-    scored, excluded = [], 0
+    scored, excluded, judged_out = [], 0, []
     opening = profile.get("company_status") == "DA_COSTITUIRE"      # chi deve ancora aprire vede solo le misure che lo accettano per iscritto o nate per le nuove imprese
     # Le voci la cui scheda non è ancora letta NON si scartano: si giudicano dal nome e dall'ente (territorio, settore, soggetti, impresa giovane) e, se nulla le esclude,
     # restano in fondo alla lista con «scheda da leggere». Così la ricerca è su tutto il catalogo, non solo sulle schede già lette.
@@ -477,7 +477,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         if meta.get("state") == "CHIUSO" or invitalia_pending(r["source_url"], meta) or too_small_or_young(r["source_url"], meta, total, profile.get("founded_year")):
             excluded += 1
             continue
-        if is_invitalia(r["source_url"]) and re.sub(r"\W", "", r["name"].lower()) in curated:
+        if (is_invitalia(r["source_url"]) or meta.get("od")) and {re.sub(r"\W", "", n.lower()) for n in (r["name"], re.split(r" [-–—] ", r["name"])[0])} & curated:
             excluded += 1
             continue
         if relevance.text_fails(r["name"], r["issuer"] or "", "", profile, meta):          # altra regione (anche da provincia), altro settore o soggetti che non sono imprese
@@ -489,7 +489,17 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             continue
         reasons: List[str] = []
         flags: List[str] = [c["detail"] for c in founding if c["result"] == "UNKNOWN"]
+        # l'esame d'ammissione: chi può chiederla, parola per parola. Le spese che ti riguardano non bastano a proporla
+        judged = eligibility.apply_confirmations(eligibility.judge({**meta, "title": r["name"], "issuer": meta.get("manager") or r["issuer"] or ""}, profile), (profile.get("confirmed") or {}).get(r["bando_id"]))
         regions = meta.get("regions") or []
+        here = not regions or not region or any(region.lower() == x.lower() for x in regions)
+        no = next((c for c in judged if c["result"] == "FAIL"), None)
+        if no:
+            excluded += 1
+            if here:
+                judged_out.append({"bando_id": r["bando_id"], "name": r["name"], "reason": no["detail"], "id": no["id"]})
+            continue
+        flags += [c["detail"] for c in judged if c["result"] == "UNKNOWN" and c["detail"] not in flags]
         if regions and region and region not in regions and not any(region.lower() == x.lower() for x in regions):
             excluded += 1
             continue
@@ -502,7 +512,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
             flags.append("provincia")
         kinds = [str(x).lower() for x in (meta.get("applicant_type") or [])]           # «Impresa», «Ente del Terzo settore», «Persona fisica», «Pubblica amministrazione»…
         company_kinds = [k for k in kinds if "impresa" in k and "da costituire" not in k]
-        accepts = relevance.new_company_fit(f"{r['name']}. {' '.join(meta.get('tags') or [])}", [r["summary"] or "", meta.get("who") or ""], kinds)
+        accepts = relevance.new_company_fit(f"{r['name']}. {' '.join(meta.get('tags') or [])}", [r["summary"] or "", meta.get("who") or "", meta.get("gives") or ""], kinds)
         if opening:
             if not accepts:
                 excluded += 1
@@ -515,8 +525,6 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         if kinds and not company_kinds:
             excluded += 1                                   # riservato a enti, persone o imprese ancora da costituire: l'azienda è un'impresa già costituita
             continue
-        if meta.get("municipalities"):
-            flags.append("valido solo in certi comuni")
         ok = _size_ok(meta.get("sizes") or [], size_code)
         if ok is False:
             excluded += 1
@@ -564,7 +572,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         else:
             covered = sum(by_cat.get(c, 0.0) for c in cats)
             score = 0.45 * ((covered / total) if total else 0.0)         # le spese ammesse pesano 0,45: meno della compagine
-            if cats:
+            if any(by_cat.get(c, 0) > 0 for c in cats):
                 reasons.append("Spese ammesse che ti riguardano: " + ", ".join(sorted({{"PERSONNEL": "personale", "CAPITAL_ASSETS": "beni strumentali", "CONSULTING": "consulenze",
                                                                                         "OVERHEAD": "spese generali", "TRAINING": "formazione"}[c] for c in cats if by_cat.get(c, 0) > 0})))
         if local and region:
@@ -577,10 +585,17 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         if startup_only and startup:
             score += 0.03
             reasons.append("Rivolto alle start-up innovative, come te")
+        # tutti i requisiti, uno per uno: se anche uno solo non è provato la misura non si consiglia e non mostra cifre (21/12)
+        admission = eligibility.verdict(judged)
+        if admission == "ADATTO" and any(not t.startswith("quali spese paga") for t in flags):
+            admission = "DA_CONFERMARE"
+        requirements = [{"id": c["id"], "label": c["label"], "result": c["result"], "detail": c["detail"], "sig": eligibility.signature(c), "confirmable": eligibility.confirmable(c),
+                         **({"confirmed": c["confirmed"]} if c.get("confirmed") else {})} for c in judged]
         scored.append({"bando_id": r["bando_id"], "name": r["name"], "issuer": meta.get("manager") or r["issuer"], "source_url": r["source_url"], "deadline": r["deadline"],
+                       "admission": admission, "requirements": requirements,
                        "summary": r["summary"], "form": meta.get("form"), "benefit_range": meta.get("benefit_range"), "costs": meta.get("costs"), "cost_categories": cats or [], "purpose": meta.get("purpose"), "regions": regions,
                        "sizes": meta.get("sizes"), "state": meta.get("state"), "opens": meta.get("opens"), "score": round(min(score, 1.0), 3),
-                       "provisional": provisional_estimate(meta, by_cat), "benefit_text": meta.get("benefit_range"), "spend_text": meta.get("spend_range"),
+                       "provisional": None if admission != "ADATTO" or eligibility.is_equity(meta.get("form") or [], [meta.get("who") or "", meta.get("gives") or "", meta.get("what_it_is") or ""]) else provisional_estimate(meta, by_cat), "benefit_text": meta.get("benefit_range"), "spend_text": meta.get("spend_range"),
                        "new_company": bool(accepts), "accepts": accepts, "affinity": "ALTA" if score >= 0.36 else "MEDIA" if score >= 0.15 else "BASSA",
                        "audience": relevance.audience(r["name"], [r["summary"] or "", meta.get("who") or "", " ".join(meta.get("tags") or [])], kinds), "reasons": reasons, "to_check": flags,
                        **{k: v for k, v in funding_modes.from_forms(meta.get("form"), r["name"]).items() if k in ("budget", "noun")}})
@@ -590,6 +605,6 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
     rest = [x for x in scored if x["affinity"] not in ("ALTA", "MEDIA")]
     for i, x in enumerate(scored, 1):
         x["rank"] = i
-    return {"items": affine + rest[:max(0, limit - len(affine))] if len(affine) < limit else affine, "total_candidates": len(scored), "excluded": excluded, "without_description": without,
+    return {"items": affine + rest[:max(0, limit - len(affine))] if len(affine) < limit else affine, "total_candidates": len(scored), "excluded": excluded, "judged_out": judged_out, "without_description": without,
             "high": sum(1 for x in scored if x["affinity"] == "ALTA"), "medium": sum(1 for x in scored if x["affinity"] == "MEDIA"), "low": sum(1 for x in scored if x["affinity"] == "BASSA"),
             "read": len(rows), "unread_candidates": sum(1 for x in scored if x.get("unread")), "study_queue": [x["bando_id"] for x in affine]}

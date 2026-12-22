@@ -1,6 +1,7 @@
 """L'ultima verifica prima di proporre: un bando arriva davanti allo studio solo se passa tutto, adesso.
 
-1. La pagina ufficiale si riapre in quel momento: se è chiuso, esce (e il motivo resta tra gli esclusi).
+1. La pagina ufficiale si riapre in quel momento: se è chiuso, esce (e il motivo resta tra gli esclusi). Se non si riesce a leggerla, e non la si è letta negli ultimi tre giorni,
+   la misura NON si propone: prima compariva lo stesso, con la scritta «oggi la pagina non ha risposto», e toccava allo studio scoprire che non andava bene.
 2. A che punto è l'impresa: chi deve ancora aprire vede solo misure che lo accettano per iscritto; un'impresa avviata non vede quelle per chi nasce.
 3. Ogni misura dice per chi è, quando scade (o che l'ente non scrive una data) e se vince chi arriva prima.
 """
@@ -9,16 +10,27 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from app.core import open_check
+from app.core import eligibility, open_check
 
 LIVE_CATALOG = 40                # quante voci del catalogo, in ordine di affinità, si ricontrollano dal vivo prima di mostrarle
 _NEWCO_OK = "Accetta anche chi deve ancora costituire l'impresa: è scritto sulla pagina ufficiale."
 _NEWCO_NO = "Sulla pagina ufficiale non è scritto che accetta chi deve ancora aprire: si riguarda dopo l'apertura."
 
 
+_UNREAD = "Non sono riuscito a leggere la pagina ufficiale: finché non la rileggo non la propongo."
+
+
+def _unread(f: Dict[str, Any], url: Optional[str], live: bool) -> bool:
+    """La misura ha una pagina ufficiale ma nessuno l'ha letta da poco. Senza indirizzo (documenti caricati a mano) non c'è una pagina da rileggere."""
+    return live and open_check.live_enabled() and bool(url) and not f.get("reached") and not f.get("recent")
+
+
 def fit_of(checks: List[Dict[str, Any]], measurable: bool) -> str:
+    """ADATTO solo con la prova: nessuna smentita, nulla in sospeso, e chi può chiederla scritto dall'ente (controllo «who»). Le spese ammesse da sole non provano niente."""
     if any(c["result"] == "FAIL" for c in checks):
         return "NON_ADATTO"
+    if not eligibility.proven(checks):
+        return "DA_VERIFICARE"
     return "DA_VERIFICARE" if not measurable or any(c["result"] == "UNKNOWN" and c["decisive"] for c in checks) else "ADATTO"
 
 
@@ -49,6 +61,8 @@ def apply(res: Dict[str, Any], profile: Dict[str, Any], live: bool = True) -> Di
             for c in checks:
                 if c["id"] == "availability" and c["result"] == "UNKNOWN":
                     c.update(result="OK", detail="Aperto secondo la pagina ufficiale, riletta ora.")
+        elif _unread(f, r.get("url"), live):
+            checks.insert(0, {"id": "unread", "label": "Lettura della pagina ufficiale", "decisive": True, "result": "FAIL", "detail": _UNREAD})
         if opening:
             for c in checks:
                 if c["id"] == "new_company" and c["result"] == "UNKNOWN":
@@ -66,11 +80,15 @@ def apply(res: Dict[str, Any], profile: Dict[str, Any], live: bool = True) -> Di
         reason = None
         if f.get("closed_on"):
             reason = f.get("closed_why") or "Il bando è chiuso."
-        elif opening and x.get("accepts") == "FORSE":
+        elif x.get("unread"):
+            reason = "La scheda ufficiale non è ancora stata letta: la leggo prima di proporla."
+        elif _unread(f, x.get("source_url"), live):
+            reason = _UNREAD
+        elif opening and x.get("accepts") in ("FORSE", "CASELLA"):
             if f.get("new_company") == "SI":
                 x["reasons"].append("Accetta anche chi deve ancora costituire l'impresa")
                 x["to_check"] = [t for t in x["to_check"] if not t.startswith("se si può fare domanda prima")]
-            elif not x.get("unread"):
+            elif x["accepts"] == "FORSE":
                 reason = _NEWCO_NO
         if reason:
             dropped.append({"bando_id": x["bando_id"], "name": x["name"], "reason": reason, "level": x.get("affinity")})
@@ -80,7 +98,8 @@ def apply(res: Dict[str, Any], profile: Dict[str, Any], live: bool = True) -> Di
         if f.get("deadline"):
             x["deadline"] = f["deadline"]
         kept.append(x)
-    catalog["items"], catalog["dropped"] = kept, dropped
+    unread = sum(1 for d in dropped if d["reason"] == _UNREAD) + sum(1 for r in studied if any(c["id"] == "unread" for c in r["checks"]))
+    catalog["items"], catalog["dropped"] = kept, dropped + catalog.pop("judged_out", [])
     if dropped:
         gone = {d["bando_id"] for d in dropped}
         catalog["study_queue"] = [b for b in catalog["study_queue"] if b not in gone]
@@ -89,5 +108,5 @@ def apply(res: Dict[str, Any], profile: Dict[str, Any], live: bool = True) -> Di
         for key, level in (("high", "ALTA"), ("medium", "MEDIA"), ("low", "BASSA")):
             catalog[key] = catalog.get(key, 0) - sum(1 for d in dropped if d["level"] == level)
     asked = alive + top
-    res["checked"] = {"on": date.today().isoformat(), "pages": sum(1 for a in asked if facts.get(a["bando_id"], {}).get("reached")), "of": len(asked), "closed": sum(1 for a in asked if facts.get(a["bando_id"], {}).get("closed_on"))}
+    res["checked"] = {"on": date.today().isoformat(), "unread": unread, "pages": sum(1 for a in asked if facts.get(a["bando_id"], {}).get("reached")), "of": len(asked), "closed": sum(1 for a in asked if facts.get(a["bando_id"], {}).get("closed_on"))}
     return res

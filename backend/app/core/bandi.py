@@ -67,7 +67,7 @@ def seed() -> None:
                  "CURATED", b.get("extraction_status", "COMPLETED")))
             meta = {k: b[k] for k in ("status", "period", "legal_refs", "benefit", "sources", "not_specified", "rule_notes")}
             meta["curated"] = True
-            for k in ("valuation", "limits"):
+            for k in ("valuation", "limits", "who"):
                 if b.get(k):
                     meta[k] = b[k]
             conn.execute("INSERT INTO bando_meta (bando_id, meta) VALUES (?,?) ON CONFLICT(bando_id) DO UPDATE SET meta=excluded.meta",
@@ -126,6 +126,12 @@ def curated_limits(bando_id: str) -> Dict[str, Any]:
     """Limiti dei bandi curati da confrontare con l'impresa: regioni, spesa minima, bilanci depositati, estero."""
     with connect() as conn:
         return _meta(conn, bando_id).get("limits") or {}
+
+
+def curated_who(bando_id: str) -> Optional[str]:
+    """Chi può chiedere un bando curato, con le parole della fonte ufficiale: letto da una persona, parola per parola."""
+    with connect() as conn:
+        return _meta(conn, bando_id).get("who")
 
 
 def valuation_model(bando_id: str) -> Optional[Dict[str, Any]]:

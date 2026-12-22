@@ -65,10 +65,25 @@ def _suspects(conn) -> Dict[str, Dict[str, str]]:
             why = "letta da una pagina non ufficiale"
         elif not known.get(r["source_ref"] or "") and any(p.get(key) == r["value"] for p in sent.get(bid, [])):
             why = "letta da un testo mandato da chi non gestisce QUANTO"
+        if not why and key == "contribution_rate_pct" and r["origin"] == "STRUCTURED_PARSING" and _own_share(conn, bid, r["value"]):
+            why = "è la parte che deve mettere l'impresa, non il contributo dell'ente"
         if why:
             out.setdefault(bid, {})[key] = why
     out["__frasi__"] = {f"{bid}\n{label}": "" for bid, m in labels.items() for label, ok in m.items() if not ok}
     return out
+
+
+def _own_share(conn, bando_id: str, value: str) -> bool:
+    """La percentuale pubblicata compare nei testi solo come «contributo proprio dell'impresa» (il 25% del Fondo Salvaguardia era diventato un finto 25% a fondo perduto)."""
+    from app.core import benefit_extract, ingestion
+    own = other = False
+    pattern = next(p for k, p, _c in ingestion.PROSE_PATTERNS if k == "contribution_rate_pct")
+    for s in conn.execute("SELECT text FROM bando_sources WHERE bando_id=? AND text IS NOT NULL", (bando_id,)).fetchall():
+        for m in pattern.finditer(s["text"]):
+            if ingestion._pct(m.group(1)) == value:
+                mine = bool(benefit_extract.OWN_SHARE.search(m.group(0)))
+                own, other = own or mine, other or not mine
+    return own and not other
 
 
 def _foreign_addresses(conn) -> List[Dict[str, str]]:
