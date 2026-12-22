@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import actor_of, scope_of
 from app.api.endpoints.tokens import charge_delivery, undo_delivery
-from app.core import bandi, events, numeri, webhooks, wp_allocation
+from app.core import admission, bandi, events, numeri, webhooks, wp_allocation
 from app.core.budget_io import parse_import, template_xlsx
 from app.core.budget_service import validate_budget
 from app.core.criteria_catalog import BUDGET_LEVEL, CRITERIA_TITLES
@@ -34,6 +34,13 @@ def _require_items(request: BudgetValidationRequest) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Il budget inviato non contiene alcuna riga di costo da validare.")
 
 
+def _require_admitted(request: BudgetValidationRequest, http: Request) -> None:
+    """Un requisito smentito: la domanda non si può inviare, quindi il budget non si controlla e non si consegna. Vale anche per le voci scritte a mano."""
+    no = admission.refusal(scope_of(http), request.grant_rules.bando_id)
+    if no:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{no} Il budget non si prepara.")
+
+
 def _same_as_last(project_id: str, response: dict, owner: str) -> Optional[int]:
     """Se l'ultima validazione del progetto ha lo stesso esito (radice, totali e controlli di budget) non crea una nuova esecuzione. Solo tra quelle dello stesso studio e
     dello stesso lavoro: il codice di progetto lo sceglie chi lavora, e due studi possono usare «PRJ-2026-001»."""
@@ -51,6 +58,7 @@ def validate_project_budget(request: BudgetValidationRequest, background: Backgr
     timer = events.Timer()
     owner = events.owner_ref(scope_of(http))
     _require_items(request)
+    _require_admitted(request, http)
     result = validate_budget(request)
     dumped = result.model_dump(mode="json")
     run_id = _same_as_last(request.project_id, dumped, owner)
@@ -79,6 +87,7 @@ def validate_project_budget(request: BudgetValidationRequest, background: Backgr
 def _export(request: BudgetValidationRequest, http: Request, kind: str):
     timer = events.Timer()
     _require_items(request)
+    _require_admitted(request, http)
     result = validate_budget(request)
     paid = charge_delivery(http, request.project_id, request.grant_rules.bando_id, len(request.cost_items))       # da 1 a 2 token a consegna secondo le voci, valida 30 giorni per lo stesso budget
     try:

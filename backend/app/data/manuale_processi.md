@@ -837,6 +837,8 @@ Esempio: con le stesse risposte di prima, per il cinema gli adatti sono zero, Sm
 
 **La verifica prima del budget.** Dalla sezione Bandi, «Fai il budget per questo bando» apre prima la verifica dei requisiti per il cliente scelto. È il passaggio standard e si può saltare. Per ogni requisito si legge cosa scrive l'ente e come sta l'impresa. Quelli aperti hanno due pulsanti: «Sì, l'impresa lo soddisfa» e «No». La risposta si salva con la data e chi l'ha data. Vale solo per quel cliente e per quella frase: se l'ente cambia il testo, la risposta vecchia non vale più. Con un requisito smentito il budget non si prepara, anche chiamando direttamente la bozza dal Budget. Stessa verifica nel Budget, nell'Allocazione e in Nuova impresa.
 
+**Anche le voci scritte a mano (22 dicembre).** Il blocco non riguarda solo la bozza automatica. Nella pagina Budget, scegliendo il bando a mano, il controllo e l'esportazione rispondono «il cliente non può chiedere» con il motivo. Il piano di allocazione lascia fuori le linee di un bando non adatto, da qualunque parte arrivino, e dice perché; i budget creati dal piano fanno lo stesso.
+
 **Il catalogo dice il vero.** Confronto voce per voce con il file nazionale: date, importi, forme dell'aiuto, regioni. Correzioni:
 - il «tetto provvisorio» che supponeva un aiuto del 100% quando la scheda non dava la spesa massima è tolto. Si mostra solo la cifra dell'ente;
 - la spesa minima senza massima ora si scrive («Almeno 7.500.000 €»);

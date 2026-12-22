@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import actor_of, client_of, scope_of, require_hq, user_of
 from app.api.endpoints.tokens import not_enough
-from app.core import allocation_budgets, allocation_reality, budget_basis, company_profile, events, funds, llm, numeri, tokens, webhooks
+from app.core import admission, allocation_budgets, allocation_reality, budget_basis, company_profile, events, funds, llm, numeri, tokens, webhooks
 from app.core.db import connect
 from app.core.renderer import render_with_grounding
 from app.core.fonte_c import service as fonte_c
@@ -46,6 +46,19 @@ def _charge_allocation(http: Request, request: AllocationOptimizationRequest) ->
         raise not_enough(exc) from exc
 
 
+def _not_for_client(request: AllocationOptimizationRequest, scope: str) -> list:
+    """Toglie dal piano le linee di un bando che il cliente non può chiedere (un requisito smentito), qualunque cosa abbia mandato la richiesta. Torna i motivi."""
+    bando_of = {f["fund_id"]: f.get("bando_id") for f in funds.list_funds()}
+    keep, why = [], []
+    for line in request.available_funding_lines:
+        no = admission.refusal(scope, bando_of.get(line.fund_id) or line.fund_id)
+        (why if no else keep).append(no or line)
+    if why and not keep:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=" ".join(why) + " Nessun altro bando da mettere nel piano.")
+    request.available_funding_lines = keep
+    return why
+
+
 @router.post("/optimize", response_model=AllocationResponse,
              summary="Mappa le spese correnti sulle linee di finanziamento attive (Missione Due)")
 def optimize_allocation_plan(request: AllocationOptimizationRequest, background: BackgroundTasks, http: Request) -> AllocationResponse:
@@ -81,6 +94,7 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
         request.available_funding_lines = funds.funding_lines_for_allocation()
         if not request.available_funding_lines:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nessuna linea di finanziamento attiva: creala dai bandi (Quartier Generale → Fondi) prima di pianificare")
+    left_out = _not_for_client(request, scope_of(http))
     if request.de_minimis_residual_eur is None and any(f.de_minimis for f in request.available_funding_lines):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Almeno un bando è in regime de minimis: indica quanto tetto de minimis resta all'impresa")
     paid = _charge_allocation(http, request)
@@ -94,6 +108,8 @@ def optimize_allocation_plan(request: AllocationOptimizationRequest, background:
            "net_cost_to_entity_eur": result.net_cost_to_entity_eur, "coverage_percentage": result.overall_coverage_percentage,
            "funds_involved": result.funds_involved, "items_covered": result.items_covered, "items_total": len(result.allocation_plan)}
     result.summary, result.summary_source = render_with_grounding(ctx, result.summary, llm.get_client())
+    if left_out:
+        result.summary = f"{result.summary} Fuori dal piano: {' '.join(left_out)}"
     run_id = events.save_run("ALLOCATION", None, None, request.model_dump(mode="json"), result.model_dump(mode="json"), owner=events.owner_ref(scope_of(http)))
     events.record("allocation.optimize",
                   f"Piano {result.fiscal_year} da {source}: coperto {numeri.it(result.covered_by_public_funds_eur)} € su {numeri.it(result.total_gross_expense_eur)} € ({result.optimization_target.value})",

@@ -180,3 +180,12 @@ def blocked(scope: str, bando_id: str) -> Optional[str]:
         return None
     fail = next((c for c in got["checks"] if c["result"] == "FAIL" and c.get("decisive", True) and c["id"] not in BLOCK_EXEMPT), None)
     return fail["detail"] if fail else None
+
+
+def refusal(scope: str, bando_id: str) -> Optional[str]:
+    """La frase per chi prova a usare un bando che il cliente non può chiedere, oppure None."""
+    no = blocked(scope, bando_id)
+    if not no:
+        return None
+    name = (_sheet(bando_id) or {}).get("name") or bando_id
+    return f"Il cliente non può chiedere «{name}»: {no}"

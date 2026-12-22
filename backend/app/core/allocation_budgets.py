@@ -25,7 +25,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.core import bandi, budget_basis, company_facts, expense_types, funds as funds_mod, numeri
+from app.core import admission, bandi, budget_basis, company_facts, expense_types, funds as funds_mod, numeri
 from app.core.deterministic_engine import DeterministicEngine
 from app.models.schemas import CostItemInput, GrantRuleSet
 
@@ -75,6 +75,11 @@ def build(owner: str, allocation: Dict[str, Any], fiscal_year: int, validate: bo
         bid = (fund_rows.get(fid) or {}).get("bando_id")
         detail = bandi.get_bando_detail(bid) if bid else None
         access = (detail or {}).get("access") or {}
+        no = admission.refusal(owner, bid) if bid else None
+        if no:                                          # un requisito smentito: nessun budget, anche se il piano è di prima (il profilo può essere cambiato)
+            used.remove(fid)
+            adjustments.append(f"{no} Il suo budget non si prepara.")
+            continue
         if access.get("budget") is False:
             used.remove(fid)
             no_budget.append({"fund_id": fid, "bando_id": bid, "name": (fund_rows.get(fid) or {}).get("name") or (detail or {}).get("name") or fid, "noun": access.get("noun") or "agevolazione",

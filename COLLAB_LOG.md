@@ -10,6 +10,9 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-22 · requisiti anche sul budget a mano e nel piano
+- `/budget/validate` ed export rifiutano un bando con un requisito smentito per il cliente; `/allocation/optimize` e `allocation_budgets.build` lo lasciano fuori. `admission.refusal`. Test in `tests/test_requisiti_tutti.py`.
+
 ### 2026-12-21 · tutti i requisiti o niente, verifica prima del budget, Confronto per tutti
 - Nuovi `core/admission.py` (verifica per cliente, risposte dello studio in `client_state` chiave `requisiti`), rotte `POST /profile/admission` e `/profile/admission/confirm`, `components/AdmissionCheck.jsx`. `eligibility.judge` legge la scheda intera (ATECO, settori, titolo, filiera, cooperative, spesa minima, età, DURC); «esclusivamente» non è più una negazione.
 - `budget_template` rifiuta un bando con un requisito smentito. Confronto: «Per tutti» è lo standard. Tetto provvisorio solo con spesa massima scritta.

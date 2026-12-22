@@ -183,3 +183,28 @@ def test_la_verifica_vuole_un_cliente_e_un_requisito_vero():
     assert client.post("/api/v2/profile/admission/confirm", json={"bando_id": bid, "sig": "abcdef0123456789", "answer": "SI"}, headers=h).status_code == 422
     assert client.post("/api/v2/profile/admission/confirm", json={"bando_id": bid, "sig": "abcdef0123456789", "answer": "FORSE"}, headers=h).status_code == 422
     assert client.post("/api/v2/profile/admission", json={"bando_id": "NON-ESISTE"}, headers=h).status_code == 404
+
+
+def test_un_bando_non_adatto_non_passa_nemmeno_dalle_voci_scritte_a_mano():
+    """22/12: la bozza automatica era bloccata, ma nella pagina Budget si sceglieva il bando a mano e nessuno guardava i requisiti; lo stesso nel piano."""
+    sincronizza(misura(504, "Bando solo start-up", "Possono presentare domanda esclusivamente le start-up innovative iscritte nella sezione speciale del Registro delle imprese.",
+                       Dimensione_beneficiari=TUTTE_LE_DIMENSIONI))
+    bid = scheda("Bando solo start-up")
+    h = cliente("Quattro", OFFICINA_CAMPI)
+    voce = {"item_id": "V1", "description": "Consulenza", "category": "CONSULTING", "source_c_ref": "DOC-1", "amount_eur": 1000}
+    corpo = {"project_id": "PRJ-1", "grant_rules": {"bando_id": bid, "bando_name": "Bando solo start-up", "max_hourly_rate_personnel": 35.0, "max_consulting_percentage": 0.2,
+                                                    "max_overhead_percentage": 0.07, "rule_version_hash": "a8f3b129c9e840134012480a2"}, "cost_items": [voce]}
+    for rotta in ("/api/v2/budget/validate", "/api/v2/budget/export/pdf", "/api/v2/budget/export/xlsx"):
+        r = client.post(rotta, json=corpo, headers=h)
+        assert r.status_code == 422 and "non può chiedere" in r.text, (rotta, r.status_code, r.text[:200])
+    assert client.post("/api/v2/budget/validate", json=corpo).status_code == 200                       # senza un cliente non c'è un'impresa da confrontare
+
+    linea = {"fund_id": bid, "name": "Bando solo start-up", "allowed_categories": ["CONSULTING"], "coverage_pct": 0.5}
+    spese = [{"item_id": "S1", "category": "CONSULTING", "amount_eur": 10_000}]
+    piano = {"fiscal_year": 2026, "historical_expenses": spese, "available_funding_lines": [linea]}
+    r = client.post("/api/v2/allocation/optimize", json=piano, headers=h)
+    assert r.status_code == 409 and "non può chiedere" in r.text
+    r = client.post("/api/v2/allocation/optimize", json={**piano, "available_funding_lines": [linea, {**linea, "fund_id": "LINEA-LIBERA", "name": "Linea dello studio"}]}, headers=h)
+    assert r.status_code == 200 and "Fuori dal piano" in r.json()["summary"], r.text[:300]
+    assert r.json()["funds_involved"] != [] and bid not in str(r.json()["allocation_plan"])
+
