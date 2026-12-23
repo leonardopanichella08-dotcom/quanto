@@ -590,7 +590,7 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         if admission == "ADATTO" and any(not t.startswith("quali spese paga") for t in flags):
             admission = "DA_CONFERMARE"
         requirements = [{"id": c["id"], "label": c["label"], "result": c["result"], "detail": c["detail"], "sig": eligibility.signature(c), "confirmable": eligibility.confirmable(c),
-                         **({"confirmed": c["confirmed"]} if c.get("confirmed") else {})} for c in judged]
+                         "missing": c.get("missing"), **({"confirmed": c["confirmed"]} if c.get("confirmed") else {})} for c in judged]
         scored.append({"bando_id": r["bando_id"], "name": r["name"], "issuer": meta.get("manager") or r["issuer"], "source_url": r["source_url"], "deadline": r["deadline"],
                        "admission": admission, "requirements": requirements,
                        "summary": r["summary"], "form": meta.get("form"), "benefit_range": meta.get("benefit_range"), "costs": meta.get("costs"), "cost_categories": cats or [], "purpose": meta.get("purpose"), "regions": regions,

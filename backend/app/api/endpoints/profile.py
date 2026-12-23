@@ -152,6 +152,14 @@ def _admission(fn, *a):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato") from None
 
 
+@router.get("/open-questions", summary="Quali domande in più contano per questo cliente: quante misure in gara dipendono da ogni risposta che manca")
+def open_questions(request: Request) -> dict:
+    owner = scope_of(request)
+    values = cp.profile_values(owner)
+    nominal = {c: 100_000.0 for c in ("PERSONNEL", "CAPITAL_ASSETS", "CONSULTING", "OVERHEAD", "TRAINING")}   # servono solo a far girare l'abbinamento: nessuna cifra esce da qui
+    return {"needed": matching.open_questions(values, nominal)}
+
+
 @router.post("/admission", summary="Verifica dei requisiti: il cliente può chiedere questo bando? Ogni requisito con la frase dell'ente e lo stato dell'impresa")
 def admission_check(body: AdmissionBody, request: Request) -> dict:
     from app.core import admission

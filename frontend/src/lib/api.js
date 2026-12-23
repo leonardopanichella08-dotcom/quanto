@@ -213,6 +213,8 @@ export const api = {
   profileMatch: (year, growth) => post('/profile/match', { year, growth }),
   newBusiness: () => call('/new-business').then((r) => r.json()),
   newBusinessSearch: (answers) => post('/new-business/search', answers),
+  newBusinessQuestions: (answers) => post('/new-business/questions', answers),
+  openQuestions: () => call('/profile/open-questions').then((r) => r.json()),
   newBusinessItems: () => call('/new-business/cost-items').then((r) => r.json()),
   newBusinessPdf: (bando_ids) => blob('/new-business/pdf', { bando_ids }),
   applications: () => call('/applications').then((r) => r.json()),

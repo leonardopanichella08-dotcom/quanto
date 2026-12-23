@@ -195,6 +195,7 @@ UTENTE    GET    /api/v2/ingestion/status/{bando_id}
 UTENTE    GET    /api/v2/new-business
 UTENTE    GET    /api/v2/new-business/cost-items
 UTENTE    POST   /api/v2/new-business/pdf
+UTENTE    POST   /api/v2/new-business/questions
 UTENTE    POST   /api/v2/new-business/search
 UTENTE    GET    /api/v2/pattern/categories
 UTENTE    POST   /api/v2/pattern/match
@@ -202,6 +203,7 @@ UTENTE    GET    /api/v2/profile
 UTENTE    PUT    /api/v2/profile
 UTENTE    POST   /api/v2/profile/admission
 UTENTE    POST   /api/v2/profile/admission/confirm
+UTENTE    GET    /api/v2/profile/open-questions
 UTENTE    GET    /api/v2/profile/aids
 UTENTE    POST   /api/v2/profile/aids/confirm
 UTENTE    PUT    /api/v2/profile/aids/entries

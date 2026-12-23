@@ -847,3 +847,23 @@ Esempio: con le stesse risposte di prima, per il cinema gli adatti sono zero, Sm
 **Confronto.** Lo standard è pubblicare il proprio budget per tutti gli studi, sempre senza nomi, cifre esatte o documenti. «Solo per il mio studio» resta una scelta.
 
 **Le prove.** `tests/test_requisiti_tutti.py` prova ogni requisito, le risposte dello studio e il blocco del budget. `tests/test_sessanta_prove_requisiti.py` fa 60 prove di utenti veri: sei imprese di studi diversi contro dieci misure. L'esito atteso è scritto a mano in `tests/sessanta_casi.py`. Ogni prova passa dalle rotte dell'app: iscrizione, cliente, profilo, verifica, risposte, budget. Al primo giro 20 prove su 60 non tornavano: in 12 sbagliava QUANTO (quasi sempre per «esclusivamente»), in 8 l'esito atteso andava precisato (per esempio un bar non è nella filiera dell'auto: è escluso, non da confermare).
+
+## 42. Le domande che decidono, chieste solo quando servono (23 dicembre 2026)
+Alle domande di sempre (età, genere, disoccupazione, regione, ATECO, forma, anno, dipendenti) se ne aggiungono sei. Ognuna è un requisito come gli altri: una risposta che non torna esclude il bando, senza risposta il bando resta «da confermare» e non si consiglia.
+
+| Domanda | Cosa confronta QUANTO |
+|---|---|
+| Comune della sede operativa | L'elenco dei comuni della scheda, «Comune di …» nel titolo o in chi può chiederlo |
+| Valore del progetto | La spesa minima scritta dall'ente (in «Nuova impresa» è la somma delle spese già indicate) |
+| Aiuti de minimis degli ultimi tre anni | Il tetto: 300.000 €, meno per agricoltura e pesca. Se i tre ultimi bilanci lo dichiarano, si calcola da lì |
+| Partner: altre imprese o università | Le misure «in forma aggregata», «reti di impresa», «almeno tre imprese» |
+| Brevetti, marchi, certificazioni | Le frasi «titolari di», «in possesso di»: chi paga per ottenere un brevetto non lo chiede prima |
+| Chi si vuole assumere | Gli incentivi per giovani, donne, over 50, lavoratori con disabilità |
+
+**Solo quando contano.** Alla fine delle domande di base QUANTO guarda le misure ancora in gara. Chiede solo le risposte da cui dipende almeno una di loro, e dice per quante misure conta. Il comune non si chiede se i bandi comunali sono già esclusi per la regione.
+
+**Dove.** Nella procedura del cliente esistente e in «Nuova impresa», una domanda per schermata. Si cambiano poi dalla scheda del cliente.
+
+**Nuova impresa già aperta.** Mancava la domanda «quanti dipendenti ha oggi»: si chiedeva solo quanti ne assumerà. Senza quel numero la dimensione restava ignota, e nessuna misura per le PMI risultava adatta.
+
+**Limiti dichiarati.** QUANTO riconosce le frasi scritte nella scheda ufficiale. Le zone particolari (aree interne, ZES) non si decidono dal comune: restano da confermare. Un comune scritto con un errore risulta diverso: il motivo dello scarto lo mostra.

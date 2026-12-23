@@ -30,6 +30,17 @@ class Answers(BaseModel):
     innovative: Optional[bool] = None
     hires: Optional[int] = Field(default=None, ge=0, le=1000)
     spend: Dict[str, Optional[Numero]] = Field(default_factory=dict, max_length=20)
+    employees: Optional[int] = Field(default=None, ge=0, le=1_000_000)
+    town: Optional[str] = Field(default=None, max_length=80)
+    de_minimis_received_eur: Optional[Numero] = None
+    with_partners: Optional[bool] = None
+    ip_assets: Optional[List[str]] = Field(default=None, max_length=10)
+    hire_types: Optional[List[str]] = Field(default=None, max_length=10)
+
+    def given(self) -> Dict[str, Any]:
+        """Le risposte come sono arrivate: una domanda non fatta non c'è, e così non cancella ciò che il profilo sa già."""
+        data = self.model_dump()
+        return {k: v for k, v in data.items() if k not in new_business.KEPT_IF_NOT_GIVEN or k in self.model_fields_set}
 
 
 class PdfBody(BaseModel):
@@ -95,13 +106,20 @@ def new_state(request: Request) -> dict:
     scope = scope_of(request)
     saved = clients.get_state(scope, new_business.STATE)
     return {"spend": [{"key": k, "label": v["label"]} for k, v in new_business.SPEND.items()], "regions": sorted(cp.REGIONS), "saved": new_business.as_of_today((saved or {}).get("value")),
-            "prefill": None if saved else new_business.prefill(scope)}
+            "prefill": None if saved else new_business.prefill(scope),
+            "choices": {k: [{"value": v, "label": t} for v, t in opts.items()] for k, opts in cp.CHOICES.items()}}
 
 
 @router.post("/new-business/search", summary="Nuova impresa: salva le risposte e cerca in tutto il catalogo")
 def new_search(body: Answers, request: Request) -> dict:
     _job(request)
-    return _guard(new_business.search, scope_of(request), body.model_dump(), actor_of(request))
+    return _guard(new_business.search, scope_of(request), body.given(), actor_of(request))
+
+
+@router.post("/new-business/questions", summary="Nuova impresa: quali domande in più contano con le risposte date fin qui (non salva niente)")
+def new_questions(body: Answers, request: Request) -> dict:
+    _job(request)
+    return {"needed": _guard(new_business.questions, scope_of(request), body.given()), "choices": {k: [{"value": v, "label": t} for v, t in opts.items()] for k, opts in cp.CHOICES.items()}}
 
 
 @router.get("/new-business/cost-items", summary="Nuova impresa: le spese previste come voci di budget")

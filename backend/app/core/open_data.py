@@ -78,7 +78,7 @@ def money_range(lo: Any, hi: Any) -> Optional[str]:
 def _towns(value: Any) -> str:
     """I comuni in cui vale la misura. Chi li ha spuntati tutti non ne ha scelto nessuno."""
     towns = [t.strip() for v in _list(value) for t in re.split(r"[;,]", v) if t.strip()]
-    return ", ".join(towns)[:400] if len(towns) <= 300 else ""
+    return ", ".join(towns)[:6000] if len(towns) <= 300 else ""
 
 
 def split_description(text: str) -> Dict[str, str]:

@@ -55,7 +55,19 @@ PROFILE_FIELDS: Dict[str, Tuple[str, str, bool]] = {
     "founders_unemployed": ("Un socio o promotore è disoccupato o inoccupato", "bool", False),
     "exports_10pct": ("Almeno il 10% del fatturato viene dall'estero o da clienti che esportano", "bool", False),
     "durc_regular": ("L'impresa è regolare con DURC, contributi e imposte", "bool", False),
+    # 23/12: le sei domande che decidono se un bando si può chiedere. Si fanno solo quando almeno una misura ancora in gara dipende dalla risposta
+    "town": ("Comune della sede operativa", "text", False),
+    "project_value_eur": ("Valore previsto del progetto", "money", False),
+    "de_minimis_received_eur": ("Aiuti de minimis degli ultimi tre anni, anche delle società collegate", "money", False),
+    "with_partners": ("Il progetto si fa con altre imprese o università", "bool", False),
+    "ip_assets": ("Brevetti, marchi e certificazioni", "ip_assets", False),
+    "hire_types": ("Chi vuole assumere", "hire_types", False),
 }
+CHOICES: Dict[str, Dict[str, str]] = {
+    "ip_assets": {"BREVETTO": "Brevetto, depositato o concesso", "MARCHIO": "Marchio registrato", "BIO": "Certificazione biologica", "DOP_IGP": "DOP o IGP", "NESSUNO": "Nessuno di questi"},
+    "hire_types": {"U35": "Giovani sotto i 35 anni", "DONNE": "Donne", "OVER50": "Persone con più di 50 anni", "DISABILI": "Persone con disabilità o svantaggiate", "ALTRI": "Altre persone", "NESSUNO": "Nessuna assunzione"},
+}
+QUESTION_KEYS = ("town", "project_value_eur", "de_minimis_received_eur", "with_partners", "ip_assets", "hire_types")
 
 # I tre tipi di impresa cambiano quali dati servono: le società di capitali hanno il bilancio; le società di persone e le ditte individuali hanno la dichiarazione dei redditi.
 COMPANY_TYPES = {"CAPITALI": "Società di capitali (SRL, SRLS, SPA…)", "PERSONE": "Società di persone (SNC, SAS, società semplice)", "DITTA": "Ditta individuale o libero professionista"}
@@ -64,7 +76,7 @@ TAX_FIN_REQUIRED = ["revenue_eur", "personnel_eur"]          # con la dichiarazi
 TAX_LABELS = {"revenue_eur": "Ricavi o compensi dichiarati", "personnel_eur": "Spese per lavoro dipendente e collaboratori", "capital_assets_eur": "Acquisti di beni strumentali e ammortamenti",
               "consulting_eur": "Spese per servizi e consulenze", "overhead_eur": "Altre spese (affitti, utenze, generali)", "training_eur": "Formazione",
               "net_result_eur": "Reddito (o perdita) dichiarato", "total_costs_eur": "Totale spese deducibili", "employees_avg": "Numero medio di dipendenti"}
-QUICK_SET = ["company_type", "region", "province", "ateco_code", "employees", "company_status", "founded_year", "founders_age", "women_majority", "founders_unemployed", "exports_10pct", "durc_regular", "is_innovative_startup"]
+QUICK_SET = ["company_type", "region", "province", "ateco_code", "employees", "company_status", "founded_year", "founders_age", "women_majority", "founders_unemployed", "exports_10pct", "durc_regular", "is_innovative_startup", "town", "project_value_eur", "de_minimis_received_eur", "with_partners", "ip_assets", "hire_types"]
 FOUNDERS_AGES = {"U35": "Meno di 35 anni", "U40": "Da 35 a 39 anni", "OVER40": "40 anni o più"}      # una sola domanda: «meno di 35» implica «meno di 40», non si chiede due volte
 
 # Parole diverse per chi non ha il bilancio: nelle frasi che l'app scrive, «bilancio» diventa «dichiarazione dei redditi» (società di persone e ditte individuali).
@@ -211,6 +223,13 @@ def _clean(kind: str, value: Any) -> Any:
         if v in ("false", "no", "0"):
             return False
         raise ProfileError("Rispondi sì o no")
+    if kind in CHOICES:
+        picked = value if isinstance(value, (list, tuple)) else str(value).split(",")
+        codes = [str(v).strip().upper() for v in picked if str(v).strip()]
+        if any(v not in CHOICES[kind] for v in codes):
+            raise ProfileError("Scelta non riconosciuta")
+        real = [v for v in dict.fromkeys(codes) if v != "NESSUNO"]
+        return real or (["NESSUNO"] if codes else None)
     if kind == "money":
         try:
             x = numeri.leggi(value)                                # «85.000» è ottantacinquemila; nan e infinito non sono importi
@@ -540,7 +559,7 @@ def overview(owner: str) -> Dict[str, Any]:
     return {"fields": fields, "financials": financials, "last_year": last_year, "missing": missing, "completeness_pct": round(100 * done / total),
             "size": size_class(effective.get("employees"), last.get("revenue_eur")), "documents": {"total": len(docs), "to_review": sum(d["to_review"] for d in docs)},
             "fin_fields": [{"key": k, "label": labels.get(k, v[0]), "kind": v[1], "required": k in fin_required} for k, v in FIN_FIELDS.items()], "regions": REGIONS,
-            "company_type": ctype, "founders_ages": [{"value": k, "label": v} for k, v in FOUNDERS_AGES.items()], "company_types": [{"value": k, "label": v} for k, v in COMPANY_TYPES.items()], "company_statuses": [{"value": k, "label": v} for k, v in COMPANY_STATUS.items()],
+            "company_type": ctype, "choices": {k: [{"value": v, "label": t} for v, t in opts.items()] for k, opts in CHOICES.items()}, "founders_ages": [{"value": k, "label": v} for k, v in FOUNDERS_AGES.items()], "company_types": [{"value": k, "label": v} for k, v in COMPANY_TYPES.items()], "company_statuses": [{"value": k, "label": v} for k, v in COMPANY_STATUS.items()],
             "document": {"kind": need["document"], "label": need["document_label"], "period": need["period_label"]}, "quick": {"fields": quick, "answered": sum(1 for q in quick if q["answered"]), "total": len(quick)}}
 
 
@@ -559,6 +578,12 @@ def profile_values(owner: str) -> Dict[str, Any]:
     if age:                                                    # un'unica risposta, due fatti: sotto i 35 anni implica sotto i 40
         out["founders_under35"] = age == "U35"
         out["founders_under40"] = age in ("U35", "U40")
+    if out.get("project_value_eur"):
+        out["plan_total_eur"] = out["project_value_eur"]        # decide i bandi con una spesa minima
+    if out.get("de_minimis_received_eur") is None:              # i bilanci degli ultimi tre esercizi lo dicono: si calcola, non si chiede
+        last3 = [f["values"].get("de_minimis_aid_eur") for f in sorted(ov["financials"], key=lambda f: f["fiscal_year"])[-3:]]
+        if len(last3) == 3 and all(v is not None for v in last3):
+            out["de_minimis_received_eur"] = round(sum(float(v) for v in last3), 2)
     from app.core import admission
     out["confirmed"] = admission.load(owner)                    # le risposte dello studio sui requisiti dei bandi, solo per questo lavoro
     return out

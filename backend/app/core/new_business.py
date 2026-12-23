@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 from app.core import clients, company_profile as cp, events, matching, measures, open_check, relevance
 
 STATE = "new-business"
-LOGIC = 3                        # si alza quando cambia il modo di scegliere: le ricerche salvate prima non si mostrano più come valide, si rifanno
+LOGIC = 4                        # si alza quando cambia il modo di scegliere: le ricerche salvate prima non si mostrano più come valide, si rifanno
 # voce che il cliente capisce → categoria del motore
 SPEND: Dict[str, Dict[str, str]] = {
     "attrezzature": {"label": "Macchinari, arredi e attrezzature", "category": "CAPITAL_ASSETS"},
@@ -23,6 +23,8 @@ SPEND: Dict[str, Dict[str, str]] = {
     "formazione": {"label": "Formazione", "category": "TRAINING"},
 }
 PROFILE_KEYS = ("company_type", "company_status", "founded_year", "region", "province", "ateco_code", "founders_age", "women_majority", "founders_unemployed")
+ASKED_WHEN_NEEDED = ("town", "de_minimis_received_eur", "with_partners", "ip_assets", "hire_types")   # il valore del progetto qui è la somma delle spese
+KEPT_IF_NOT_GIVEN = (*ASKED_WHEN_NEEDED, "employees")        # se non arrivano, resta ciò che il profilo sa già
 MAX_SPEND = 50_000_000
 
 
@@ -62,6 +64,8 @@ def _search_profile(scope: str, answers: Dict[str, Any]) -> Dict[str, Any]:
     if answers.get("spend"):
         profile["plan_total_eur"] = round(sum(float(v or 0) for v in (answers.get("spend") or {}).values()), 2)       # la spesa del progetto: decide i bandi con una spesa minima
     hires = answers.get("hires")
+    if hires is not None:
+        profile["hires"] = int(hires)
     if profile.get("company_status") == "DA_COSTITUIRE" and hires is not None:
         profile["size"] = cp.size_class(int(hires), None)
     return profile
@@ -128,13 +132,17 @@ def _elsewhere(scope: str, answers: Dict[str, Any], by_cat: Dict[str, float], to
 
 def _automatic(scope: str, answers: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Le agevolazioni che non sono bandi: spettano a chi assume, senza gara. Solo se il cliente prevede assunzioni."""
-    if not answers.get("hires") and not (answers.get("spend") or {}).get("persone"):
+    wanted = set(answers.get("hire_types") or [])
+    if "NESSUNO" in wanted or (not answers.get("hires") and not (answers.get("spend") or {}).get("persone")):
         return []
+    only_for = {"BONUS_GIOVANI_2026": "U35", "APPRENDISTATO": "U35", "BONUS_DONNE_2026": "DONNE", "BONUS_MADRI_2026": "DONNE"}
     out = []
     for fam in measures.for_company(_search_profile(scope, answers))["families"]:
         if fam["id"] not in ("ESONERI_INPS", "APPRENDISTATO", "FISCALI"):
             continue
         for m in fam["items"]:
+            if wanted and m["id"] in only_for and only_for[m["id"]] not in wanted:
+                continue
             if m["status"] in ("APPLICABILE", "DA_VERIFICARE", "DOPO_LA_COSTITUZIONE") and not m["existing_contract"] and m["verified"] == "SECONDARIA":
                 after = m["status"] == "DOPO_LA_COSTITUZIONE"
                 if after and measures.zone_excludes(m["id"], answers.get("region")):
@@ -147,7 +155,7 @@ def _automatic(scope: str, answers: Dict[str, Any]) -> List[Dict[str, Any]]:
 def prefill(scope: str) -> Dict[str, Any]:
     """Le risposte che il profilo già conosce: chi ha fatto la scheda del cliente non le riscrive."""
     vals = cp.profile_values(scope)
-    out = {k: vals.get(k) for k in PROFILE_KEYS if vals.get(k) is not None}
+    out = {k: vals.get(k) for k in (*PROFILE_KEYS, *KEPT_IF_NOT_GIVEN) if vals.get(k) is not None}
     if vals.get("founded_year") and not vals.get("company_status"):
         out["company_status"] = "COSTITUITA"
     if vals.get("employees") is not None:
@@ -155,11 +163,28 @@ def prefill(scope: str) -> Dict[str, Any]:
     return out
 
 
+def questions(scope: str, answers: Dict[str, Any]) -> Dict[str, int]:
+    """Prima di cercare: quali delle domande in più contano con le risposte date fin qui. Non salva niente."""
+    spend = clean_spend(answers.get("spend") or {})
+    profile = _search_profile(scope, {**answers, "spend": spend})
+    for k in (*PROFILE_KEYS, *KEPT_IF_NOT_GIVEN):
+        if answers.get(k) is not None:
+            profile[k] = cp._clean(cp.PROFILE_FIELDS[k][1], answers[k])
+    if profile.get("company_status") != "DA_COSTITUIRE" and answers.get("employees") is not None:
+        profile["size"] = cp.size_class(profile["employees"], None)
+    if profile.get("founders_age"):
+        profile["founders_under35"], profile["founders_under40"] = profile["founders_age"] == "U35", profile["founders_age"] in ("U35", "U40")
+    by_cat = by_category(spend) if spend else {v["category"]: NOMINAL for v in SPEND.values()}
+    found = matching.open_questions(profile, by_cat)
+    return {k: n for k, n in found.items() if k in ASKED_WHEN_NEEDED}
+
+
 def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> Dict[str, Any]:
     spend = clean_spend(answers.get("spend") or {})
     if not answers.get("region"):
         raise cp.ProfileError("Indica la regione: quasi ogni finanziamento dipende da dove si apre")
     fields = {k: answers.get(k) for k in PROFILE_KEYS}       # «non so» svuota il dato: la risposta di prima non deve restare nascosta
+    fields.update({k: answers[k] for k in KEPT_IF_NOT_GIVEN if k in answers})     # una domanda non fatta non cancella ciò che il profilo sa già
     if fields["company_status"] == "DA_COSTITUIRE":
         fields["founded_year"] = None
     cp.update_profile(scope, fields, actor=actor)

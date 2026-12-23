@@ -345,7 +345,7 @@ def judge(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[List[s
         if _ARTISAN.search(f) and not re.search(r"commerc|\bpmi\b|micro|piccol|industri|turis|agricol|servizi|profession", f):
             covered.add(i)
             add(_check("artisan", "Albo artigiani", "UNKNOWN", f"È per imprese iscritte all'albo degli artigiani: {_quote(s, 170)}"))
-        for c in _other_requirements(f, s, profile, opening, accepts, either):
+        for c in _other_requirements(f, s, profile, opening, accepts, either) + _project_requirements(f, s, profile, relevance._fold(title)):
             covered.add(i)
             add(c)
         if not by_hand and i not in covered and _CONDITION.search(f) and not _ROUTINE.search(f) and not (_WHERE.search(f) and not re.search(r"devono|possesso|requisit|aderi|iscritt", f)) and not relevance._OPENING.search(f):
@@ -357,7 +357,7 @@ def judge(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[List[s
         if plan:
             add(_check("min_spend", "Spesa minima", "OK" if plan >= least else "FAIL", f"Chiede un progetto di almeno {relevance_eur(least)}; quello del cliente è di {relevance_eur(plan)}."))
         else:
-            add(_check("min_spend", "Spesa minima", "UNKNOWN", f"Chiede un progetto di almeno {relevance_eur(least)}: conferma che quello del cliente arriva a tanto.", decisive=least >= 25_000))
+            add(_check("min_spend", "Spesa minima", "UNKNOWN", f"Chiede un progetto di almeno {relevance_eur(least)}: conferma che quello del cliente arriva a tanto.", decisive=least >= 25_000, missing="project_value_eur"))
     folded_who = relevance._fold(who)
     if _COOP_REQ.search(folded_who) and not re.search(r"\bimprese\b(?! cooperativ)|\bpmi\b|\bsocieta\b(?! cooperativ)", _COOP_REQ.sub(" ", folded_who)):
         coop = "coop" in relevance._fold(str(profile.get("legal_form") or ""))
@@ -387,11 +387,124 @@ def judge(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[List[s
         elif young_title or old or not founded:
             add(_check("company_age", "Età dell'impresa", "UNKNOWN", f"L'ente la presenta come misura per nuove imprese{f'; la tua è del {founded}' if founded else ''}: conferma che vale anche per il cliente.",
                        missing=None if founded else "founded_year"))
+    ftitle2 = relevance._fold(title)                      # «Reti di impresa 2026»: il titolo basta a dire che da soli non si partecipa
+    if _AGG_TITLE.search(ftitle2) and "partners" not in seen and not _ALONE_OK.search(relevance._fold(f"{who} {sheet.get('what_it_is') or ''}")):
+        flag = profile.get("with_partners")
+        add(_check("partners", "Partner", "FAIL" if flag is False else "OK" if flag else "UNKNOWN",
+                   "È una misura per progetti fatti insieme ad altre imprese" + (": il cliente lo fa da solo." if flag is False else ": il cliente ha dei partner." if flag else ": indica se il cliente ne ha."),
+                   missing="with_partners" if flag is None else None))
+    if re.search(r"collocamento mirato|(?:assunzion\w+|inseriment\w+|lavorator\w+)[^.;]{0,60}disabil", ftitle2) and "hire_types" not in seen:
+        types = profile.get("hire_types")          # «Dote Impresa Collocamento Mirato»: riguarda lavoratori con disabilità, assunti o da assumere
+        add(_check("hire_types", "Lavoratori con disabilità", "OK" if types and "DISABILI" in types else "UNKNOWN",
+                   "Riguarda lavoratori con disabilità: " + ("il cliente vuole assumerne." if types and "DISABILI" in types else "conferma che il cliente ne ha o ne assume."),
+                   missing="hire_types" if types is None else None))
+    for c in _de_minimis_checks(sheet, profile):
+        add(c)
     for c in general_checks(profile):
         add(c)
-    out += [c for c in _place_checks(sheet, who_sents, profile.get("region"), profile.get("province")) if c["id"] not in seen]
+    out += [c for c in _place_checks(sheet, who_sents, profile.get("region"), profile.get("province"), profile.get("town")) if c["id"] not in seen]
     if subject["result"] == "OK" and any(c["result"] == "FAIL" for c in out):
         out.remove(subject)                               # «è per le imprese» accanto a un motivo di esclusione confonde
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ comune, de minimis, partner, brevetti, assunzioni (23/12)
+_ONE_TOWN = re.compile(r"\bcomune di (?!appartenenza|residenza|riferimento|competenza|ubicazione|cui\b)(.{2,60})")
+_TOWN_END = re.compile(r"\s*(?:$|[-–—,;:().|/«»\"]|per\b|bando\b|contribut|avviso\b|a favore|entro\b|e\b)")
+
+
+def _town_key(name: str) -> str:
+    """«Reggio Emilia» e «Reggio nell'Emilia», «Reggio Calabria» e «Reggio di Calabria»: lo stesso comune."""
+    words = re.sub(r"[-'’]", " ", relevance._fold(name)).split()
+    return " ".join(w for w in words if w not in ("di", "del", "della", "dell", "d", "nell", "nel", "in", "sul", "sull"))
+
+
+def _town_match(rest: str, town: str) -> str:
+    """«Comune di Lodi - …» contro il comune del cliente. «Lodi» non prova «Lodi Vecchio»: in quel caso si controlla."""
+    mine = relevance._fold(town).strip()
+    if rest.startswith(mine):
+        return "OK" if _TOWN_END.match(rest[len(mine):]) else "UNKNOWN"
+    named = re.split(r"\s*(?:[-–—,;:()|/«»\"]|\bper\b|\bbando\b|\bavviso\b)", rest)[0]
+    return "OK" if _town_key(named) == _town_key(mine) else "FAIL"
+
+
+def _town_check(rest: str, town: Optional[str], quoted: str) -> Check:
+    if not town:
+        return _check("town", "Comune", "UNKNOWN", f"Vale solo in un comune preciso: indica il comune della sede operativa. {quoted}", missing="town")
+    got = _town_match(rest, town)
+    text = {"OK": f"La sede è a {town}, il comune scritto dall'ente. {quoted}", "FAIL": f"Vale in un altro comune; la sede è a {town}. {quoted}",
+            "UNKNOWN": f"Controlla che {town} sia proprio il comune scritto dall'ente. {quoted}"}[got]
+    return _check("town", "Comune", got, text)
+
+
+_DE_MINIMIS = re.compile(r"de[- ]minimis")
+_NOT_DE_MINIMIS = re.compile(r"non (?:e |sono )?(?:concess\w+ |erogat\w+ )?(?:in |soggett\w+ a(?:l)? )?(?:regime )?(?:di )?de[- ]minimis|(?:al di )?fuori d(?:al|ell'applicazione del) (?:regime )?de[- ]minimis|non in de[- ]minimis")
+
+
+def _de_minimis_checks(sheet: Dict[str, Any], profile: Dict[str, Any]) -> List[Check]:
+    from app.core import aids_register
+    text = relevance._fold(" ".join(str(sheet.get(k) or "") for k in ("title", "who", "what_it_is", "gives", "note")))
+    if not _DE_MINIMIS.search(text) or _NOT_DE_MINIMIS.search(text):
+        return []
+    top = aids_register.ceiling(profile.get("ateco_code"))["plafond_eur"]
+    got = profile.get("de_minimis_received_eur")
+    if got is None:
+        return [_check("de_minimis", "De minimis", "UNKNOWN", f"È in de minimis (tetto di {relevance_eur(top)} in tre anni): indica quanto il cliente ha già ricevuto.", missing="de_minimis_received_eur")]
+    left = top - float(got)
+    if left <= 0:
+        return [_check("de_minimis", "De minimis", "FAIL", f"Il tetto de minimis di {relevance_eur(top)} in tre anni è già usato: il cliente ha ricevuto {relevance_eur(float(got))}.")]
+    return [_check("de_minimis", "De minimis", "OK", f"È in de minimis: restano {relevance_eur(left)} sul tetto di {relevance_eur(top)}.")]
+
+
+_AGG = r"in forma (?:aggregata|associata|congiunta)|partenariat\w*|reti? (?:di |d')impres\w*|contratt\w+ di rete|aggregazion\w+ (?:di|tra) impres\w*"
+_AGG_MUST = re.compile(rf"(?:esclusivamente|\bsolo\b|soltanto|obbligatori\w+|devono|deve|necessari\w+|riservat\w+)[^.;]{{0,90}}(?:{_AGG})|(?:{_AGG})[^.;]{{0,60}}(?:obbligatori|devono essere compost|composte? da almeno|di almeno (?:due|tre|quattro|cinque|\d))"
+                       r"|almeno (?:due|tre|quattro|cinque|[2-9]) (?:imprese|soggetti|partner)")
+_ALONE_OK = re.compile(r"forma singola|singolarmente|singol\w+ o\b|sia singol|anche (?:in )?(?:forma )?(?:aggregat|associat|partenariat|congiunt)|o in forma")
+_AGG_TITLE = re.compile(rf"{_AGG}")
+_HOLD = r"(?:titolar\w+|licenziatari\w*|in possesso|possiedono|detengono|depositari\w+|abbiano (?:depositato|registrato|ottenuto)|hanno depositato)"
+_ASSETS = {"BREVETTO": re.compile(rf"{_HOLD}[^.;]{{0,60}}brevett\w+"), "MARCHIO": re.compile(rf"{_HOLD}[^.;]{{0,40}}\bmarch(?:io|i)\b(?! storic)"),
+           "BIO": re.compile(r"(?:certificat\w+|in possesso)[^.;]{0,40}biologic\w+|(?:imprese|aziende|operatori|produttori) (?:agricol\w+ )?biologic\w+"),
+           "DOP_IGP": re.compile(r"(?:produttori|consorzi|imprese|possesso|certificat\w+)[^.;]{0,50}\b(?:dop|igp)\b")}
+_HIRE_ALTERNATIVE = re.compile(r"(?:\bo\b|oppure|e/o)\s+che assum")        # «nuovo insediamento e/o costituzione, o che assumeranno»
+_NOT_HIRING = r"(?! (?:l'|la |il |gli |le |un |una )?(?:impegn|obblig|ruolo|funzion|veste|qualit|forma|responsabil|caratter|natura|rilev|denominaz))"      # «che assumono l'impegno» non assume nessuno
+_HIRE_ONLY = re.compile(rf"che (?:assumono{_NOT_HIRING}|assumeranno{_NOT_HIRING}|procedono (?:all'|alle |a )assunzion\w*)|per (?:le )?(?:nuove )?assunzion\w+|per (?:ogni|ciascun\w*) (?:nuov\w+ )?assunzion\w+"
+                        r"|\bassumono\b[^.;]{0,80}(?:tempo indeterminato|personale|lavorat|giovani|donne|contratt)")
+_HIRE_MIXED = re.compile(r"investiment|progett|\bspese\b|formazion")        # «investimenti e nuove assunzioni»: assumere non è l'unica strada
+_HIRE_CAT = {"U35": re.compile(r"giovani|under ?3\d|trentacinquesimo|trentesimo"), "DONNE": re.compile(r"\bdonne\b|lavoratrici"), "OVER50": re.compile(r"over ?50|(?:piu di|oltre i) 50 anni|cinquant"),
+             "DISABILI": re.compile(r"disabil|svantaggiat|categorie protette")}
+
+
+def _project_requirements(f: str, s: str, profile: Dict[str, Any], title: str) -> List[Check]:
+    """Partner, brevetti o certificazioni, assunzioni: ciò che una frase su chi può chiederla chiede al progetto. Senza risposta si conferma, con una che non torna si esclude."""
+    out: List[Check] = []
+    quote = _quote(s, 190)
+    if _hit(_AGG_MUST, f, True) and not _ALONE_OK.search(f):
+        flag = profile.get("with_partners")
+        precise = bool(re.search(r"almeno|universit|organism\w+ di ricerca|enti? di ricerca", f))
+        result = "FAIL" if flag is False else "OK" if flag and not precise else "UNKNOWN"
+        text = {"FAIL": "Chiede un progetto insieme ad altri; il cliente lo fa da solo.", "OK": "Chiede un progetto insieme ad altri: il cliente lo fa con dei partner.",
+                "UNKNOWN": "Chiede un progetto insieme ad altri: " + ("controlla quanti e quali partner." if flag else "indica se il cliente ne ha.")}[result]
+        out.append(_check("partners", "Partner", result, f"{text} {quote}", missing="with_partners" if flag is None else None))
+    need = [k for k, rx in _ASSETS.items() if (m := _hit(rx, f, True)) and not _ALSO.search(f[:m.start()])]
+    if need:
+        from app.core.company_profile import CHOICES
+        names = " o ".join(CHOICES["ip_assets"][k].split(",")[0].lower() for k in need)
+        have = profile.get("ip_assets")
+        result = "UNKNOWN" if have is None else "OK" if set(have) & set(need) else "FAIL"
+        text = {"OK": f"Chiede {names}: il cliente ce l'ha.", "FAIL": f"Chiede {names}: il cliente non ce l'ha.", "UNKNOWN": f"Chiede {names}: indica se il cliente ce l'ha."}[result]
+        out.append(_check("ip_assets", "Brevetti e certificazioni", result, f"{text} {quote}", missing="ip_assets" if have is None else None))
+    if _hit(_HIRE_ONLY, f, True) and not _HIRE_MIXED.search(f) and not _HIRE_ALTERNATIVE.search(f):
+        types, hires = profile.get("hire_types"), profile.get("hires")
+        wanted = [k for k, rx in _HIRE_CAT.items() if rx.search(f"{f} {title}")]
+        if hires == 0 or (types and "NESSUNO" in types):
+            out.append(_check("hire_types", "Assunzioni", "FAIL", f"È per chi assume; il cliente non prevede assunzioni. {quote}"))
+        elif wanted and types:
+            out.append(_check("hire_types", "Assunzioni", "OK" if set(types) & set(wanted) else "FAIL",
+                              ("Il cliente vuole assumere le persone che l'ente chiede. " if set(types) & set(wanted) else "Vale per assunzioni di persone diverse da quelle che il cliente vuole assumere. ") + quote))
+        elif wanted or not (types or hires):
+            out.append(_check("hire_types", "Assunzioni", "UNKNOWN", f"È per chi assume{' persone precise' if wanted else ''}: indica chi vuole assumere il cliente. {quote}", missing="hire_types"))
+        else:
+            out.append(_check("hire_types", "Assunzioni", "OK", f"È per chi assume: il cliente prevede assunzioni. {quote}"))
     return out
 
 
@@ -494,16 +607,28 @@ def verdict(checks: List[Check]) -> str:
     return "ADATTO"
 
 
-def _place_checks(sheet: Dict[str, Any], who_sents: List[str], region: Optional[str], province: Optional[str] = None) -> List[Check]:
+def _place_checks(sheet: Dict[str, Any], who_sents: List[str], region: Optional[str], province: Optional[str] = None, town: Optional[str] = None) -> List[Check]:
     for s in who_sents:                                   # «con sede nel Comune di Mogliano Veneto» vale più dell'elenco delle regioni, che molti enti lasciano completo
         f = relevance._fold(s)
         m = _hit(_WHERE, f) or _hit(_PLACE_NARROW, f)
         named = relevance.regions_in(s[m.start():m.start() + 160]) if m and len(f) == len(s) else set()
         if named and region and region not in named | relevance.regions_in(s):
             return [_check("place", "Territorio", "FAIL", f"Vale in {' e '.join(sorted(named))}; la tua sede è in {region}. {_quote(s, 180)}")]
-    towns = [t.strip() for t in str(sheet.get("municipalities") or "").split(",") if t.strip()]
+    listed = str(sheet.get("municipalities") or "")
+    towns = [t.strip() for t in listed.split(",") if t.strip()]
     if towns:
-        return [_check("town", "Comune", "UNKNOWN", f"Vale solo {'nel comune di ' + towns[0] if len(towns) == 1 else 'in certi comuni: ' + ', '.join(towns[:4]) + ('…' if len(towns) > 4 else '')}.")]
+        where = f"Vale solo {'nel comune di ' + towns[0] if len(towns) == 1 else 'in certi comuni: ' + ', '.join(towns[:4]) + ('…' if len(towns) > 4 else '')}."
+        if not town:
+            return [_check("town", "Comune", "UNKNOWN", f"{where} Indica il comune della sede operativa.", missing="town")]
+        if _town_key(town) in {_town_key(t) for t in towns}:
+            return [_check("town", "Comune", "OK", f"{town} è tra i comuni ammessi.")]
+        cut = len(listed) in (400, 6000)                  # l'elenco salvato è tagliato: l'assenza non prova niente
+        return [_check("town", "Comune", "UNKNOWN" if cut else "FAIL", f"{where} {'Controlla nel bando se c’è anche ' + town if cut else town + ' non è nell’elenco'}.")]
+    for s in [str(sheet.get("title") or ""), str(sheet.get("issuer") or sheet.get("manager") or ""), *who_sents]:
+        f = relevance._fold(s)
+        m = _hit(_ONE_TOWN, f)
+        if m:
+            return [_town_check(m.group(1), town, _quote(s, 170))]
     for s in [str(sheet.get("title") or ""), *who_sents]:
         if _hit(_PLACE_NARROW, relevance._fold(s)):
             return [_check("town", "Zona", "UNKNOWN", f"Vale solo in una zona precisa: {_quote(s, 180)}")]

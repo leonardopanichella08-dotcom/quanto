@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, Loader2, Plus, RefreshCw, Save } from 'lucide-react'
 import { api } from '../lib/api'
 import { fmtEur } from '../lib/format'
+import { Choices } from './Domande'
 import NumberInput from './NumberInput'
 import { flashTo } from '../lib/nav'
 import { docWords } from '../lib/words'
@@ -24,6 +25,7 @@ export function FieldInput({ f, regions, choices, value, onChange }) {
     const list = f.kind === 'company_type' ? choices?.company_types : choices?.company_statuses
     return <select className="field" {...common}><option value="">— scegli —</option>{(list || []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
   }
+  if (f.kind === 'ip_assets' || f.kind === 'hire_types') return <Choices options={choices?.choices?.[f.kind]} value={Array.isArray(value) ? value : []} onChange={onChange} />
   if (f.kind === 'region') return <select className="field" {...common}><option value="">— scegli —</option>{regions.map((r) => <option key={r}>{r}</option>)}</select>
   if (f.kind === 'bool') {
     const v = value === true ? 'yes' : value === false ? 'no' : ''

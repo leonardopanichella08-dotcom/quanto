@@ -6,11 +6,13 @@ import NumberInput from './NumberInput'
 import { Fold } from './ui'
 import Steps from './Steps'
 import AdmissionCheck from './AdmissionCheck'
+import { questionSteps } from './Domande'
 
 const AGES = [['U35', 'Meno di 35 anni'], ['U40', 'Da 35 a 39 anni'], ['OVER40', '40 anni o più'], [null, 'Non lo so']]
 const YESNO = [[true, 'Sì'], [false, 'No'], [null, 'Non lo so']]
-const EMPTY = { company_type: null, company_status: null, founded_year: null, region: null, other_regions: null, ateco_code: '', founders_age: null, women_majority: null, founders_unemployed: null, innovative: null, hires: null, spend: {} }
-const FIELDS = Object.keys(EMPTY)
+const EMPTY = { company_type: null, company_status: null, founded_year: null, region: null, other_regions: null, ateco_code: '', founders_age: null, women_majority: null, founders_unemployed: null, innovative: null, employees: null, hires: null, spend: {} }
+const EXTRA = ['town', 'de_minimis_received_eur', 'with_partners', 'ip_assets', 'hire_types']      // chieste solo se contano; non fatte, non si mandano
+const FIELDS = [...Object.keys(EMPTY), ...EXTRA]
 
 // Bandi (si presenta una domanda, con un budget) e agevolazioni (spettano senza un budget da approvare): si vedono insieme, ma divisi.
 const SECTIONS = [
@@ -78,6 +80,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
   const [open, setOpen] = useState(false)
   const [show, setShow] = useState('ALL')
   const [outdated, setOutdated] = useState(false)         // ricerca fatta prima dell’esame d’ammissione: si rifà
+  const [more, setMore] = useState(null)                  // le domande in più che contano con le risposte date
   useEffect(() => {
     api.newBusiness().then((o) => {
       setOpts(o)
@@ -93,6 +96,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
   const total = Object.values(a.spend).reduce((s, v) => s + (Number(v) || 0), 0)
   const solo = a.company_type === 'DITTA'
   const pickOne = (k) => (v) => { set(k, v); setSeen((s) => ({ ...s, [k]: true })) }
+  const answer = (k, v) => pickOne(k)(v)
   const one = (k, q, why, options) => ({ id: k, q, why, options, value: seen[k] || a[k] != null ? a[k] : undefined, save: pickOne(k) })
   const input = (k, label, props) => <input className="field !text-base !py-3" aria-label={label} {...props} value={a[k] ?? ''} onChange={(e) => set(k, e.target.value)} />
   const steps = [
@@ -107,7 +111,8 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
     ...(a.company_status === 'DA_COSTITUIRE' ? [one('other_regions', 'Sei disposto ad aprire anche in altre regioni?', 'Se sì, ti mostro a parte anche i fondi delle altre regioni, con dove bisogna aprire.', [[true, 'Sì'], [false, 'No, solo qui']])] : []),
     { id: 'ateco_code', q: 'Qual è il codice ATECO?', why: 'Toglie i fondi di altri settori. Se non lo sai, vai avanti.', body: input('ateco_code', 'Codice ATECO', { placeholder: 'es. 56.10' }) },
     ...(solo || a.company_type === 'PERSONE' ? [] : [one('innovative', 'È un progetto tecnologico?', 'Potrebbe diventare una start-up innovativa.', YESNO)]),
-    { id: 'hires', q: 'Quante persone assumerà il primo anno?', why: 'Se nessuna, scrivi 0.', body: input('hires', 'Persone da assumere', { type: 'number', min: 0, max: 1000, placeholder: '0' }) },
+    ...(a.company_status === 'COSTITUITA' ? [{ id: 'employees', q: 'Quanti dipendenti ha oggi?', why: 'Molti fondi sono solo per le piccole imprese. Se nessuno, scrivi 0.', body: input('employees', 'Dipendenti oggi', { type: 'number', min: 0, max: 1000000, placeholder: '0' }) }] : []),
+    { id: 'hires', q: a.company_status === 'COSTITUITA' ? 'Quante persone vuole assumere nel primo anno del progetto?' : 'Quante persone assumerà il primo anno?', why: 'Se nessuna, scrivi 0.', body: input('hires', 'Persone da assumere', { type: 'number', min: 0, max: 1000, placeholder: '0' }) },
     { id: 'spend', q: a.company_status === 'COSTITUITA' ? 'Quanto vuole spendere, e per cosa?' : 'Quanto serve per partire?', why: 'Bastano cifre indicative. Se non lo sai, vai avanti: cerco lo stesso, senza importi.', body: (
       <>
         {opts.spend.map((s) => (
@@ -118,11 +123,24 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       </>) },
   ]
 
-  const search = async () => {
+  const payload = () => {
       const spend = Object.fromEntries(Object.entries(a.spend).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Number(v)]))
       const innovative = solo || a.company_type === 'PERSONE' ? null : a.innovative
-      const r = await api.newBusinessSearch({ ...a, spend, innovative, hires: a.hires == null || a.hires === '' ? null : Number(a.hires), ateco_code: a.ateco_code?.trim() || null, founded_year: a.company_status === 'COSTITUITA' ? Number(a.founded_year) : null })
-      setResult(r.result); setPicked([]); setError(null); onSearched?.()
+      const extra = Object.fromEntries(EXTRA.filter((k) => seen[k] || a[k] != null).map((k) => [k, a[k] === '' || (Array.isArray(a[k]) && !a[k].length) ? null : a[k]]))
+      const base = Object.fromEntries(Object.entries(a).filter(([k]) => !EXTRA.includes(k) && k !== 'employees'))
+      const now = a.company_status === 'COSTITUITA' && a.employees != null && a.employees !== '' ? { employees: Number(a.employees) } : {}
+      return { ...base, ...now, ...extra, spend, innovative, hires: a.hires == null || a.hires === '' ? null : Number(a.hires), ateco_code: a.ateco_code?.trim() || null, founded_year: a.company_status === 'COSTITUITA' ? Number(a.founded_year) : null }
+  }
+  const search = async () => {
+    const r = await api.newBusinessSearch(payload())
+    setResult(r.result); setPicked([]); setMore(null); setError(null); onSearched?.()
+  }
+  // dopo le domande di base: se per qualche misura in gara manca una risposta, si chiede; altrimenti si cerca subito
+  const askThenSearch = async () => {
+    const q = await api.newBusinessQuestions(payload())
+    const keys = EXTRA.filter((k) => q.needed[k] && a[k] == null && !seen[k])
+    if (keys.length) setMore({ keys, choices: q.choices, counts: q.needed })
+    else await search()
   }
   const pdf = async () => {
     setBusy('pdf'); setError(null)
@@ -137,7 +155,9 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
   }
   const pick = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < 4 ? [...p, id] : p))
 
-  if (!result) return <>{outdated && <p className="card p-4 mb-4 text-sm text-ink-2">Ora QUANTO controlla parola per parola chi può chiedere ogni misura. La ricerca di prima non vale più: le tue risposte sono già qui, ti basta scorrerle e cercare di nuovo.</p>}<Steps title={client?.name} steps={steps} finishLabel="Trova i finanziamenti" busyLabel="Leggo le misure e controllo chi può chiederle…" onFinish={search} /></>
+  if (!result) return <>{outdated && <p className="card p-4 mb-4 text-sm text-ink-2">Ora QUANTO controlla parola per parola chi può chiedere ogni misura. La ricerca di prima non vale più: le tue risposte sono già qui, ti basta scorrerle e cercare di nuovo.</p>}{more
+    ? <Steps key="more" title={client?.name} steps={questionSteps({ keys: more.keys, choices: more.choices, counts: more.counts, values: a, set: answer, seen })} finishLabel="Trova i finanziamenti" busyLabel="Leggo le misure e controllo chi può chiederle…" onBack={() => setMore(null)} onFinish={search} />
+    : <Steps title={client?.name} steps={[...steps, ...questionSteps({ keys: EXTRA.filter((k) => a[k] != null && a[k] !== ''), choices: opts.choices, values: a, set: answer, seen })]} finishLabel="Trova i finanziamenti" busyLabel="Controllo se manca qualcosa…" onFinish={askThenSearch} />}</>
 
   return (
     <div className="space-y-6">
@@ -156,7 +176,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       {result.items.length === 0 && <p className="card p-6 text-sm text-ink-2">Oggi nessuna misura è adatta con queste risposte. Prova a controllare regione, ATECO e spese, oppure ripeti la ricerca più avanti.</p>}
       {result.items.length > 0 && (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bandi e agevolazioni">
-          {[['ALL', 'Tutti', result.items.length + (result.automatic?.length || 0)], ...SECTIONS.map(([k, t]) => [k, t, (result.sections?.[k] || 0) + (k === 'AGEVOLAZIONE' ? result.automatic?.length || 0 : 0)])].map(([k, t, n]) => (
+          {[['ALL', 'Tutti', result.items.length + (result.automatic?.length || 0)], ...SECTIONS.map(([k, t]) => [k, t, result.items.filter((x) => (x.section || 'BANDO') === k).length + (k === 'AGEVOLAZIONE' ? result.automatic?.length || 0 : 0)])].map(([k, t, n]) => (
             <button key={k} role="tab" aria-selected={show === k} onClick={() => setShow(k)} className={`px-3.5 py-2 rounded-full text-xs font-medium transition ${show === k ? 'bg-ink text-white' : 'bg-tint text-ink-2 hover:text-ink'}`}>{t} · {n}</button>
           ))}
         </div>

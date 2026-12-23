@@ -4,6 +4,7 @@ import NumberInput from './NumberInput'
 import { api } from '../lib/api'
 import { Uploader } from './ProfileSetup'
 import Steps from './Steps'
+import { QUESTIONS, questionSteps } from './Domande'
 
 const YESNO = [[true, 'Sì'], [false, 'No'], [null, 'Non lo so']]
 const AGES = [['U35', 'Meno di 35 anni'], ['U40', 'Da 35 a 39 anni'], ['OVER40', '40 anni o più'], [null, 'Non lo so']]
@@ -30,6 +31,8 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
   const [error, setError] = useState(null)
   const [done, setDone] = useState(false)
   const [money, setMoney] = useState({ revenue_eur: '', personnel_eur: '' })
+  const [more, setMore] = useState(null)                  // le domande in più che contano per questo cliente
+  const [seen, setSeen] = useState({})
 
   const read = async () => {
     const o = await api.profile()
@@ -48,6 +51,13 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
     value: v[k], save: () => api.saveProfile({ [k]: v[k] === '' || v[k] == null ? null : clean(v[k]) }),
     body: <input className="field !text-base !py-3" aria-label={props.label} {...props} value={v[k] ?? ''} onChange={(e) => setV({ ...v, [k]: e.target.value })} />,
   })
+  const answer = { values: v, seen, set: (k, x) => { setV((c) => ({ ...c, [k]: x })); setSeen((c) => ({ ...c, [k]: true })) }, save: (k, x) => api.saveProfile({ [k]: x }), choices: ov.choices }
+  const ask = async () => {                               // dopo le domande di base: solo quelle che cambiano l’esito di almeno una misura
+    const r = await api.openQuestions()
+    const keys = QUESTIONS.filter((k) => r.needed[k])
+    if (keys.length) setMore({ keys, counts: r.needed })
+    else setDone(true)
+  }
   const solo = v.company_type === 'DITTA'
   const tax = solo || v.company_type === 'PERSONE'
   const all = [
@@ -69,9 +79,12 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
       ok: !money.revenue_eur === !money.personnel_eur, save: () => (money.revenue_eur ? api.saveFinancials(lastYear, { revenue_eur: Number(money.revenue_eur), personnel_eur: Number(money.personnel_eur) }) : null),
       body: <>{[['revenue_eur', 'Ricavi o compensi (€)'], ['personnel_eur', 'Spese per il personale (€, 0 se nessuna)']].map(([k, l]) => <label key={k} className="block space-y-1"><span className="text-sm text-ink">{l}</span><NumberInput className="field !text-base !py-3" min="0" value={money[k]} onChange={(e) => setMoney({ ...money, [k]: e.target.value })} /></label>)}</> }
       : { id: 'balance', only: true, q: 'Carica l’ultimo bilancio', why: 'Da qui QUANTO legge ricavi, costi e personale.', next: ov.last_year == null ? 'Lo carico dopo' : 'Avanti', body: <Uploader auto fixedType="BALANCE_SHEET" hint="Bilancio in PDF" onUploaded={read} /> },
+    ...questionSteps({ ...answer, keys: QUESTIONS }).map((s) => ({ ...s, only: true })),
   ]
   const steps = only ? all.filter((s) => s.id === only) : all.filter((s) => !s.only && !skip.has(s.id))
+  if (more && !done) return <Steps key="more" title={name} steps={questionSteps({ ...answer, keys: more.keys, counts: more.counts })} onBack={() => setMore(null)} onFinish={async () => { await read(); setMore(null); setDone(true) }} />
 
+  if (!done && !steps.length && !only) return <Ask run={ask} />
   if (done || !steps.length) {
     return (
       <div className="max-w-xl mx-auto pt-8 text-center space-y-6">
@@ -82,5 +95,12 @@ export function ExistingClient({ name, only, onDone, onFind, onBack }) {
       </div>
     )
   }
-  return <Steps key={only || 'all'} title={name} steps={steps} finishLabel={only ? 'Salva' : 'Fine'} onBack={onBack} onFinish={async () => { if (only) onDone(); else { await read(); setDone(true) } }} />
+  return <Steps key={only || 'all'} title={name} steps={steps} finishLabel={only ? 'Salva' : 'Fine'} onBack={onBack} onFinish={async () => { if (only) onDone(); else { await read(); await ask() } }} />
+}
+
+/** Profilo già completo (per esempio dalla visura): si va diritti alle domande che contano, se ce ne sono. */
+function Ask({ run }) {
+  const [error, setError] = useState(null)
+  useEffect(() => { run().catch((e) => setError(e.message)) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return error ? <p className="text-sm text-red-700">{error}</p> : <p className="text-xs text-ink-2 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Guardo cosa manca…</p>
 }

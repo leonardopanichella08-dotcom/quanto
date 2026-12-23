@@ -451,6 +451,20 @@ def match_all(profile: Dict[str, Any], by_cat: Dict[str, float], year: int, by_t
             "missing_profile": sorted({m for r in out for m in r["missing_profile"]})}
 
 
+def open_questions(profile: Dict[str, Any], by_cat: Dict[str, float]) -> Dict[str, int]:
+    """Quali delle sei domande contano davvero per questo cliente: per ogni risposta che manca, quante misure ancora in gara dipendono da quella.
+    Una misura già esclusa non fa fare domande: allungare il percorso senza cambiare niente non serve."""
+    from app.core import company_profile as cp
+    res = match_all(profile, by_cat, date.today().year, live=False)
+    count: Dict[str, int] = {}
+    for keys in ([r["missing_profile"] for r in res["results"] if r["fit"] != "NON_ADATTO"]
+                 + [[q.get("missing") for q in x.get("requirements", []) if q["result"] == "UNKNOWN"] for x in res["catalog"]["items"]]):
+        for k in set(keys):
+            if k in cp.QUESTION_KEYS and profile.get(k) is None:
+                count[k] = count.get(k, 0) + 1
+    return count
+
+
 # ------------------------------------------------------------------------------------------------ bozza di budget dal profilo
 def _project_year(rules: Dict[str, Any], base_year: int) -> int:
     """L'anno su cui si costruisce il budget: quello dopo l'ultimo bilancio, riportato dentro la finestra di ammissibilità del bando se questa lo esclude."""

@@ -10,6 +10,10 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-23 · sei domande che decidono, solo quando contano
+- Campi profilo `town`, `project_value_eur`, `de_minimis_received_eur`, `with_partners`, `ip_assets`, `hire_types`; controlli in `eligibility.py`; `matching.open_questions`; rotte `GET /profile/open-questions` e `POST /new-business/questions`; `components/Domande.jsx`. «Nuova impresa» già aperta ora chiede i dipendenti di oggi.
+- Test: `tests/test_sei_domande.py` e i mirati. Manuale, capitolo 42.
+
 ### 2026-12-22 · requisiti anche sul budget a mano e nel piano
 - `/budget/validate` ed export rifiutano un bando con un requisito smentito per il cliente; `/allocation/optimize` e `allocation_budgets.build` lo lasciano fuori. `admission.refusal`. Test in `tests/test_requisiti_tutti.py`.
 
