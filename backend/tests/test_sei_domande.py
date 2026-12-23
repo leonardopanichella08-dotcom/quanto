@@ -149,3 +149,11 @@ def test_a_un_impresa_gia_aperta_i_dipendenti_di_oggi_danno_la_dimensione():
     dopo = client.post("/api/v2/new-business/search", json=base, headers=h).json()["result"]
     assert next(x for x in dopo["items"] if x["name"] == "Bando PMI")["group"] == "DA_STUDIARE"          # non rimandarlo non lo cancella
 
+
+def test_le_assunzioni_previste_non_si_precompilano_con_zero():
+    """Con «0» già scritto, gli incentivi per chi assume venivano esclusi senza che nessuno l'avesse detto."""
+    h = {"X-Client-Id": str(client.post("/api/v2/clients", json={"name": "Studio Zero"}).json()["id"])}
+    assert client.put("/api/v2/profile", json={"fields": {"employees": 5, "region": "Lazio", "company_type": "CAPITALI"}}, headers=h).status_code == 200
+    pronto = client.get("/api/v2/new-business", headers=h).json()["prefill"]
+    assert pronto["employees"] == 5 and "hires" not in pronto
+

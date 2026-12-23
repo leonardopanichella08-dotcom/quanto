@@ -158,8 +158,6 @@ def prefill(scope: str) -> Dict[str, Any]:
     out = {k: vals.get(k) for k in (*PROFILE_KEYS, *KEPT_IF_NOT_GIVEN) if vals.get(k) is not None}
     if vals.get("founded_year") and not vals.get("company_status"):
         out["company_status"] = "COSTITUITA"
-    if vals.get("employees") is not None:
-        out["hires"] = 0
     return out
 
 
