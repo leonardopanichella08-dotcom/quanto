@@ -189,3 +189,17 @@ def refusal(scope: str, bando_id: str) -> Optional[str]:
         return None
     name = (_sheet(bando_id) or {}).get("name") or bando_id
     return f"Il cliente non può chiedere «{name}»: {no}"
+
+
+def answered(scope: str) -> Dict[str, Dict[str, Optional[str]]]:
+    """Per ogni bando su cui lo studio ha risposto: l'esito di oggi e, se non può chiederlo, il motivo. Serve alle ricerche salvate: un «No» toglie subito il bando."""
+    out: Dict[str, Dict[str, Optional[str]]] = {}
+    for bando_id in load(scope):
+        try:
+            checks = checks_for(scope, bando_id, live=False)["checks"]
+        except KeyError:
+            continue
+        fail = next((c["detail"] for c in checks if c["result"] == "FAIL" and c.get("decisive", True) and c["id"] not in BLOCK_EXEMPT), None)
+        out[bando_id] = {"verdict": "NON_ADATTO" if fail else eligibility.verdict(checks), "reason": fail}
+    return out
+

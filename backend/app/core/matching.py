@@ -307,7 +307,11 @@ def evaluate(bando_id: str, profile: Dict[str, Any], by_cat: Dict[str, float], y
             checks.append({k: v for k, v in c.items() if k != "missing"})
     # requisiti sull'impresa scritti nel testo: età dalla costituzione e compagine (ON Tasso Zero non è per un'impresa del 2010)
     req_texts = [r["text"] for r in detail.get("requirements", []) if r["kind"] != "DA_REVISIONARE"]
-    for c in relevance.founding_checks([detail.get("name", ""), (detail.get("catalog") or {}).get("summary") or "", ((detail.get("benefit") or {}).get("summary")) or "", *req_texts], profile, today):
+    with connect() as conn:
+        grouped = conn.execute("SELECT catalog_meta FROM bandi WHERE bando_id=?", (bando_id,)).fetchone()
+    seen_sheet = json.loads(grouped["catalog_meta"]) if grouped and grouped["catalog_meta"] else {}
+    grouped = bool(eligibility.alternatives(seen_sheet.get("who"), bool(seen_sheet.get("inv_v"))))
+    for c in [] if grouped else relevance.founding_checks([detail.get("name", ""), (detail.get("catalog") or {}).get("summary") or "", ((detail.get("benefit") or {}).get("summary")) or "", *req_texts], profile, today):
         if c["id"] in {x["id"] for x in checks}:
             continue
         miss = c.pop("missing", None)

@@ -867,3 +867,18 @@ Alle domande di sempre (età, genere, disoccupazione, regione, ATECO, forma, ann
 **Nuova impresa già aperta.** Mancava la domanda «quanti dipendenti ha oggi»: si chiedeva solo quanti ne assumerà. Senza quel numero la dimensione restava ignota, e nessuna misura per le PMI risultava adatta.
 
 **Limiti dichiarati.** QUANTO riconosce le frasi scritte nella scheda ufficiale. Le zone particolari (aree interne, ZES) non si decidono dal comune: restano da confermare. Un comune scritto con un errore risulta diverso: il motivo dello scarto lo mostra.
+
+## 43. Gruppi alternativi, settori e risposte che escludono subito (23 dicembre 2026)
+**Il caso.** A chi doveva ancora aprire un cinema in Campania, QUANTO mostrava Cultura Cresce con «Chiede un'impresa aperta da tempo: imprese costituite da oltre 5 anni». La scheda ufficiale elenca **tre gruppi**, e ne basta uno: imprese con più di 5 anni, imprese da costituire o con meno di 5 anni, imprese sociali. L'avviso li tratta in tre parti (Capo A, B e C).
+
+**La regola.** Quando l'ente elenca gruppi alternativi, QUANTO prova ogni gruppo da solo. Vale quello in cui l'impresa sta meglio: i requisiti degli altri gruppi non la riguardano. Se nessun gruppo va bene, il bando è escluso e si legge perché. Un elenco di requisiti («le imprese devono possedere: …») resta invece tutto obbligatorio.
+
+**I settori.** Il cinema (ATECO 59) per la classificazione è comunicazione, per gli enti è cultura. Con «settori: Cultura» Cultura Cresce veniva esclusa. Ora un'attività può stare in più settori. Dove l'elenco dice solo «Artigianato» o «Altri servizi», il bando resta da confermare invece di essere escluso.
+
+**Un «No» toglie subito il bando.** Quando lo studio risponde che l'impresa non soddisfa un requisito, la misura esce dall'elenco e finisce tra le escluse, con il motivo e il pulsante «Rivedi la risposta». Se conferma tutti i requisiti, passa tra quelle provate.
+
+**Ricerche di prima.** Le ricerche salvate prima di oggi non si mostrano più: le risposte restano e si rifà con un clic.
+
+**Una sola scheda per misura.** La stessa misura può arrivare dal file nazionale e dalla pagina di Invitalia: si mostra una volta. I gruppi si leggono anche quando la pagina li scrive con il punto e virgola.
+
+**Solo per start-up innovative.** Se il nome o la frase su chi può chiederla dicono «per start-up innovative», senza nominare le PMI o le imprese, a chi risponde di non esserlo la misura non si propone.

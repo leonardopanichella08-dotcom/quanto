@@ -226,7 +226,7 @@ def meta_fails(meta: Dict[str, Any], profile: Dict[str, Any]) -> List[Dict[str, 
     d = _digits(ateco)
     if listed and 0 < len(listed) <= 10 and d[:2].isdigit():
         word = catalog_meta.SECTOR_OF_DIVISION.get(int(d[:2]))
-        if word and not any(word in s.lower() for s in listed):
+        if word and catalog_meta.sector_fit(ateco, listed) is False:
             out.append({"id": "sector", "label": "Settore", "detail": f"La scheda indica i settori: {', '.join(listed[:4])}. La tua attività è «{word}»."})
     return out
 

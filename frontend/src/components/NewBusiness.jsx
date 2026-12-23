@@ -41,7 +41,7 @@ export function Timing({ x }) {
   )
 }
 
-function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
+function Measure({ x, busy, picked, onPick, onBudget, onApply, onAnswered }) {
   const [verify, setVerify] = useState(false)            // la verifica dei requisiti per il cliente: prima del budget, per ogni misura non ancora adatta
   return (
     <li className="rounded-2xl bg-field p-5 space-y-3">
@@ -57,7 +57,7 @@ function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
       {!x.grant_eur && x.benefit_text && <p className="text-xs text-ink">Agevolazione indicata dall’ente: {x.benefit_text}</p>}
       {x.why.length > 0 && <p className="text-[13px] text-ink-2 leading-relaxed">{x.why.slice(0, 2).map(calmo).join(' · ')}</p>}
       {x.to_check.length > 0 && <p className="text-[13px] text-ink-2 leading-relaxed"><span className="font-medium text-amber-700">Da controllare.</span> {x.to_check.map((t) => `${t[0].toUpperCase()}${t.slice(1)}`).join(' ')}</p>}
-      {verify && <AdmissionCheck bandoId={x.bando_id} compact onContinue={x.budget ? () => onBudget(x) : undefined} continueLabel={x.studied ? 'Prepara il budget' : 'Studia e prepara il budget'} />}
+      {verify && <AdmissionCheck bandoId={x.bando_id} compact onChanged={onAnswered} onContinue={x.budget ? () => onBudget(x) : undefined} continueLabel={x.studied ? 'Prepara il budget' : 'Studia e prepara il budget'} />}
       <div className="flex flex-wrap gap-2 pt-1">
         {x.budget && x.group === 'ADATTO' && <button className="btn !py-1" disabled={!!busy} onClick={() => onBudget(x)}>{busy === x.bando_id && <Loader2 className="w-3 h-3 animate-spin" />}Prepara il budget</button>}
         {x.group !== 'ADATTO' && <button className="btn !py-1" onClick={() => setVerify(!verify)}>{verify ? 'Chiudi la verifica' : 'Verifica i requisiti'}</button>}
@@ -65,6 +65,17 @@ function Measure({ x, busy, picked, onPick, onBudget, onApply }) {
         {x.url && <a className="btn !py-1" href={x.url} target="_blank" rel="noreferrer"><ExternalLink className="w-3 h-3" />Scheda ufficiale</a>}
       </div>
     </li>
+  )
+}
+
+/** Una misura esclusa per una risposta dello studio: la risposta si può rivedere. */
+function Again({ id, onAnswered }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="pt-1 space-y-2">
+      <button className="link text-[11px]" onClick={() => setOpen(!open)}>{open ? 'Chiudi' : 'Rivedi la risposta'}</button>
+      {open && <AdmissionCheck bandoId={id} compact onChanged={onAnswered} />}
+    </div>
   )
 }
 
@@ -153,6 +164,8 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
       if (!r.ok) setError(`«${x.name}»: il budget non si può ancora preparare. ${r.study?.verdict || ''}`)
     } catch (e) { setError(e.message) } finally { setBusy(null) }
   }
+  // dopo un «Sì» o un «No» l’elenco si rilegge: la misura che il cliente non può chiedere esce subito
+  const reload = () => api.newBusiness().then((o) => { if (o.saved?.result) setResult({ ...o.saved.result, at: o.saved.at }) }).catch((e) => setError(e.message))
   const pick = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < 4 ? [...p, id] : p))
 
   if (!result) return <>{outdated && <p className="card p-4 mb-4 text-sm text-ink-2">Ora QUANTO controlla parola per parola chi può chiedere ogni misura. La ricerca di prima non vale più: le tue risposte sono già qui, ti basta scorrerle e cercare di nuovo.</p>}{more
@@ -194,7 +207,7 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
               return (
                 <div key={id} className="space-y-2">
                   <div><h4 className="text-[15px] font-semibold text-ink">{gtitle} <span className="text-mute font-normal">{list.length}</span></h4><p className="text-xs text-ink-2">{gsub}</p></div>
-                  <ul className="space-y-2">{list.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} />)}</ul>
+                  <ul className="space-y-2">{list.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} onAnswered={reload} />)}</ul>
                 </div>
               )
             })}
@@ -222,11 +235,11 @@ export default function NewBusiness({ client, onBudget, onApply, onSearched }) {
         <section className="card p-5 space-y-3" aria-label="Aprendo in un’altra regione">
           <div><h3 className="text-lg font-semibold tracking-tight text-ink">Aprendo in un’altra regione <span className="text-mute font-normal">{result.elsewhere.length}</span></h3>
             <p className="text-xs text-ink-2">Valgono solo se la sede è in una di queste regioni. Nessun importo finché la regione non è scelta.</p></div>
-          <ul className="space-y-2">{result.elsewhere.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} />)}</ul>
+          <ul className="space-y-2">{result.elsewhere.map((x) => <Measure key={x.bando_id} x={x} busy={busy} picked={picked.includes(x.bando_id)} onPick={() => pick(x.bando_id)} onBudget={budget} onApply={onApply} onAnswered={reload} />)}</ul>
         </section>
       )}
       <Fold id="nuova-esclusi" title="Esclusi" summary={`${result.excluded_count.toLocaleString('it-IT', { useGrouping: 'always' })} misure non adatte${result.unread ? ` · ${result.unread.toLocaleString('it-IT', { useGrouping: 'always' })} schede ancora da leggere` : ''}`} open={open} onToggle={() => setOpen(!open)}>
-        <ul className="space-y-2 pt-2">{result.excluded.map((x) => <li key={x.name} className="text-xs text-ink-2"><strong className="text-ink">{x.name}.</strong> {x.reason}</li>)}</ul>
+        <ul className="space-y-2 pt-2">{result.excluded.map((x) => <li key={x.name} className="text-xs text-ink-2"><strong className="text-ink">{x.name}.</strong> {x.reason}{x.by_studio && <Again id={x.bando_id} onAnswered={reload} />}</li>)}</ul>
       </Fold>
     </div>
   )

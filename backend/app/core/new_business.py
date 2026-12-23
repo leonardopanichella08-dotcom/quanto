@@ -8,10 +8,10 @@ import io
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from app.core import clients, company_profile as cp, events, matching, measures, open_check, relevance
+from app.core import admission, clients, company_profile as cp, events, matching, measures, open_check, relevance
 
 STATE = "new-business"
-LOGIC = 4                        # si alza quando cambia il modo di scegliere: le ricerche salvate prima non si mostrano più come valide, si rifanno
+LOGIC = 5                        # si alza quando cambia il modo di scegliere: le ricerche salvate prima non si mostrano più come valide, si rifanno
 # voce che il cliente capisce → categoria del motore
 SPEND: Dict[str, Dict[str, str]] = {
     "attrezzature": {"label": "Macchinari, arredi e attrezzature", "category": "CAPITAL_ASSETS"},
@@ -219,7 +219,7 @@ def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> 
     return saved
 
 
-def as_of_today(saved: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def as_of_today(saved: Optional[Dict[str, Any]], scope: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """La ricerca salvata, riletta con la data di oggi e senza toccare la rete.
 
     I giorni che mancano erano scritti come testo: riaprendo la pagina dopo una settimana si leggeva ancora «mancano 20 giorni», e un bando
@@ -241,9 +241,26 @@ def as_of_today(saved: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
                 continue
             kept.append({**x, "when": open_check.when({"closes": closes, "opens": w.get("opens"), "first_come": x.get("first_come")})} if closes or w.get("opens") else x)
         res[key] = kept
+    # le risposte dello studio valgono subito: «No» toglie la misura dall'elenco, tutti «Sì» la spostano tra quelle provate
+    said, gone = admission.answered(scope) if scope else {}, []
+    if said:
+        for key in ("items", "elsewhere"):
+            kept = []
+            for x in res.get(key) or []:
+                mine = said.get(x.get("bando_id"))
+                if mine and mine["verdict"] == "NON_ADATTO":
+                    gone.append({"name": x["name"], "reason": mine["reason"], "bando_id": x["bando_id"], "by_studio": True})
+                    continue
+                kept.append({**x, "group": "ADATTO" if x.get("studied") else "DA_STUDIARE", "to_check": []} if mine and mine["verdict"] == "ADATTO" else x)
+            res[key] = kept
+        res["excluded"] = gone + list(res.get("excluded") or [])
+        res["excluded_count"] = int(res.get("excluded_count") or 0) + len(gone)
+        expired_or_answered = True
+    else:
+        expired_or_answered = False
     groups = res["items"]
-    res["counts"] = {g: sum(1 for x in groups if x.get("group") == g) for g in ("ADATTO", "DA_VERIFICARE", "DA_STUDIARE")} if expired else res.get("counts")
-    res["sections"] = {k: sum(1 for x in groups if x.get("section") == k) for k in SECTION} if expired else res.get("sections")
+    res["counts"] = {g: sum(1 for x in groups if x.get("group") == g) for g in ("ADATTO", "DA_VERIFICARE", "DA_STUDIARE")} if expired or expired_or_answered else res.get("counts")
+    res["sections"] = {k: sum(1 for x in groups if x.get("section") == k) for k in SECTION} if expired or expired_or_answered else res.get("sections")
     if "automatic" in res:                                      # anche le agevolazioni senza domanda hanno una data di fine: si rilegge dalla misura
         res["automatic"] = [{**m, "timer": measures.timer(measures.BY_ID[m["id"]])} if m.get("id") in measures.BY_ID else m for m in res["automatic"] or []
                             if (measures.BY_ID.get(m.get("id")) or {}).get("valid_to", "9999") >= today]

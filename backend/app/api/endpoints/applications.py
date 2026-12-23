@@ -105,7 +105,7 @@ def new_state(request: Request) -> dict:
     _job(request)
     scope = scope_of(request)
     saved = clients.get_state(scope, new_business.STATE)
-    return {"spend": [{"key": k, "label": v["label"]} for k, v in new_business.SPEND.items()], "regions": sorted(cp.REGIONS), "saved": new_business.as_of_today((saved or {}).get("value")),
+    return {"spend": [{"key": k, "label": v["label"]} for k, v in new_business.SPEND.items()], "regions": sorted(cp.REGIONS), "saved": new_business.as_of_today((saved or {}).get("value"), scope),
             "prefill": None if saved else new_business.prefill(scope),
             "choices": {k: [{"value": v, "label": t} for v, t in opts.items()] for k, opts in cp.CHOICES.items()}}
 

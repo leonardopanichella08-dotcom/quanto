@@ -82,7 +82,7 @@ const CAT_GROUPS = [['ALTA', 'Molto affini', (x) => x.affinity === 'ALTA'], ['ME
 const AFFINITY = { ALTA: ['Molto affine', 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'], MEDIA: ['Affine', 'bg-ink/10 text-ink border-ink/30'], BASSA: ['Poco affine', 'bg-ink/10 text-ink-2 border-line-strong'] }
 
 /** Voce del catalogo non ancora studiata: descrizione ufficiale e motivi dell'affinità; se serve, la si studia con il processo standard. */
-function CatalogCard({ it, onStudied }) {
+function CatalogCard({ it, onStudied, onRecheck }) {
   const [label, tone] = it.unread ? ['Scheda da leggere', 'bg-tint text-ink-2 border-line-strong'] : AFFINITY[it.affinity]
   const [docs, setDocs] = useState(false)
   const [verify, setVerify] = useState(false)
@@ -112,7 +112,7 @@ function CatalogCard({ it, onStudied }) {
       )}
       {it.reasons.length > 0 && <ul className="text-xs text-ink-2 space-y-0.5">{it.reasons.map((r) => <li key={r} className="flex gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-emerald-600 shrink-0" />{r}</li>)}</ul>}
       {it.to_check.length > 0 && <p className="text-[11px] text-amber-700">Da confermare prima di consigliarlo: {it.to_check.join(', ')}.</p>}
-      {verify && <AdmissionCheck bandoId={it.bando_id} compact />}
+      {verify && <AdmissionCheck bandoId={it.bando_id} compact onChanged={() => onRecheck?.()} />}
       <div className="flex flex-wrap items-start gap-3 pt-1">
         {!it.unread && <button className="text-xs link pt-2" onClick={() => setVerify(!verify)}>{verify ? 'Chiudi la verifica' : 'Verifica i requisiti'}</button>}
         <PipelineButton bandoId={it.bando_id} label="Studia questo bando" onDone={(r) => onStudied(it, r)} />
@@ -1095,7 +1095,7 @@ export default function AllocationView({ onGoProfile, onBudgetFrom, onOpenBudget
           return (
             <div key={key} className="space-y-2">
               <p className="text-sm font-semibold text-ink">{title} <span className="text-mute font-normal">· {list.length}{key === 'BASSA' && (cat.low || 0) - (cat.unread_candidates || 0) > list.length ? ` mostrati su ${(cat.low || 0) - (cat.unread_candidates || 0)}` : ''}</span></p>
-              <HScroll>{list.slice(0, shown).map((it) => <CatalogCard key={it.bando_id} it={it} onStudied={afterStudy} />)}</HScroll>
+              <HScroll>{list.slice(0, shown).map((it) => <CatalogCard key={it.bando_id} it={it} onStudied={afterStudy} onRecheck={() => runMatchRef.current?.()} />)}</HScroll>
               {list.length > shown && <button className="btn" onClick={() => setCatShown((m) => ({ ...m, [key]: shown + 24 }))}>Mostra altri {Math.min(24, list.length - shown)}</button>}
             </div>
           )

@@ -43,6 +43,28 @@ SECTOR_OF_DIVISION = {**{d: "agricoltura" for d in range(1, 4)}, **{d: "agroalim
                       **{d: "ict" for d in (58, 59, 60, 61, 62, 63)}, 25: "meccanica", 28: "meccanica", 24: "metallurgia", 31: "mobili", 16: "legno", 17: "legno",
                       **{d: "moda e tessile" for d in (13, 14, 15)}, **{d: "trasporto" for d in (49, 50, 51, 52, 53)}, **{d: "salute" for d in (86, 87, 88)},
                       **{d: "cultura" for d in (90, 91, 92, 93)}, 29: "autoveicoli", 30: "autoveicoli", 20: "chimica", 21: "chimica"}
+_CULTURE = ("58", "59", "60", "73", "74", "90", "91", "92", "93", "4761", "4762")      # per gli enti il cinema (59) e i libri sono «Cultura», non solo «ICT»
+_CRAFT = (*range(10, 34), 43, 95, 96)
+
+
+def sector_fit(ateco: Any, listed: List[str]) -> Optional[bool]:
+    """L'attività sta in uno dei settori elencati dal file ufficiale? False = no; None = l'elenco ha una voce larga («Artigianato», «Altri servizi») e va confermato;
+    True = sì, oppure il codice non si sa collocare e l'elenco non basta per escludere."""
+    digits = re.sub(r"\D", "", str(ateco or ""))
+    division = int(digits[:2]) if digits[:2].isdigit() else None
+    word = SECTOR_OF_DIVISION.get(division)
+    low = [str(s).lower() for s in listed or []]
+    if not word or not 0 < len(low) <= 10:
+        return True
+    if any(word in s for s in low) or (digits.startswith(_CULTURE) and any("cultura" in s and "agricol" not in s for s in low)):
+        return True
+    if any("artigianato" in s for s in low) and division in _CRAFT:
+        return None
+    if any("altri servizi" in s for s in low) and division >= 35:
+        return None
+    return False
+
+
 SIZE_LABEL = {"MICRO": "microimpresa", "SMALL": "piccola impresa", "MEDIUM": "media impresa", "LARGE": "grande impresa"}
 
 
@@ -472,6 +494,10 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
                        "reasons": ["Scheda ufficiale non ancora letta: nulla nel nome la esclude. La leggo in automatico (o quando premi «Studia»)."],
                        "to_check": ["scheda da leggere"] + (["provincia"] if relevance.province_gap(f"{r['name']} {r['issuer'] or ''}", profile) else []) + ([f"pagina non raggiungibile l'ultima volta ({seed['read_errors']} tentativi)"] if seed.get("read_errors") else []),
                        **{k: v for k, v in funding_modes.from_forms(None, r["name"]).items() if k in ("budget", "noun")}})
+    # la stessa misura arriva dal file nazionale e dalla pagina di Invitalia: si mostra una volta, con la scheda del file (più completa)
+    name_key = lambda n: re.sub(r"\W", "", re.split(r" [-–—] ", n)[0].lower())          # noqa: E731
+    in_file = {name_key(r["name"]) for r in rows if '"od"' in (r["catalog_meta"] or "")}
+    rows = [r for r in rows if not (is_invitalia(r["source_url"]) and '"od"' not in (r["catalog_meta"] or "") and name_key(r["name"]) in in_file)]
     for r in rows:
         meta = json.loads(r["catalog_meta"] or "{}")
         if meta.get("state") == "CHIUSO" or invitalia_pending(r["source_url"], meta) or too_small_or_young(r["source_url"], meta, total, profile.get("founded_year")):
@@ -483,7 +509,9 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         if relevance.text_fails(r["name"], r["issuer"] or "", "", profile, meta):          # altra regione (anche da provincia), altro settore o soggetti che non sono imprese
             excluded += 1
             continue
-        founding = relevance.founding_checks([r["name"], r["summary"] or "", meta.get("who") or "", " ".join(meta.get("tags") or [])], profile)
+        # con gruppi alternativi («oltre 5 anni» oppure «da costituire») l'età la decide il gruppo scelto dall'esame, non tutto il testo insieme
+        grouped = eligibility.alternatives(meta.get("who"), bool(meta.get("inv_v")))
+        founding = [] if grouped else relevance.founding_checks([r["name"], r["summary"] or "", meta.get("who") or "", " ".join(meta.get("tags") or [])], profile)
         if any(c["result"] == "FAIL" for c in founding):
             excluded += 1                                   # «imprese costituite da non più di 60 mesi» e l'impresa è del 2010
             continue
@@ -559,7 +587,10 @@ def rank_for_profile(profile: Dict[str, Any], by_cat: Dict[str, float], limit: i
         listed = [s.lower() for s in (meta.get("sectors") or [])]
         if division in SECTOR_OF_DIVISION and 0 < len(listed) <= 10:        # elenco di settori specifico (non «tutti»): il confronto dice qualcosa
             word = SECTOR_OF_DIVISION[division]
-            if any(word in s for s in listed):
+            fit = sector_fit(ateco, listed)
+            if fit is not False and not any(word in s for s in listed):
+                pass                                      # settore largo o doppio (cultura): né punti né penalità
+            elif any(word in s for s in listed):
                 sector_bonus = 0.09
                 reasons.append(f"Tra i settori indicati c'è il tuo ({word.upper() if word == 'ict' else word})")
             else:

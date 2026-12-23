@@ -223,7 +223,93 @@ def _sector_check(sents: List[str], profile: Dict[str, Any]) -> Optional[Check]:
 
 
 # ------------------------------------------------------------------------------------------------ l'esame
+# ------------------------------------------------------------------------------------------------ gruppi alternativi (23/12)
+# «Possono presentare domanda: - imprese costituite da oltre 5 anni - imprese da costituire o da non oltre 5 anni - imprese sociali»: ne basta UNO.
+# Letti come requisiti tutti obbligatori, a chi doveva ancora aprire Cultura Cresce chiedeva 5 anni di attività, che valgono solo per il primo gruppo.
+_LIST_START = re.compile(r":\s*(?=(?:[-–•]|[a-hA-H]\)|1\))\s+)")
+_BULLET = re.compile(r"(?:^|(?<=[\s:;.]))(?:[-–•]|[a-hA-H]\)|\d\))\s+")
+_ADMITS = re.compile(r"possono (?:presentare|partecipare|accedere|beneficiare|richiedere|fare)|beneficiari|destinatari|si rivolge|rivolt[oaie]\b|ammess[ie]|\bsoggetti\b")
+_CUMULATIVE = re.compile(r"requisit|devono|\bdeve\b|caratteristich|condizion|in possesso")
+_SUBJECT = re.compile(r"^(?:(?:le|i|gli|la|il)\s+|l')?(?:tutte le )?(?:imprese|impresa|pmi|mpmi|micro\w*|piccol\w+|medie|grandi|societa|persone|soggetti|liberi professionisti|professionisti|lavoratori|cittadini|enti|cooperative|consorzi|reti|"
+                      r"start[- ]?up|aspiranti|team|gruppi|associazioni|fondazioni|ditte|organizzazioni|operatori|titolari|aziende|nuove imprese)\b")
+
+
+_ONLY_STARTUP = re.compile(r"^(?:possono presentare domanda:? )?(?:le )?start[- ]?up innovativ\w*\b(?!\s*(?:e|o|ed|,)\s*(?:(?:le|alle)\s+)?(?:pmi|imprese|micro))")
+
+
+def alternatives(who: str, semicolons: bool = False) -> Optional[tuple]:
+    """(introduzione, gruppi, coda) se il testo elenca chi può fare domanda per gruppi; None se è una frase sola o un elenco di requisiti da avere tutti."""
+    who = str(who or "")
+    m = _LIST_START.search(who)
+    if not m:
+        # la sezione «A chi si rivolge» di Invitalia: un destinatario per riga, qui uniti con il punto e virgola
+        rows = [p.strip(" ;.,") for p in who.split(";") if p.strip(" ;.,")]
+        if semicolons and len(rows) >= 2 and all(_SUBJECT.match(relevance._fold(p)) and not _CUMULATIVE.search(relevance._fold(p)) for p in rows):
+            return "Possono presentare domanda", rows, ""
+        return None
+    intro = who[:m.start()]
+    lead = relevance._fold(re.split(r"(?<=[.;])\s+", intro)[-1])
+    if not _ADMITS.search(lead) or _CUMULATIVE.search(lead):
+        return None
+    parts = [p.strip(" ;.,") for p in _BULLET.split(who[m.end():]) if p.strip(" ;.,")]
+    tail = ""
+    if parts:
+        cut = re.search(r"(?<=[a-zà-ù\)])\.\s+(?=[A-ZÀ-Ù])", parts[-1])          # «… da almeno 2 anni. Le imprese devono …»: la frase dopo vale per tutti
+        if cut:
+            parts[-1], tail = parts[-1][:cut.start()], parts[-1][cut.end():]
+    if len(parts) < 2 or not all(_SUBJECT.match(relevance._fold(p)) for p in parts):
+        return None
+    return intro, parts, tail
+
+
+def _group_gate(part: str, profile: Dict[str, Any]) -> Optional[Check]:
+    """Un gruppo riservato a una forma precisa (imprese sociali, persone fisiche, professionisti, reti) vale solo per chi è di quella forma."""
+    f = relevance._fold(part)
+    opening, kind = profile.get("company_status") == "DA_COSTITUIRE", profile.get("company_type")
+    if re.match(r"(?:le |i |gli )?(?:imprese sociali|soggetti del terzo settore|enti|cooperative|consorzi|associazioni|fondazioni|organizzazioni)\b", f):
+        legal = relevance._fold(str(profile.get("legal_form") or ""))
+        ok = bool(re.search(r"coop|sociale|consorzi|associaz|fondaz", legal))
+        return _check("group", "Forma richiesta", "OK" if ok else "FAIL" if legal else "UNKNOWN", f"Il gruppo è {_quote(part, 160)}" + (": il cliente ne fa parte." if ok else ": il cliente non risulta di quella forma." if legal else ": conferma che il cliente è di quella forma."))
+    if re.match(r"(?:le )?(?:persone fisiche|aspiranti|cittadini)\b", f):
+        return _check("group", "Chi può chiederla", "OK" if opening else "FAIL", "Il gruppo è di persone che devono ancora aprire" + ("." if opening else "; il cliente è un'impresa già aperta."))
+    if re.match(r"(?:i )?(?:liberi professionisti|professionisti|lavoratori autonomi)\b", f):
+        result = "OK" if kind == "DITTA" else "FAIL" if kind else "UNKNOWN"
+        return _check("group", "Chi può chiederla", result, f"Il gruppo è di professionisti e autonomi: {_quote(part, 160)}")
+    if re.match(r"(?:le )?reti\b", f):
+        flag = profile.get("with_partners")
+        return _check("group", "Partner", "FAIL" if flag is False else "UNKNOWN", f"Il gruppo è di reti di imprese: {_quote(part, 160)}", missing="with_partners" if flag is None else None)
+    return None
+
+
 def judge(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[List[str]] = None, today: Optional[date] = None, by_hand: bool = False) -> List[Check]:
+    """I controlli su chi può chiedere la misura. Se l'ente elenca gruppi alternativi si prova ogni gruppo da solo e vale quello in cui l'impresa sta meglio:
+    i requisiti degli altri gruppi non la riguardano. Con un gruppo solo (o una frase normale) è l'esame di sempre."""
+    got = alternatives(sheet.get("who"), bool(sheet.get("inv_v")))
+    if not got:
+        return _judge_one(sheet, profile, extra, today, by_hand)
+    intro, parts, tail = got
+    # le altre frasi del bando che parlano di anni di attività appartengono a un gruppo preciso: non si sommano a quello scelto
+    others = [t for t in extra or [] if not re.search(r"\b(?:ann[oi]|mes[ie])\b|costituend|da costituire", relevance._fold(t))]
+    tried = []
+    for part in parts:
+        checks = _judge_one({**sheet, "who": f"{intro}: {part}. {tail}".strip()}, profile, others, today, by_hand)
+        gate = _group_gate(part, profile)
+        if gate:
+            checks = [c for c in checks if c["id"] != "group"] + [gate]
+        bad = sum(1 for c in checks if c["result"] == "FAIL")
+        open_ = sum(1 for c in checks if c["result"] == "UNKNOWN" and c.get("decisive", True))
+        tried.append(((bad, open_, bool(gate)), part, checks))
+    (bad, _, _), part, checks = min(tried, key=lambda t: t[0])
+    head = f"Il cliente rientra in uno dei {len(parts)} gruppi ammessi: {_quote(part, 190)}" if not bad else f"Nessuno dei {len(parts)} gruppi ammessi fa al caso. Il più vicino è {_quote(part, 190)}"
+    if bad:
+        first = next(c for c in checks if c["result"] == "FAIL")
+        checks = [({**c, "detail": f"{head}: {c['detail']}"} if c is first else c) for c in checks]
+    else:
+        checks = [({**c, "detail": head} if c["id"] == "who" and c["result"] == "OK" else c) for c in checks]
+    return checks
+
+
+def _judge_one(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[List[str]] = None, today: Optional[date] = None, by_hand: bool = False) -> List[Check]:
     """Tutti i controlli su chi può chiedere la misura. ``sheet``: la scheda del catalogo (``who``, ``gives``, ``note``, ``applicant_type``…); ``extra``: altre frasi ufficiali su chi è ammesso.
 
     Il controllo «who» è sempre presente: OK solo se il testo c'è e nomina le imprese. Senza, nessuna misura può risultare adatta.
@@ -252,6 +338,9 @@ def judge(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[List[s
     sector = _sector_check(who_sents, profile)
     if sector:
         out.append(sector)
+    from app.core import catalog_meta
+    if "sector" not in {c["id"] for c in out} and catalog_meta.sector_fit(profile.get("ateco_code"), sheet.get("sectors") or []) is None:
+        out.append(_check("sector", "Settore", "UNKNOWN", f"La scheda indica i settori: {', '.join(sheet['sectors'][:4])}. Conferma che l'attività del cliente è tra questi."))
 
     opening, kind = profile.get("company_status") == "DA_COSTITUIRE", profile.get("company_type")
     staff, founded, revenue = profile.get("employees"), profile.get("founded_year"), profile.get("revenue_eur") or profile.get("turnover_eur")
@@ -398,6 +487,11 @@ def judge(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[List[s
         add(_check("hire_types", "Lavoratori con disabilità", "OK" if types and "DISABILI" in types else "UNKNOWN",
                    "Riguarda lavoratori con disabilità: " + ("il cliente vuole assumerne." if types and "DISABILI" in types else "conferma che il cliente ne ha o ne assume."),
                    missing="hire_types" if types is None else None))
+    # «Smart&Start … per start-up innovative»: se il nome o la frase su chi può chiederla dicono che è solo per loro, a chi non lo è non si propone
+    only_startups = (re.search(r"(?:per|a favore (?:di|delle)) (?:le )?start[- ]?up innovativ", ftitle2) and not re.search(r"\bpmi\b|imprese", ftitle2)) or \
+        any(_ONLY_STARTUP.match(relevance._fold(s)) for s in who_sents)
+    if only_startups and profile.get("is_innovative_startup") is False:
+        out = [c for c in out if c["id"] != "startup"] + [_check("startup", "Start-up innovativa", "FAIL", "È solo per le start-up innovative iscritte al registro speciale; il cliente non lo è.")]
     for c in _de_minimis_checks(sheet, profile):
         add(c)
     for c in general_checks(profile):
