@@ -923,3 +923,14 @@ Vale anche per chi ha già i bilanci: se ha descritto un progetto, la verifica e
 
 **Limiti dichiarati.** Il riconoscimento delle frasi è fatto di regole: una frase scritta in modo nuovo può restare «da confermare» anche se non è un requisito. Si aggiunge all'elenco delle prove e si corregge.
 
+## 45. La divisione ottimale prevista (25 dicembre 2026)
+
+Chi deve aprire di solito sa quanto spenderà in grandi voci («50.000 € di macchinari e arredi»), non riga per riga. Nella pagina Budget il pulsante **«Dividi le spese»** ripartisce quella stima nelle righe del modello.
+
+**Cosa fa.** Voce per voce divide la cifra del cliente tra le righe che il bando paga, secondo il tipo di attività (bar o ristorante, negozio, software, produzione…). Il tipo si ricava dall'ATECO; se manca si chiede, e la scelta resta salvata per quel cliente.
+
+**Cosa non fa.** Non sposta soldi da una voce all'altra e non cambia il totale. Non tocca le righe già scritte. Non mette nulla nelle righe che il bando esclude: lo dice. Si ferma ai limiti del bando sulla pubblicità; per consulenze, gestione e software avvisa che il controllo taglierà il di più.
+
+**Le persone.** La cifra prevista diventa retribuzione lorda in parti uguali, con i contributi e il TFR del contratto scelto per ciascuna, a tempo pieno per 12 mesi se non è scritto altro, senza superare il costo orario massimo del bando. Senza contratto e livello i contributi non si conoscono: quella persona resta da compilare. La pagina ora dice anche che senza contratto una persona non si può contare.
+
+**Limite dichiarato.** Le proporzioni tra le righe sono ipotesi di partenza scritte nel programma (`budget_split.py`), non dati ufficiali né medie di aziende vere: la pagina lo scrive e vanno controllate con i preventivi. «Annulla la divisione» rimette le cifre di prima.

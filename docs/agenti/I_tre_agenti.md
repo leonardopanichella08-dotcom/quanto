@@ -348,6 +348,8 @@ Il dato che manca, con la ragione («regione della sede: serve a escludere i ban
 
 **Dal 24 dicembre 2026 [FATTO].** La pagina Budget legge ciò che il cliente ha già detto (regione, ATECO, età, persone, spese previste) e offre un modello da compilare (`budget_form.py`). A chi deve ancora aprire non chiede bilanci. Una spesa **prevista** non viene sospesa perché mancano CUP, fase di rendicontazione o criterio di ripartizione: compaiono in «Quando spendi».
 
+**Dal 25 dicembre 2026 [FATTO].** «Dividi le spese»: la stima del cliente ripartita nelle righe che il bando paga, secondo il tipo di attività (`budget_split.py`). È una proposta con proporzioni dichiarate, non dati ufficiali; il totale non cambia.
+
 ---
 
 ## 4. Agente Confronto

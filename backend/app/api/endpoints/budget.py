@@ -7,11 +7,11 @@ from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import actor_of, scope_of
 from app.api.endpoints.tokens import charge_delivery, undo_delivery
-from app.core import admission, bandi, budget_form, events, numeri, webhooks, wp_allocation
+from app.core import admission, bandi, budget_form, budget_split, events, numeri, webhooks, wp_allocation
 from app.core.budget_io import parse_import, template_xlsx
 from app.core.budget_service import validate_budget
 from app.core.criteria_catalog import BUDGET_LEVEL, CRITERIA_TITLES
@@ -137,6 +137,36 @@ def fill_form(bando_id: str, http: Request) -> dict:
         return budget_form.form(scope_of(http), bando_id)
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato") from None
+
+
+class WrittenItem(BaseModel):
+    """Una voce del modello come sta nella pagina: può essere ancora a metà (una persona senza retribuzione è proprio quella da riempire)."""
+    model_config = ConfigDict(extra="allow")
+
+    item_id: str = Field(..., min_length=1, max_length=64)
+    amount_eur: Optional[numeri.Numero] = Field(default=None, ge=0)
+    ral_eur: Optional[numeri.Numero] = Field(default=None, ge=0)
+    fte_allocation: Optional[numeri.Numero] = Field(default=None, gt=0, le=1)
+    duration_months: Optional[int] = Field(default=None, gt=0, le=36)
+    ccnl_code: Optional[str] = Field(default=None, max_length=40)
+    employee_level: Optional[str] = Field(default=None, max_length=10)
+
+
+class SplitRequest(BaseModel):
+    bando_id: str = Field(..., min_length=1, max_length=120)
+    activity: Optional[str] = Field(default=None, max_length=24, description="Tipo di attività; se manca si ricava dall'ATECO")
+    items: list[WrittenItem] = Field(default_factory=list, max_length=200, description="Le voci del modello già scritte: restano come sono")
+
+
+@router.post("/form/split", summary="Divisione prevista: la stima del cliente ripartita nelle righe che il bando paga")
+def split_form(request: SplitRequest, http: Request) -> dict:
+    written = [i.model_dump(mode="json", exclude_unset=True) for i in request.items]
+    try:
+        return budget_split.run(scope_of(http), request.bando_id, request.activity, written)
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato") from None
+    except budget_split.SplitError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
 
 
 @router.get("/template.xlsx", summary="Template Excel con tutte le colonne, esempi e guida ai campi")

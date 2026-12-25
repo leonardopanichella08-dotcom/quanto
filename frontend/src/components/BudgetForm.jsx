@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Loader2, PenLine, Plus } from 'lucide-react'
+import { ChevronDown, Loader2, PenLine, Plus, Split } from 'lucide-react'
 import AdmissionCheck from './AdmissionCheck'
 import NumberInput from './NumberInput'
 import { api } from '../lib/api'
@@ -18,7 +18,7 @@ const planned = (ctx) => ctx.groups.filter((g) => g.allowed && g.planned_eur > 0
 function Person({ n, item, ccnl, onChange }) {
   const set = (k, v) => onChange(n, k, v)
   const levels = item?.ccnl_code ? ccnl[item.ccnl_code] || [] : []
-  const missing = item ? [!(item.ral_eur > 0) && 'retribuzione', !(item.fte_allocation > 0) && 'tempo', !(item.duration_months > 0) && 'mesi', item.ccnl_code && !item.employee_level && 'livello'].filter(Boolean) : []
+  const missing = item ? [!item.ccnl_code && 'contratto', !(item.ral_eur > 0) && 'retribuzione', !(item.fte_allocation > 0) && 'tempo', !(item.duration_months > 0) && 'mesi', item.ccnl_code && !item.employee_level && 'livello'].filter(Boolean) : []
   const label = 'block text-[11px] text-mute mb-1'
   return (
     <div className="rounded-2xl bg-field border border-line p-3 space-y-2">
@@ -27,7 +27,7 @@ function Person({ n, item, ccnl, onChange }) {
         <label><span className={label}>Retribuzione lorda annua</span><NumberInput className="field !py-1.5 text-right tabular-nums" placeholder="€" value={item?.ral_eur ?? ''} onChange={(e) => set('ral_eur', e.target.value === '' ? undefined : Number(e.target.value))} /></label>
         <label><span className={label}>Contratto</span>
           <select className="field !py-1.5" value={item?.ccnl_code || ''} onChange={(e) => set('ccnl_code', e.target.value || undefined)}>
-            <option value="">Non lo so</option>{Object.keys(ccnl).map((c) => <option key={c} value={c}>{c.replace(/_/g, ' ').toLowerCase()}</option>)}
+            <option value="">Scegli…</option>{Object.keys(ccnl).map((c) => <option key={c} value={c}>{c.replace(/_/g, ' ').toLowerCase()}</option>)}
           </select></label>
         <label><span className={label}>Livello</span>
           <select className="field !py-1.5" disabled={!levels.length} value={item?.employee_level || ''} onChange={(e) => set('employee_level', e.target.value || undefined)}>
@@ -49,6 +49,9 @@ export default function BudgetForm({ bando, items, onItemsChange, onContext, onF
   const [rates, setRates] = useState({})                 // aliquota di ammortamento scritta per gruppo, solo per i bandi che la chiedono
   const [writing, setWriting] = useState(false)
   const [error, setError] = useState(null)
+  const [activity, setActivity] = useState('')           // tipo di attività per la divisione: quello che l'ATECO dice, o quello scelto
+  const [proposal, setProposal] = useState(null)         // { notes, before } dopo una divisione: «before» serve ad annullarla
+  const [splitting, setSplitting] = useState(false)
   const seeded = useRef(false)
   const now = useRef(items); now.current = items
 
@@ -58,7 +61,7 @@ export default function BudgetForm({ bando, items, onItemsChange, onContext, onF
     api.budgetForm(bando.bando_id)
       .then((c) => {
         if (!live) return
-        setCtx(c); setError(null); onContext?.(c)
+        setCtx(c); setError(null); onContext?.(c); setActivity((a) => a || c.activity || '')
         // chi parte dalle spese previste le trova già scritte, una volta sola e solo in un budget vuoto
         if (c.mode === 'PLAN' && !c.blocked && !seeded.current && now.current.length === 0) {
           const first = planned(c)
@@ -124,6 +127,17 @@ export default function BudgetForm({ bando, items, onItemsChange, onContext, onF
   }
 
   const mine = items.filter((i) => String(i.item_id).startsWith('MOD-'))
+  const canSplit = ctx.groups.some((g) => g.allowed && (g.planned_eur > 0 || byId[rest(g)]?.amount_eur > 0))
+  const divide = async () => {
+    setSplitting(true); setError(null)
+    try {
+      const res = await api.budgetSplit({ bando_id: bando.bando_id, activity, items: mine })
+      const others = now.current.filter((i) => !String(i.item_id).startsWith('MOD-'))
+      setProposal((p) => ({ notes: res.notes, before: p?.before ?? mine }))
+      emit([...others, ...res.items])
+    } catch (e) { setError(e.message) } finally { setSplitting(false) }
+  }
+  const undo = () => { onItemsChange([...items.filter((i) => !String(i.item_id).startsWith('MOD-')), ...proposal.before]); setProposal(null) }
   const written = mine.reduce((s, i) => s + Number(i.amount_eur || 0), 0)
   const planNow = planned(ctx)
   const go = async () => { setWriting(true); setError(null); try { await onWrite() } catch (e) { setError(e.message) } finally { setWriting(false) } }
@@ -149,6 +163,21 @@ export default function BudgetForm({ bando, items, onItemsChange, onContext, onF
             <>
               {planNow.length > 0 && !mine.some((i) => planNow.some((p) => p.item_id === i.item_id)) && !mine.some((i) => i.expense_type) && (
                 <button className="btn" onClick={() => emit([...items.filter((i) => !planNow.some((p) => p.item_id === i.item_id)), ...planNow])}>Riporta le spese previste dal cliente</button>
+              )}
+              {canSplit && (
+                <div className="rounded-2xl border border-line bg-tint p-4 space-y-2">
+                  <p className="text-sm font-semibold text-ink">Divisione ottimale prevista</p>
+                  <p className="text-xs text-ink-2">Ripartisce le spese stimate dal cliente nelle righe che questo bando paga. Ciò che hai già scritto resta; il totale non cambia.</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 w-full sm:w-auto text-xs text-ink-2">Che attività è
+                      <select className="field sm:!w-auto !py-1.5" value={activity} onChange={(e) => setActivity(e.target.value)}>
+                        <option value="">Scegli…</option>{(ctx.activities || []).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
+                      </select></label>
+                    <button className="btn flex items-center gap-1.5" disabled={splitting || !activity} onClick={divide}>{splitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Split className="w-3.5 h-3.5" />}Dividi le spese</button>
+                    {proposal && <button className="link text-xs" onClick={undo}>Annulla la divisione</button>}
+                  </div>
+                  {proposal && <ul className="text-xs text-ink-2 space-y-1 list-disc pl-4" role="status">{proposal.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+                </div>
               )}
               {ctx.groups.map((g) => {
                 if (g.category === 'PERSONNEL') {

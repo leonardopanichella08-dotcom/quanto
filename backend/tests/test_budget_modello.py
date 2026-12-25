@@ -142,3 +142,104 @@ def test_il_friuli_scritto_con_il_trattino_e_la_stessa_regione():
     assert client.put("/api/v2/profile", headers=H(cid), json={"fields": {"region": "Friuli-Venezia Giulia"}}).status_code == 200
     _cerca(cid, region="Friuli-Venezia Giulia")                             # anche la ricerca lo accetta così
     assert client.get("/api/v2/new-business", headers=H(cid)).json()["saved"]["answers"]["region"] == "Friuli Venezia Giulia"
+
+
+# ------------------------------------------------------------------ divisione ottimale prevista (25/12/2026)
+def _dividi(cid, bando_id="CAT-APRE", items=(), activity=None):
+    return client.post("/api/v2/budget/form/split", json={"bando_id": bando_id, "activity": activity, "items": list(items)}, headers=H(cid))
+
+
+def _nuova(name, **cambia):
+    seed("CAT-APRE", "Aprire bottega", {"costs": ["Impianti/Macchinari/Attrezzature"], "state": "APERTO", "applicant_type": ["Impresa da costituire"]})
+    cid = mk(name)
+    _cerca(cid, **cambia)
+    return cid
+
+
+def test_i_pesi_di_ogni_attivita_coprono_le_righe_del_modello():
+    from app.core import budget_form, budget_split
+    for key, a in budget_split.ACTIVITIES.items():
+        for group, weights in a["weights"].items():
+            assert list(weights) == [code for code, _ in budget_form._ROWS[group]], (key, group)
+            assert sum(weights.values()) == 100, (key, group)
+    assert budget_split.activity_of("56.10") == "RISTORAZIONE" and budget_split.activity_of("62.01") == "DIGITALE" and budget_split.activity_of("") is None
+
+
+def test_la_divisione_ripartisce_la_stima_del_cliente_senza_cambiare_il_totale():
+    cid = _nuova("Bar da aprire")
+    assert _modello(cid, "CAT-APRE")["activity"] == "RISTORAZIONE"                      # l'ATECO 56.10 lo dice già: non si richiede
+    r = _dividi(cid)
+    assert r.status_code == 200, r.text
+    righe = {i["item_id"]: i for i in r.json()["items"]}
+    per = lambda prefix: sum(i["amount_eur"] for k, i in righe.items() if k.startswith(prefix))
+    assert per("MOD-ATTREZZATURE") == 40000 and "MOD-ATTREZZATURE" not in righe          # tutto dettagliato, niente contato due volte
+    assert righe["MOD-ATTREZZATURE-CAP_ATTREZZ"]["amount_eur"] > righe["MOD-ATTREZZATURE-CAP_ARREDI"]["amount_eur"]
+    assert any("non dati ufficiali" in n for n in r.json()["notes"])
+
+
+def test_attivita_diverse_si_dividono_in_modo_diverso():
+    cid = _nuova("Due strade")
+    a = {i["item_id"]: i["amount_eur"] for i in _dividi(cid, activity="RISTORAZIONE").json()["items"]}
+    b = {i["item_id"]: i["amount_eur"] for i in _dividi(cid, activity="DIGITALE").json()["items"]}
+    assert b["MOD-ATTREZZATURE-CAP_HARDWARE"] > a["MOD-ATTREZZATURE-CAP_HARDWARE"]
+    assert _modello(cid, "CAT-APRE")["activity"] == "DIGITALE"                           # la scelta resta: non si rifà a ogni visita
+
+
+def test_la_divisione_tiene_ciò_che_è_già_scritto():
+    cid = _nuova("Arredi scritti")
+    scritte = [{"item_id": "MOD-ATTREZZATURE-CAP_ARREDI", "description": "Arredi", "category": "CAPITAL_ASSETS", "expense_type": "CAP_ARREDI", "amount_eur": 25000, "source_c_ref": "PREVISTO-DAL-CLIENTE"},
+               {"item_id": "MOD-ATTREZZATURE", "description": "Macchinari, arredi e attrezzature", "category": "CAPITAL_ASSETS", "amount_eur": 15000, "source_c_ref": "PREVISTO-DAL-CLIENTE"}]
+    righe = {i["item_id"]: i for i in _dividi(cid, items=scritte).json()["items"]}
+    assert righe["MOD-ATTREZZATURE-CAP_ARREDI"]["amount_eur"] == 25000
+    assert sum(i["amount_eur"] for k, i in righe.items() if k.startswith("MOD-ATTREZZATURE")) == 40000
+
+
+def test_la_divisione_non_mette_soldi_nelle_voci_che_il_bando_non_paga():
+    from app.core import budget_form, budget_split
+    cid = _nuova("Esclusi")
+    scope = _scope(cid)
+    form = budget_form.form(scope, "CAT-APRE")
+    for g in form["groups"]:
+        for row in g["rows"]:
+            row["excluded"] = row["code"] == "CAP_ATTREZZ"
+    out = budget_split.split(scope, form, {}, "RISTORAZIONE", [])
+    ids = [i["item_id"] for i in out["items"]]
+    assert "MOD-ATTREZZATURE-CAP_ATTREZZ" not in ids and any("non paga macchinari" in n for n in out["notes"])
+    assert sum(i.get("amount_eur", 0) for i in out["items"] if i["item_id"].startswith("MOD-ATTREZZATURE")) == 40000
+
+
+def test_senza_ateco_la_divisione_chiede_che_attivita_e():
+    cid = _nuova("Senza codice", ateco_code="")
+    assert _modello(cid, "CAT-APRE")["activity"] is None
+    r = _dividi(cid)
+    assert r.status_code == 400 and "Scegli che attività è" in r.json()["detail"]
+    assert _dividi(cid, activity="NEGOZIO").status_code == 200
+
+
+def test_le_persone_si_dividono_solo_con_il_contratto_e_non_superano_la_stima():
+    from app.core import bandi, budget_service, fonte_b
+    from app.models.schemas import BudgetValidationRequest
+    cid = _nuova("Con persone", spend={"persone": 60000, "attrezzature": 40000})
+    senza = _dividi(cid).json()
+    assert not [i for i in senza["items"] if i["item_id"].startswith("MOD-P")] and any("Scegli contratto e livello" in n for n in senza["notes"])
+    codes = fonte_b.load().ccnl_codes()
+    ccnl, level = next((c, ls[0]) for c, ls in codes.items() if ls)
+    persone = [{"item_id": f"MOD-P{n}", "description": "Persona da assumere", "category": "PERSONNEL", "source_c_ref": "PREVISTO-DAL-CLIENTE", "ccnl_code": ccnl, "employee_level": level} for n in (1, 2)]
+    out = _dividi(cid, items=persone).json()
+    assert "items" in out, out
+    voci = [i for i in out["items"] if i["item_id"].startswith("MOD-P")]
+    assert len(voci) == 2 and voci[0]["ral_eur"] == voci[1]["ral_eur"] > 0
+    rules = bandi.get_bando_detail("NUOVA-SABATINI")["grant_rules"]
+    rules = {**rules, "eligible_categories": None, "max_hourly_rate_personnel": None, "allowed_ateco_prefixes": []}
+    checked = budget_service.validate_budget(BudgetValidationRequest(project_id="P", grant_rules=rules, cost_items=voci))
+    total = sum(i.computed_cost_eur for i in checked.items)
+    assert 59900 <= total <= 60000, total
+
+
+def test_un_bando_bloccato_non_ha_una_divisione():
+    cid = mk("Sotto il minimo")
+    assert client.put("/api/v2/profile/financials/2025", headers=H(cid), json={"values": {"revenue_eur": 300000, "capital_assets_eur": 60000}}).status_code == 200
+    _cerca(cid, company_status="COSTITUITA", founded_year=2012, spend={"attrezzature": 6300})
+    r = _dividi(cid, "NUOVA-SABATINI")
+    assert r.status_code == 400 and r.json()["detail"]
+    assert _dividi(cid, "NON-ESISTE").status_code == 404

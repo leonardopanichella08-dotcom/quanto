@@ -10,6 +10,11 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-25 · divisione ottimale prevista nel Budget
+- `core/budget_split.py`, rotta `POST /api/v2/budget/form/split`, riquadro in `BudgetForm.jsx`. Proporzioni per attività dichiarate come ipotesi; il bando decide cosa resta fuori.
+- Trovato per strada: senza contratto una persona era respinta al controllo e la pagina non lo diceva.
+- Test: `tests/test_budget_modello.py`. Manuale, capitolo 45.
+
 ### 2026-12-24 · è davvero un requisito?, budget senza richiedere due volte, spese previste senza documenti futuri
 - `requirement_kind.py` riconosce preferenze, vantaggi ad altri, procedura, «dopo», spese; esempi in `tests/dati/frasi_requisiti.tsv` (ogni falso requisito trovato va lì).
 - Pagina Budget: `budget_form.py`, `GET /budget/form`, `components/BudgetForm.jsx`. La verifica legge le stesse risposte della ricerca (`new_business.plan_facts`).

@@ -2,12 +2,12 @@
 
 Chi ha risposto alle domande (regione, ATECO, età, persone da assumere, spese previste) non le riscrive: la pagina Budget le legge da qui.
 Chi deve ancora aprire non ha un bilancio né una busta paga: non gli si chiedono, e il budget parte dalle spese che prevede.
-Nessuna cifra è proposta dal programma: ogni importo è quello del cliente oppure resta vuoto."""
+Il programma non inventa cifre: ogni importo è quello del cliente oppure resta vuoto. Solo a richiesta propone come ripartire la sua stima (``budget_split``)."""
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from app.core import admission, bandi, clients, company_profile as cp, expense_types, fonte_b, matching, new_business
+from app.core import admission, bandi, budget_split, clients, company_profile as cp, expense_types, fonte_b, matching, new_business
 
 # voce che il cliente capisce (le stesse di «Nuova impresa») → le righe di dettaglio che una domanda chiede di solito
 _ROWS: Dict[str, List[tuple]] = {
@@ -90,5 +90,6 @@ def form(owner: str, bando_id: str) -> Dict[str, Any]:
         "hires": int(hires) if hires not in (None, "") else 0,
         "planned_total_eur": round(sum(float(v or 0) for v in spend.values()), 2) or None,
         "blocked": admission.blocked(owner, bando_id) or None,
+        "activity": budget_split.chosen(owner, vals.get("ateco_code")), "activities": budget_split.options(),
         "ccnl": fonte_b.load().ccnl_codes(),                   # contratti e livelli delle tabelle ufficiali: nessuno è già scelto
     }

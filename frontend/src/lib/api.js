@@ -218,6 +218,7 @@ export const api = {
   newBusinessItems: () => call('/new-business/cost-items').then((r) => r.json()),
   newBusinessPdf: (bando_ids) => blob('/new-business/pdf', { bando_ids }),
   budgetForm: (bando_id) => call(`/budget/form?bando_id=${encodeURIComponent(bando_id)}`).then((r) => r.json()),
+  budgetSplit: (body) => post('/budget/form/split', body),
   applications: () => call('/applications').then((r) => r.json()),
   application: (id) => call(`/applications/${encodeURIComponent(id)}`).then((r) => r.json()),
   saveApplication: (id, body) => call(`/applications/${encodeURIComponent(id)}`, { method: 'PUT', headers: json, body: JSON.stringify(body) }).then((r) => r.json()),
