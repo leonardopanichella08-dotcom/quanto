@@ -350,6 +350,8 @@ Il dato che manca, con la ragione («regione della sede: serve a escludere i ban
 
 **Dal 25 dicembre 2026 [FATTO].** «Dividi le spese»: la stima del cliente ripartita nelle righe che il bando paga, secondo il tipo di attività (`budget_split.py`). È una proposta con proporzioni dichiarate, non dati ufficiali; il totale non cambia.
 
+**Dal 25 dicembre 2026 [FATTO].** Per le persone si sceglie ogni contratto (per settore) e il tipo di assunzione: indeterminato, determinato, stagionale, apprendistato, co.co.co., occasionale, tirocinio. Dove manca la tabella del settore il calcolo usa i soli contributi di legge, ed è scritto.
+
 ---
 
 ## 4. Agente Confronto

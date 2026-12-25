@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import actor_of, scope_of
 from app.api.endpoints.tokens import charge_delivery, undo_delivery
-from app.core import admission, bandi, budget_form, budget_split, events, numeri, webhooks, wp_allocation
+from app.core import admission, bandi, budget_form, budget_split, ccnl_sources, events, numeri, webhooks, wp_allocation
 from app.core.budget_io import parse_import, template_xlsx
 from app.core.budget_service import validate_budget
 from app.core.criteria_catalog import BUDGET_LEVEL, CRITERIA_TITLES
@@ -118,17 +118,21 @@ def export_budget_pdf(request: BudgetValidationRequest, http: Request) -> Stream
 @router.get("/fields", summary="Catalogo dei campi di una voce di costo (per l'editor e il template)")
 def fields() -> dict:
     from app.core import fonte_b
+    ccnl_sources.ensure_quietly()
     fb = fonte_b.load()
-    dynamic = {"ccnl_code": list(fb.ccnl_codes()), "depreciation_category": fb.amortization_categories()}
+    contracts = ccnl_sources.contracts(fb.ccnl_codes())
+    dynamic = {"ccnl_code": [c["code"] for c in contracts], "depreciation_category": fb.amortization_categories()}
     out = []
     for f in FIELDS:
         f = dict(f)
         if f["name"] in dynamic:
             f["options"] = dynamic[f["name"]]
+            if f["name"] == "ccnl_code":
+                f["option_labels"] = {c["code"]: c["label"] for c in contracts}
         elif f["name"] == "benchmark_category":
             f["options"] = sorted(set(fb.benchmark_categories("PRICE")) | set(fb.benchmark_categories("DAILY_RATE")))
         out.append(f)
-    return {"categories": CATEGORY_OPTIONS, "fields": out, "fonte_b": fb.summary(), "ccnl_levels": fb.ccnl_codes()}
+    return {"categories": CATEGORY_OPTIONS, "fields": out, "fonte_b": fb.summary(), "ccnl_levels": {c["code"]: c["levels"] for c in contracts}, "contracts": contracts}
 
 
 @router.get("/form", summary="Il modello di budget da compilare: i dati già dati dal cliente, le spese previste e le voci tipiche")
@@ -149,7 +153,8 @@ class WrittenItem(BaseModel):
     fte_allocation: Optional[numeri.Numero] = Field(default=None, gt=0, le=1)
     duration_months: Optional[int] = Field(default=None, gt=0, le=36)
     ccnl_code: Optional[str] = Field(default=None, max_length=40)
-    employee_level: Optional[str] = Field(default=None, max_length=10)
+    employee_level: Optional[str] = Field(default=None, max_length=30)
+    social_charges_actual_pct: Optional[numeri.Numero] = Field(default=None, ge=0, le=1)
 
 
 class SplitRequest(BaseModel):

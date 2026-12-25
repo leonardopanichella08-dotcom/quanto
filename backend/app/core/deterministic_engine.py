@@ -179,12 +179,13 @@ class DeterministicEngine:
     @classmethod
     def _compute_personnel(cls, line: _Line, rules: GrantRuleSet) -> None:
         item = line.item
-        if item.contract_type == ContractType.OCCASIONAL:
+        if item.contract_type in (ContractType.OCCASIONAL, ContractType.INTERNSHIP):
             cls._compute_occasional(line, rules)
             return
         fb = fonte_b.current()
         on = item.expense_date or fb.on
-        ccnl = (item.ccnl_code or "").strip().upper()
+        # una co.co.co. non segue la tabella di un contratto da dipendente: gestione separata, qualunque contratto sia scritto
+        ccnl = "COLLABORAZIONE" if item.contract_type == ContractType.COORDINATED else (item.ccnl_code or "").strip().upper()
 
         # Criterio 1 — Fonte B. Nessun fallback su parametri "standard": senza tabella la riga è respinta.
         line.check(1)
@@ -320,7 +321,7 @@ class DeterministicEngine:
         declared = q(dec(item.ral_eur))
         fte, ratio = dec(item.fte_allocation), Decimal(item.duration_months) / TWELVE
         line.check(12)
-        line.rules.append("CRITERION_12_CONTRACT_TYPE:OCCASIONAL_FEE_ONLY")
+        line.rules.append(f"CRITERION_12_CONTRACT_TYPE:{item.contract_type.value}_FEE_ONLY")
         line.check(8)
         line.rules.append(f"CRITERION_08_FTE_PRO_RATA:{item.fte_allocation}_FTE:{item.duration_months}_MONTHS")
         line.original = q(declared * fte * ratio)
@@ -343,7 +344,7 @@ class DeterministicEngine:
                     line.rules.append("CRITERION_07_HOURLY_RATE_COMPLIANT")
         cls._travel_and_activity(line)
         income = None if item.occasional_annual_income_eur is None else dec(item.occasional_annual_income_eur)          # criterio 13
-        lim = fb.param("occasional_income_limit_eur", on)
+        lim = fb.param("occasional_income_limit_eur", on) if item.contract_type == ContractType.OCCASIONAL else None          # un tirocinio non ha quel limite
         if lim is None:
             if income is not None:
                 line.reject(13, "Limite di reddito dei collaboratori occasionali non presente in Fonte B: impossibile verificare.",

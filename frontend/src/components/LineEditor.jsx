@@ -10,7 +10,7 @@ const inputCls = 'field !px-2 !py-1.5 font-mono'
 const OPTION_LABEL = {
   PERSONNEL: 'Personale', CAPITAL_ASSETS: 'Beni strumentali', CONSULTING: 'Consulenze', OVERHEAD: 'Spese generali', TRAINING: 'Formazione',
   TERZO_SETTORE: 'Terzo settore', METALMECCANICA: 'Metalmeccanica', COMMERCIO: 'Commercio', CREDITO: 'Credito',
-  PERMANENT: 'Tempo indeterminato', FIXED_TERM: 'Tempo determinato', APPRENTICE: 'Apprendista', OCCASIONAL: 'Occasionale',
+  PERMANENT: 'Tempo indeterminato', FIXED_TERM: 'Tempo determinato', APPRENTICE: 'Apprendista', OCCASIONAL: 'Occasionale', SEASONAL: 'Stagionale', COORDINATED: 'Collaborazione (co.co.co.)', INTERNSHIP: 'Tirocinio',
   PROJECT: 'Progetto', B2B: 'Verso altre imprese (B2B)', B2G: 'Verso la pubblica amministrazione (B2G)',
   HARDWARE: 'Hardware', SOFTWARE: 'Software', SERVICE: 'Servizio', IMMATERIAL: 'Bene immateriale', REAL_ESTATE: 'Immobile',
   COMMUNICATION: 'Comunicazione', GUARANTEE: 'Fideiussione/assicurazione', AUDIT: 'Revisione contabile', PENALTY: 'Sanzioni/penali', LEGAL_DISPUTE: 'Contenzioso legale',

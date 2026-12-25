@@ -53,6 +53,9 @@ class ContractType(str, Enum):
     FIXED_TERM = "FIXED_TERM"
     APPRENTICE = "APPRENTICE"          # a tempo indeterminato, con contributi ridotti: l'aliquota vera si legge dal prospetto paghe
     OCCASIONAL = "OCCASIONAL"          # prestazione occasionale: un compenso, non uno stipendio (niente CCNL, TFR e contributi da dipendente)
+    SEASONAL = "SEASONAL"              # stagionale (DPR 1525/1963): a termine, ma senza il contributo addizionale
+    INTERNSHIP = "INTERNSHIP"          # tirocinio: un'indennità, non uno stipendio
+    COORDINATED = "COORDINATED"        # co.co.co.: gestione separata, niente TFR
 
 
 class ExpenseSubtype(str, Enum):

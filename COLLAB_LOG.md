@@ -10,6 +10,11 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-25 · ogni contratto e ogni tipo di assunzione
+- `ccnl_sources.py`: contratti per settore con un solo livello «*» (`fonte_b.ccnl` lo accetta per qualunque livello scritto); maggiorazione del tempo determinato caricata dalla L. 92/2012 (mancava: ogni contratto a termine era respinto). Tabelle caricate anche all'apertura del modello.
+- Tipi nuovi `SEASONAL`, `INTERNSHIP`, `COORDINATED`; righe persona in `BudgetForm.jsx` con spiegazione dietro la «i».
+- Da fare se serve: tabelle del Ministero del Lavoro per pubblici esercizi, pulizie, logistica, cooperative sociali. Manuale, capitolo 46.
+
 ### 2026-12-25 · divisione ottimale prevista nel Budget
 - `core/budget_split.py`, rotta `POST /api/v2/budget/form/split`, riquadro in `BudgetForm.jsx`. Proporzioni per attività dichiarate come ipotesi; il bando decide cosa resta fuori.
 - Trovato per strada: senza contratto una persona era respinta al controllo e la pagina non lo diceva.

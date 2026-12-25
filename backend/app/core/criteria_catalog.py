@@ -85,7 +85,7 @@ def applicable_criteria(item: CostItemInput) -> Set[int]:
     cat, sub = item.category, item.expense_subtype
     crit = set(_GENERAL)
     if cat == CostCategory.PERSONNEL:
-        if item.contract_type == ContractType.OCCASIONAL:          # un compenso occasionale non ha CCNL, divisore orario, TFR, contributi da dipendente né superminimo
+        if item.contract_type in (ContractType.OCCASIONAL, ContractType.INTERNSHIP):          # un compenso o un'indennità non hanno CCNL, divisore orario, TFR, contributi né superminimo
             return crit | (_PERSONNEL - {1, 2, 3, 4, 5, 6, 11, 14})
         return crit | _PERSONNEL
     crit |= _NON_PERSONNEL_COMMON

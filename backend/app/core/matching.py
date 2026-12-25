@@ -481,7 +481,7 @@ def _project_year(rules: Dict[str, Any], base_year: int) -> int:
     return year
 
 
-_CONTRACT = (("APPRENDIST", "APPRENTICE"), ("INDETERMINATO", "PERMANENT"), ("DETERMINATO", "FIXED_TERM"), ("OCCASIONAL", "OCCASIONAL"))       # l'apprendistato è a tempo indeterminato e non paga la maggiorazione del tempo determinato
+_CONTRACT = (("APPRENDIST", "APPRENTICE"), ("TIROCIN", "INTERNSHIP"), ("CO.CO", "COORDINATED"), ("COORDINATA", "COORDINATED"), ("STAGIONAL", "SEASONAL"), ("INDETERMINATO", "PERMANENT"), ("DETERMINATO", "FIXED_TERM"), ("OCCASIONAL", "OCCASIONAL"))       # l'apprendistato è a tempo indeterminato e non paga la maggiorazione del tempo determinato
 
 
 def _contract_type(text: Optional[str]) -> Optional[str]:

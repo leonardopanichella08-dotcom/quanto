@@ -137,8 +137,24 @@ def _people(items: Dict[str, Dict[str, Any]], group: Dict[str, Any], hires: int,
         return
 
     def rates(item):
-        params = data.ccnl(str(item.get("ccnl_code") or ""), str(item.get("employee_level") or ""), date.today()) if item.get("ccnl_code") and item.get("employee_level") else None
-        return (1.0 + float(params.social_charges_pct) + float(params.tfr_pct), params.standard_hours) if params else None
+        """(costo per euro di retribuzione, ore annue) con le regole del motore; ``None`` se mancano i dati per saperlo."""
+        kind = item.get("contract_type")
+        if kind in ("OCCASIONAL", "INTERNSHIP"):               # un compenso: il costo è la cifra stessa
+            return 1.0, None
+        code = "COLLABORAZIONE" if kind == "COORDINATED" else item.get("ccnl_code")
+        params = data.ccnl(str(code), str(item.get("employee_level") or ""), date.today()) if code else None
+        actual = item.get("social_charges_actual_pct")
+        if not params or (kind == "APPRENTICE" and actual is None):
+            return None
+        charges = float(params.social_charges_pct)
+        if kind == "FIXED_TERM":
+            surcharge = data.param("fixed_term_surcharge_pct")
+            if surcharge is None:
+                return None
+            charges += float(surcharge.value)
+        if actual is not None and float(actual) <= charges:
+            charges = float(actual)
+        return 1.0 + charges + float(params.tfr_pct), params.standard_hours
 
     def part(item):                                            # quanta parte dell'anno e del tempo pieno
         return float(item.get("fte_allocation") or 1) * int(item.get("duration_months") or 12) / 12
@@ -165,16 +181,16 @@ def _people(items: Dict[str, Dict[str, Any]], group: Dict[str, Any], hires: int,
             continue
         ral = each / (r[0] * part(item))
         cap = rules.get("max_hourly_rate_personnel")
-        if cap is not None and ral * r[0] > float(cap) * r[1]:
+        if cap is not None and r[1] and ral * r[0] > float(cap) * r[1]:
             ral, capped = float(cap) * r[1] / r[0], True
         key = f"MOD-P{n}"
         items[key] = {"item_id": key, "description": "Persona da assumere", "category": "PERSONNEL", "source_c_ref": "PREVISTO-DAL-CLIENTE", **item,
                       "ral_eur": math.floor(ral / 10) * 10.0, "fte_allocation": float(item.get("fte_allocation") or 1), "duration_months": int(item.get("duration_months") or 12)}
     if missing:
         who = "della persona" if len(missing) == 1 else "delle persone"
-        notes.append(f"Scegli contratto e livello {who} {', '.join(missing)} e premi di nuovo: senza, i contributi non si conoscono e la retribuzione non si calcola.")
+        notes.append(f"Completa il contratto {who} {', '.join(missing)} (per l'apprendista anche l'aliquota) e premi di nuovo: senza, i contributi non si conoscono e la retribuzione non si calcola.")
     if len(missing) < len(empty):
-        notes.append("Persone: parti uguali, a tempo pieno per 12 mesi se non hai scritto altro, con contributi e TFR del contratto. Controlla che non sia sotto il minimo del contratto.")
+        notes.append("Persone: parti uguali, a tempo pieno per 12 mesi se non hai scritto altro, con i contributi e il TFR del loro contratto. Controlla che non sia sotto il minimo di paga.")
     if capped:
         notes.append(f"Retribuzione fermata al costo orario massimo del bando ({new_business.eur(float(rules['max_hourly_rate_personnel']))} l'ora): la differenza resta a carico del cliente.")
 

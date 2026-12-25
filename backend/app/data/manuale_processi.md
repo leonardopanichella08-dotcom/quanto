@@ -934,3 +934,31 @@ Chi deve aprire di solito sa quanto spenderà in grandi voci («50.000 € di ma
 **Le persone.** La cifra prevista diventa retribuzione lorda in parti uguali, con i contributi e il TFR del contratto scelto per ciascuna, a tempo pieno per 12 mesi se non è scritto altro, senza superare il costo orario massimo del bando. Senza contratto e livello i contributi non si conoscono: quella persona resta da compilare. La pagina ora dice anche che senza contratto una persona non si può contare.
 
 **Limite dichiarato.** Le proporzioni tra le righe sono ipotesi di partenza scritte nel programma (`budget_split.py`), non dati ufficiali né medie di aziende vere: la pagina lo scrive e vanno controllate con i preventivi. «Annulla la divisione» rimette le cifre di prima.
+
+## 46. Ogni contratto e ogni tipo di assunzione (25 dicembre 2026)
+
+Nelle righe delle persone si potevano scegliere solo il commercio e la metalmeccanica: un bar, un albergo o uno studio non potevano contare un dipendente. La pagina non chiedeva mai il tipo di assunzione, e un contratto a tempo determinato sarebbe stato respinto perché la maggiorazione di legge non era mai stata caricata.
+
+**I contratti.** Ora si sceglie tra i contratti di commercio e turismo, industria, artigianato, servizi, sanità, sociale, cultura, agricoltura, più «Altro». Dove c'è una tabella ufficiale precisa (commercio, metalmeccanica industria) resta quella, con i livelli. Per gli altri vale la regola del settore e il livello è facoltativo: non cambia il calcolo.
+
+**Da dove vengono i contributi.** Commercio, turismo, pubblici esercizi e studi: 28,98% (INPS, circ. 117/2022; L. 88/1989 art. 49). Industria, artigianato e altri servizi: 25,62%, cioè solo le voci che paga ogni datore (pensione 23,81%, disoccupazione 1,61%, garanzia TFR 0,20%). Agricoltura: 21,66%. TFR 6,91% (art. 2120 c.c.), 1.720 ore l'anno (Reg. UE 2021/1060).
+
+**Limite dichiarato.** Il calcolo è prudente: mancano INAIL, cassa integrazione, malattia e fondi del contratto, quindi il costo vero è di solito più alto. Per alcuni settori (pubblici esercizi, pulizie, logistica, cooperative sociali…) il Ministero del Lavoro pubblica tabelle proprie: non sono ancora caricate.
+
+**I tipi di assunzione.**
+
+| Tipo | Come si conta |
+|---|---|
+| Tempo indeterminato | retribuzione + contributi + TFR |
+| Tempo determinato | in più il contributo addizionale 1,4% (L. 92/2012) |
+| Stagionale | senza l'1,4% |
+| Apprendistato | aliquota ridotta da scegliere: 3,11%, 4,61% o 11,61% |
+| Collaborazione (co.co.co.) | 23,35%, o 16% per chi ha già un'altra pensione; niente TFR (INPS, circ. 8/2026) |
+| Prestazione occasionale | il compenso |
+| Tirocinio | l'indennità |
+
+Chi ha la partita IVA o arriva da un'agenzia non è un dipendente: va tra le consulenze.
+
+**Le parole della pagina.** Dietro «Cosa significano questi campi» sono spiegati contratto, livello, retribuzione lorda, tempo sul progetto e mesi, con un esempio. «Tempo %» ora si chiama «Tempo sul progetto %».
+
+**Divisione ottimale.** Rispetta il tipo di assunzione: a parità di quota, chi costa meno di contributi ha una retribuzione lorda più alta.

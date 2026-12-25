@@ -49,3 +49,62 @@ def test_spento_non_carica_nulla(monkeypatch):
         conn.execute("DELETE FROM fonte_b_ccnl WHERE dataset_id IN (SELECT id FROM fonte_b_datasets WHERE code='COMMERCIO')")
         conn.execute("DELETE FROM fonte_b_datasets WHERE code='COMMERCIO'")
     assert cs.ensure("COMMERCIO") is None and "COMMERCIO" not in fonte_b.load().ccnl_codes()
+
+
+# ---------------------------------------------------------------------------- 25/12: ogni contratto e ogni tipo di assunzione si può inserire
+def _persona(tipo="PERMANENT", ccnl="PUBBLICI_ESERCIZI", livello="4", **altro):
+    from app.models.schemas import CostItemInput
+    base = {"item_id": "P1", "description": "Cameriere", "category": "PERSONNEL", "source_c_ref": "PREVISTO-DAL-CLIENTE", "contract_type": tipo,
+            "ral_eur": 20000, "fte_allocation": 1.0, "duration_months": 12}
+    if ccnl:
+        base.update(ccnl_code=ccnl, employee_level=livello)
+    return CostItemInput(**{**base, **altro})
+
+
+def _costi(monkeypatch, *persone):
+    from app.core import bandi, budget_service
+    from app.models.schemas import BudgetValidationRequest
+    monkeypatch.setenv("QUANTO_AUTO_FONTE_B", "1")
+    cs.ensure_all()
+    rules = {**bandi.get_bando_detail("NUOVA-SABATINI")["grant_rules"], "eligible_categories": None, "max_hourly_rate_personnel": None, "allowed_ateco_prefixes": []}
+    out = []
+    for p in persone:
+        out.append(budget_service.validate_budget(BudgetValidationRequest(project_id="P", grant_rules=rules, cost_items=[p])).items[0])
+    return out
+
+
+def test_tutti_i_contratti_si_scelgono_divisi_per_settore(monkeypatch):
+    monkeypatch.setenv("QUANTO_AUTO_FONTE_B", "1")
+    cs.ensure_all()
+    elenco = cs.contracts(fonte_b.load().ccnl_codes())
+    per_codice = {c["code"]: c for c in elenco}
+    assert {"COMMERCIO", "PUBBLICI_ESERCIZI", "ALBERGHI", "EDILIZIA", "METALMECCANICA_ARTIGIANA", "COOPERATIVE_SOCIALI", "AGRICOLTURA", "ALTRO"} <= set(per_codice)
+    assert cs.COLLABORATION not in per_codice                                    # la sceglie il tipo di assunzione
+    assert per_codice["PUBBLICI_ESERCIZI"]["levels"] == [] and "Bar" in per_codice["PUBBLICI_ESERCIZI"]["label"]
+    assert set(per_codice["COMMERCIO"]["levels"]) >= {"Quadro", "1", "7"}
+    assert [c["group"] for c in elenco] == sorted([c["group"] for c in elenco], key=[cs.SERVICES, cs.INDUSTRY, cs.CRAFTS, cs.OTHER_SERVICES, cs.OTHER, "Altre tabelle caricate"].index)
+    data = fonte_b.load()
+    assert data.ccnl("PUBBLICI_ESERCIZI", "6 Super") is not None                 # il livello scritto a mano vale: il calcolo è uguale per tutti
+    assert float(data.ccnl("AGRICOLTURA", "1").social_charges_pct) == 0.2166 and float(data.ccnl("EDILIZIA", "2").social_charges_pct) == 0.2562
+    assert float(data.param("fixed_term_surcharge_pct").value) == 0.014
+    assert cs.ensure_all() == []                                                 # la seconda volta non ricarica nulla
+    assert cs.recognize("CCNL Pubblici Esercizi e Ristorazione") == "PUBBLICI_ESERCIZI"
+    assert cs.recognize("CCNL Metalmeccanica artigiana") == "METALMECCANICA_ARTIGIANA"
+
+
+def test_ogni_tipo_di_assunzione_costa_quello_che_dice_la_norma(monkeypatch):
+    fisso, termine, stagione, apprendista, cococo, occasionale, tirocinio = _costi(
+        monkeypatch, _persona(), _persona("FIXED_TERM"), _persona("SEASONAL"), _persona("APPRENTICE", social_charges_actual_pct=0.0311),
+        _persona("COORDINATED", ccnl=None), _persona("OCCASIONAL", ccnl=None, ral_eur=4000), _persona("INTERNSHIP", ccnl=None, ral_eur=6000))
+    assert float(fisso.computed_cost_eur) == 27178.0                              # 20.000 + 28,98% + 6,91%
+    assert float(termine.computed_cost_eur) == 27458.0                            # + 1,4%
+    assert float(stagione.computed_cost_eur) == 27178.0                           # lo stagionale non paga l'addizionale
+    assert float(apprendista.computed_cost_eur) == 22004.0                        # 3,11% + 6,91%
+    assert float(cococo.computed_cost_eur) == 24670.0                             # 23,35%, niente TFR
+    assert float(occasionale.computed_cost_eur) == 4000.0 and float(tirocinio.computed_cost_eur) == 6000.0
+
+
+def test_una_cococo_non_usa_la_tabella_dei_dipendenti_e_l_apprendista_senza_aliquota_resta_sospeso(monkeypatch):
+    cococo, apprendista = _costi(monkeypatch, _persona("COORDINATED", ccnl="COMMERCIO", livello="1"), _persona("APPRENTICE"))
+    assert float(cococo.computed_cost_eur) == 24670.0
+    assert apprendista.status.value == "MISSING_DOCUMENTS"

@@ -257,6 +257,7 @@ export const TASKS = {
         a.begin('personale', `Nel bilancio il personale costa ${money(res.needs_personnel.amount_eur)}: il controllo vuole ogni persona a parte.`)
         const fl = await api.fields()
         const ccnl = fl.ccnl_levels || {}
+        const names = Object.fromEntries((fl.contracts || []).map((c) => [c.code, c.label]))
         const codes = Object.keys(ccnl)
         const items = []
         for (let n = 1; codes.length; n += 1) {
@@ -264,7 +265,7 @@ export const TASKS = {
             title: `Persona ${n} del progetto: ruolo e contratto`, intro: 'Scrivi il ruolo, non il nome: i dati personali non servono. Poi il contratto collettivo (CCNL) con cui è assunta.',
             fields: [
               { key: 'description', label: 'Ruolo nel progetto', kind: 'text', what: 'Cosa fa questa persona nel progetto.', why: 'Compare nel budget e nel controllo.', example: 'Sviluppatore software senior' },
-              { key: 'ccnl', label: 'Contratto collettivo (CCNL)', kind: 'select', options: codes.map((c) => ({ value: c, label: c.replace(/_/g, ' ').toLowerCase().replace(/^./, (m) => m.toUpperCase()) })),
+              { key: 'ccnl', label: 'Contratto collettivo (CCNL)', kind: 'select', options: codes.map((c) => ({ value: c, label: names[c] || c })),
                 what: 'Il contratto nazionale di lavoro applicato in azienda: fissa le tabelle di costo orario con cui controllo la voce.', why: 'Senza CCNL non posso calcolare il costo ammissibile della persona.', where: 'Sul contratto di assunzione o sulla busta paga (riga «CCNL applicato»).' },
               { key: 'doc', label: 'Documento che lo giustifica', kind: 'text', optional: true, what: 'Un riferimento al documento da cui viene il costo.', why: 'Il controllo #1 chiede che ogni costo abbia un documento: se manca la voce resta «in attesa».', where: 'Nome o numero della busta paga o del contratto.', example: 'Busta paga marzo 2026' },
             ],
@@ -273,16 +274,16 @@ export const TASKS = {
           if (!who) break
           const levels = ccnl[who.ccnl] || []
           const pay = await a.ask('personale', {
-            title: `Persona ${n}: livello, stipendio e impegno`, intro: `«${who.description}» · ${who.ccnl.replace(/_/g, ' ').toLowerCase()}.`,
+            title: `Persona ${n}: livello, stipendio e impegno`, intro: `«${who.description}» · ${names[who.ccnl] || who.ccnl}.`,
             fields: [
-              { key: 'level', label: 'Livello di inquadramento', kind: 'select', options: levels.map((l) => ({ value: l, label: `Livello ${l}` })), what: 'Il livello scritto sul contratto o sulla busta paga.', why: 'Ogni livello ha un costo orario di riferimento nelle tabelle del CCNL.', where: 'Busta paga, campo «Livello» o «Qualifica».' },
+              { key: 'level', label: 'Livello di inquadramento', ...(levels.length ? { kind: 'select', options: levels.map((l) => ({ value: l, label: `Livello ${l}` })) } : { kind: 'text', optional: true }), what: 'Il livello scritto sul contratto o sulla busta paga.', why: 'Ogni livello ha un costo orario di riferimento nelle tabelle del CCNL.', where: 'Busta paga, campo «Livello» o «Qualifica».' },
               { key: 'ral', label: 'RAL (stipendio annuo lordo)', kind: 'money', min: 1, what: 'Quanto guadagna la persona in un anno, lordo, prima delle tasse.', why: 'Il costo del progetto si calcola sulla RAL, confrontata con le tabelle del contratto.', where: 'Contratto di assunzione, oppure la busta paga: retribuzione lorda mensile × 13 o 14 mensilità.', example: '34000' },
               { key: 'fte', label: 'Quanto tempo dedica al progetto', kind: 'percent', default: 100, min: 1, max: 100, what: 'La percentuale del suo tempo di lavoro che passa sul progetto.', why: 'Si rimborsa solo la parte di tempo dedicata al progetto.', example: '50 se lavora metà tempo sul progetto' },
               { key: 'months', label: 'Per quanti mesi', kind: 'number', default: 12, min: 1, max: 36, step: 1, suffix: 'mesi', what: 'La durata in cui la persona lavora al progetto.', why: 'Il costo si calcola sui mesi effettivi.', example: '12' },
             ],
             submitLabel: 'Aggiungi questa persona',
           })
-          if (pay) items.push({ item_id: `P-ASS-${String(n).padStart(2, '0')}`, description: who.description, category: 'PERSONNEL', source_c_ref: who.doc || '', ccnl_code: who.ccnl, employee_level: pay.level, ral_eur: pay.ral, fte_allocation: pay.fte / 100, duration_months: Math.round(pay.months) })
+          if (pay) items.push({ item_id: `P-ASS-${String(n).padStart(2, '0')}`, description: who.description, category: 'PERSONNEL', source_c_ref: who.doc || '', ccnl_code: who.ccnl, employee_level: pay.level || 'UNICO', ral_eur: pay.ral, fte_allocation: pay.fte / 100, duration_months: Math.round(pay.months) })
           const more = await a.ask('personale', { title: items.length ? (items.length === 1 ? 'Aggiunta 1 persona' : `Aggiunte ${items.length} persone`) : 'Nessuna persona aggiunta', intro: 'Vuoi aggiungerne un’altra?', fields: [], submitLabel: 'Sì, aggiungine un’altra', skipLabel: 'No, ho finito' })
           if (!more) break
         }

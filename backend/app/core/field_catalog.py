@@ -46,7 +46,7 @@ FIELDS: List[Dict[str, Any]] = [
     _f("duration_months", "Durata (mesi)", "number", "Identificazione", ALL, (8, 18, 42), step="1"),
     _f("working_hours_override", "Ore annue (solo riduzione)", "number", "Personale", PERS, (3,), "Non può superare le ore del CCNL", step="1"),
     _f("employee_token", "Token lavoratore (opaco)", "text", "Personale", PERS, (8,), "Mai il nome: somma FTE per lavoratore"),
-    _f("contract_type", "Tipo di contratto", "select", "Personale", PERS, (12, 13), options=["PERMANENT", "FIXED_TERM", "APPRENTICE", "OCCASIONAL"]),
+    _f("contract_type", "Tipo di contratto", "select", "Personale", PERS, (12, 13), options=["PERMANENT", "FIXED_TERM", "SEASONAL", "APPRENTICE", "COORDINATED", "OCCASIONAL", "INTERNSHIP"]),
     _f("social_charges_actual_pct", "Contributi effettivi del datore (0-1)", "number", "Personale", PERS, (5,),
        "Per apprendisti e assunzioni con un esonero INPS: l'aliquota vera, dal prospetto paghe. Può solo ridurre quella di tabella", step="0.0001"),
     _f("superminimo_eur", "Superminimo incluso nella RAL (€)", "number", "Personale", PERS, (6,), step="0.01"),

@@ -76,7 +76,8 @@ class FonteBData:
     def ccnl(self, code: Optional[str], level: str, on: Optional[date] = None) -> Optional[CCNLParameters]:
         if not code:
             return None
-        return _pick(self._ccnl.get((code.upper(), str(level)), []), on or self.on)
+        # «*» = tabella con parametri uguali per tutti i livelli: vale qualunque livello scritto sul contratto
+        return _pick(self._ccnl.get((code.upper(), str(level)), []), on or self.on) or _pick(self._ccnl.get((code.upper(), "*"), []), on or self.on)
 
     def param(self, key: str, on: Optional[date] = None) -> Optional[Valued]:
         return _pick(self._params.get(key, []), on or self.on)

@@ -128,7 +128,7 @@ export default function FonteB() {
         {summary && (empty
           ? <p className="text-xs text-red-700 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />Nessuna tabella pubblicata: le voci di personale vengono respinte («tabella CCNL non disponibile») finché non ne carichi una. QUANTO non usa valori di ripiego.</p>
           : <p className="text-xs text-ink-2">{summary.counts.ccnl} contratti · {summary.counts.params} parametri · {summary.counts.amortization} categorie d’ammortamento · {summary.counts.benchmarks} benchmark (alla data {summary.on}).</p>)}
-        {summary && Object.keys(summary.ccnl).length > 0 && <p className="text-xs text-ink-2">CCNL: {Object.entries(summary.ccnl).map(([c, l]) => `${c} (livelli ${l.join(', ')})`).join(' · ')}</p>}
+        {summary && Object.keys(summary.ccnl).length > 0 && <p className="text-xs text-ink-2">CCNL: {Object.entries(summary.ccnl).map(([c, l]) => `${c} (livelli ${l.join(', ').replace('*', 'tutti')})`).join(' · ')}</p>}
       </div>
       {error && <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 text-xs">{error}</div>}
       <Upload kinds={kinds} onDone={load} />

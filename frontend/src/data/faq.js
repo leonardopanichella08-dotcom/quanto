@@ -277,7 +277,7 @@ export const FAQ = [
       ['Che cosa QUANTO non fa?', 'Non firma e non presenta la domanda al posto dello studio, non promette l’esito e non inventa dati che i documenti non contengono.'],
       ['Ci sono bandi che QUANTO non sa valutare in euro?', 'Sì: quelli i cui testi ufficiali non scrivono una percentuale o un importo. Restano senza importo e lo dicono.'],
       ['Le pagine dei bandi sono sempre leggibili?', 'Non tutte: le pagine costruite solo in JavaScript danno poco testo e i PDF scansionati non si leggono senza riconoscimento ottico. QUANTO lo segnala.'],
-      ['Le tabelle dei contratti collettivi ci sono tutte?', 'No: oggi sono pubblicati alcuni contratti (commercio, metalmeccanici, terzo settore). Per gli altri il controllo del costo orario resta in attesa.'],
+      ['Posso inserire qualsiasi contratto?', 'Sì. Si sceglie tra i contratti di commercio e turismo, industria, artigianato, servizi, sociale, sanità, cultura e agricoltura, più «Altro», e tra indeterminato, determinato, stagionale, apprendistato, collaborazione, occasionale e tirocinio. Per commercio e metalmeccanica industria ci sono le tabelle con i livelli; per gli altri si usano i soli contributi di legge, quindi il costo calcolato è prudente.'],
       ['Esistono statistiche di successo delle pratiche fatte con QUANTO?', 'Non ancora: nessuna pratica reale è stata presentata con QUANTO. Per questo non mostriamo tassi di successo.'],
       ['Come segnalo un errore o chiedo una funzione?', 'Dal giudizio di ogni bando («Il giudizio sbaglia») o scrivendo al team: ogni segnalazione viene letta e le correzioni arrivano con aggiornamenti frequenti.'],
     ],

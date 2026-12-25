@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from app.core import admission, bandi, budget_split, clients, company_profile as cp, expense_types, fonte_b, matching, new_business
+from app.core import admission, bandi, budget_split, ccnl_sources, clients, company_profile as cp, expense_types, fonte_b, matching, new_business
 
 # voce che il cliente capisce (le stesse di «Nuova impresa») → le righe di dettaglio che una domanda chiede di solito
 _ROWS: Dict[str, List[tuple]] = {
@@ -21,6 +21,21 @@ _ROWS: Dict[str, List[tuple]] = {
                  ("OH_PUBBLICITA", "Pubblicità e fiere"), ("OH_GENERALI", "Merci, materiali e altre spese")],
     "formazione": [("TRN_CORSI", "Corsi di formazione")],
 }
+# come si può avere una persona sul progetto. ``amount`` = come si chiama la sua cifra; ``fee`` = un compenso (niente contratto, contributi né TFR);
+# ``table`` = la tabella la decide il tipo di assunzione; ``rates`` = aliquota dell'azienda da scegliere, perché quella del contratto sarebbe troppo alta.
+HIRING: List[Dict[str, Any]] = [
+    {"key": "PERMANENT", "label": "Tempo indeterminato", "hint": ""},
+    {"key": "FIXED_TERM", "label": "Tempo determinato", "hint": "con scadenza; l’azienda paga l’1,4% di contributi in più."},
+    {"key": "SEASONAL", "label": "Stagionale", "hint": "per le attività stagionali riconosciute; a termine, senza l’1,4% in più."},
+    {"key": "APPRENTICE", "label": "Apprendistato", "hint": "contributi ridotti, con l’aliquota da scegliere.", "rate_required": True,
+     "rates": [{"value": 0.0311, "label": "3,11% · fino a 9 dipendenti, 1° anno"}, {"value": 0.0461, "label": "4,61% · fino a 9 dipendenti, 2° anno"},
+               {"value": 0.1161, "label": "11,61% · negli altri casi"}]},
+    {"key": "COORDINATED", "label": "Collaborazione (co.co.co.)", "hint": "gestione separata dell’INPS, senza TFR.", "table": ccnl_sources.COLLABORATION,
+     "rates": [{"value": 0.16, "label": "16% · ha già un’altra pensione o è pensionato"}], "default_rate": "23,35% · non ha un’altra pensione"},
+    {"key": "OCCASIONAL", "label": "Prestazione occasionale", "hint": "un compenso, senza contributi da dipendente né TFR.", "fee": True, "amount": "Compenso annuo"},
+    {"key": "INTERNSHIP", "label": "Tirocinio", "hint": "un’indennità, non uno stipendio. Non tutti i bandi la pagano.", "fee": True, "amount": "Indennità annua"},
+]
+
 _FORM = {"DITTA": "Ditta o professionista", "PERSONE": "Società di persone", "CAPITALI": "Società di capitali"}
 _AGE = {"U35": "meno di 35 anni", "U40": "da 35 a 39 anni", "OVER40": "40 anni o più"}
 
@@ -83,6 +98,8 @@ def form(owner: str, bando_id: str) -> Dict[str, Any]:
                        "allowed": voice["category"] in allowed, "rows": rows,
                        "needs_rate": bool(rules.get("equipment_depreciation_only")) and voice["category"] == "CAPITAL_ASSETS"})
     hires = answers.get("hires")
+    ccnl_sources.ensure_quietly()                               # le tabelle che mancano ci sono già alla prima apertura, senza aspettare il giro notturno
+    levels = fonte_b.load().ccnl_codes()
     return {
         "bando_id": bando_id, "bando_name": detail["name"],
         "mode": "PLAN" if to_found or not accounts else "ACCOUNTS", "to_found": to_found,
@@ -91,5 +108,6 @@ def form(owner: str, bando_id: str) -> Dict[str, Any]:
         "planned_total_eur": round(sum(float(v or 0) for v in spend.values()), 2) or None,
         "blocked": admission.blocked(owner, bando_id) or None,
         "activity": budget_split.chosen(owner, vals.get("ateco_code")), "activities": budget_split.options(),
-        "ccnl": fonte_b.load().ccnl_codes(),                   # contratti e livelli delle tabelle ufficiali: nessuno è già scelto
+        "contracts": ccnl_sources.contracts(levels),            # tutti i contratti, per settore: nessuno è già scelto
+        "hiring": HIRING,
     }

@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Loader2, PenLine, Plus, Split } from 'lucide-react'
 import AdmissionCheck from './AdmissionCheck'
 import NumberInput from './NumberInput'
+import { Info } from './ui'
 import { api } from '../lib/api'
 import { fmtEur, quanti } from '../lib/format'
 
 const SOURCE = 'PREVISTO-DAL-CLIENTE'
+const NO_LEVEL = 'UNICO'                // contratto con un solo parametro: il livello non cambia il calcolo, si scrive solo se si sa
 const rest = (g) => `MOD-${g.key.toUpperCase()}`
 const detail = (g, code) => `MOD-${g.key.toUpperCase()}-${code}`
 const isPerson = (it) => String(it.item_id).startsWith('MOD-P') && it.category === 'PERSONNEL'
@@ -15,29 +17,69 @@ const euro = (n) => fmtEur(n).replace(',00', '')
 /** Le spese che il cliente ha già indicato, come voci del budget. Una categoria che il bando non finanzia resta fuori (lo dice il modello), e le persone si scrivono una per una. */
 const planned = (ctx) => ctx.groups.filter((g) => g.allowed && g.planned_eur > 0 && g.category !== 'PERSONNEL').map((g) => restItem(g, Number(g.planned_eur)))
 
-function Person({ n, item, ccnl, onChange }) {
+function Person({ n, item, contracts, hiring, onChange }) {
   const set = (k, v) => onChange(n, k, v)
-  const levels = item?.ccnl_code ? ccnl[item.ccnl_code] || [] : []
-  const missing = item ? [!item.ccnl_code && 'contratto', !(item.ral_eur > 0) && 'retribuzione', !(item.fte_allocation > 0) && 'tempo', !(item.duration_months > 0) && 'mesi', item.ccnl_code && !item.employee_level && 'livello'].filter(Boolean) : []
+  const type = item?.contract_type || 'PERMANENT'
+  const h = hiring.find((x) => x.key === type) || hiring[0] || {}
+  const contract = contracts.find((c) => c.code === item?.ccnl_code)
+  const levels = contract?.levels || []
+  const own = !h.fee && !h.table                        // il contratto si sceglie solo per chi è assunto
+  const missing = item ? [own && !item.ccnl_code && 'contratto', own && item.ccnl_code && !item.employee_level && 'livello', h.rate_required && item.social_charges_actual_pct == null && 'aliquota',
+    !(item.ral_eur > 0) && (h.amount ? h.amount.toLowerCase() : 'retribuzione'), !(item.fte_allocation > 0) && 'tempo', !(item.duration_months > 0) && 'mesi'].filter(Boolean) : []
   const label = 'block text-[11px] text-mute mb-1'
   return (
     <div className="rounded-2xl bg-field border border-line p-3 space-y-2">
-      <div className="grid grid-cols-2 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.2fr)_6rem_5rem_4.5rem] gap-2">
-        <label><span className={label}>Persona {n}: che mansione</span><input className="field !py-1.5" value={item?.description === 'Persona da assumere' ? '' : item?.description || ''} placeholder="es. cuoco" onChange={(e) => set('description', e.target.value)} /></label>
-        <label><span className={label}>Retribuzione lorda annua</span><NumberInput className="field !py-1.5 text-right tabular-nums" placeholder="€" value={item?.ral_eur ?? ''} onChange={(e) => set('ral_eur', e.target.value === '' ? undefined : Number(e.target.value))} /></label>
-        <label><span className={label}>Contratto</span>
-          <select className="field !py-1.5" value={item?.ccnl_code || ''} onChange={(e) => set('ccnl_code', e.target.value || undefined)}>
-            <option value="">Scegli…</option>{Object.keys(ccnl).map((c) => <option key={c} value={c}>{c.replace(/_/g, ' ').toLowerCase()}</option>)}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-end">
+        <label className="col-span-2 md:col-span-1"><span className={label}>Persona {n}: che mansione</span><input className="field !py-1.5" value={item?.description === 'Persona da assumere' ? '' : item?.description || ''} placeholder="es. cuoco" onChange={(e) => set('description', e.target.value)} /></label>
+        <label className="col-span-2 md:col-span-1"><span className={label}>Tipo di assunzione</span>
+          <select className="field !py-1.5" value={type} onChange={(e) => set('contract_type', e.target.value)}>
+            {hiring.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select></label>
-        <label><span className={label}>Livello</span>
-          <select className="field !py-1.5" disabled={!levels.length} value={item?.employee_level || ''} onChange={(e) => set('employee_level', e.target.value || undefined)}>
-            <option value="">—</option>{levels.map((l) => <option key={l}>{l}</option>)}
-          </select></label>
-        <label><span className={label}>Tempo %</span><NumberInput min="1" max="100" className="field !py-1.5 text-right" value={item?.fte_allocation != null ? Math.round(item.fte_allocation * 100) : ''} onChange={(e) => { const v = Number(e.target.value); set('fte_allocation', e.target.value === '' || !(v > 0) || v > 100 ? undefined : v / 100) }} /></label>
+        {own && (
+          <label className="col-span-2 md:col-span-1"><span className={label}>Contratto (CCNL)</span>
+            <select className="field !py-1.5" value={item?.ccnl_code || ''} onChange={(e) => set('ccnl_code', e.target.value || undefined)}>
+              <option value="">Scegli…</option>
+              {[...new Set(contracts.map((c) => c.group))].map((g) => <optgroup key={g} label={g}>{contracts.filter((c) => c.group === g).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</optgroup>)}
+            </select></label>
+        )}
+        {own && (
+          <label><span className={label}>Livello{contract && !levels.length ? ' (facoltativo)' : ''}</span>
+            {contract && !levels.length
+              ? <input className="field !py-1.5" maxLength={30} placeholder="es. 4" value={item.employee_level === NO_LEVEL ? '' : item.employee_level || ''} onChange={(e) => set('employee_level', e.target.value.trim() ? e.target.value : NO_LEVEL)} />
+              : <select className="field !py-1.5" disabled={!levels.length} value={item?.employee_level || ''} onChange={(e) => set('employee_level', e.target.value || undefined)}>
+                  <option value="">—</option>{levels.map((l) => <option key={l}>{l}</option>)}
+                </select>}
+          </label>
+        )}
+        {h.rates && (
+          <label className="col-span-2"><span className={label}>Contributi a carico dell’azienda</span>
+            <select className="field !py-1.5" value={item?.social_charges_actual_pct ?? ''} onChange={(e) => set('social_charges_actual_pct', e.target.value === '' ? undefined : Number(e.target.value))}>
+              <option value="">{h.default_rate || 'Scegli l’aliquota…'}</option>{h.rates.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select></label>
+        )}
+        <label><span className={label}>{h.amount || 'Retribuzione lorda annua'}</span><NumberInput className="field !py-1.5 text-right tabular-nums" placeholder="€" value={item?.ral_eur ?? ''} onChange={(e) => set('ral_eur', e.target.value === '' ? undefined : Number(e.target.value))} /></label>
+        <label><span className={label}>Tempo sul progetto %</span><NumberInput min="1" max="100" className="field !py-1.5 text-right" value={item?.fte_allocation != null ? Math.round(item.fte_allocation * 100) : ''} onChange={(e) => { const v = Number(e.target.value); set('fte_allocation', e.target.value === '' || !(v > 0) || v > 100 ? undefined : v / 100) }} /></label>
         <label><span className={label}>Mesi</span><NumberInput min="1" max="36" decimals={0} className="field !py-1.5 text-right" value={item?.duration_months ?? ''} onChange={(e) => { const v = Math.round(Number(e.target.value)); set('duration_months', e.target.value === '' || !(v > 0) || v > 36 ? undefined : v) }} /></label>
       </div>
+      {h.hint && <p className="text-[11px] text-mute">{h.label}: {h.hint}</p>}
       {missing.length > 0 && <p className="text-[11px] text-amber-700">Per contarla manca: {missing.join(', ')}.</p>}
     </div>
+  )
+}
+
+/** Le parole della riga di una persona, spiegate: stanno dietro una «i» per non riempire la pagina. */
+function PeopleHelp() {
+  return (
+    <Info label="Cosa significano questi campi">
+      <p><strong>Tipo di assunzione</strong>: come lavora con l’impresa. Cambia i contributi: il tempo determinato costa un po’ di più, l’apprendistato molto meno; occasionale e tirocinio sono un compenso, senza contributi né TFR.</p>
+      <p><strong>Contratto (CCNL)</strong>: il contratto nazionale del settore (bar e ristoranti, negozi, metalmeccanici…). Stabilisce paga minima, orari e livelli. Si legge sulla lettera di assunzione o sulla busta paga; se l’impresa deve ancora aprire lo indica il consulente del lavoro.</p>
+      <p><strong>Livello</strong>: il gradino della persona dentro il contratto, in base a mansioni ed esperienza. Decide la paga minima. Ogni contratto ha i suoi: nel commercio, per esempio, il 1° è alto e il 7° è quello di ingresso.</p>
+      <p><strong>Retribuzione lorda annua</strong>: quanto prende in un anno prima delle tasse, tredicesima e quattordicesima comprese. Contributi e TFR non vanno sommati: li aggiunge il programma.</p>
+      <p><strong>Tempo sul progetto %</strong>: quanta parte del suo lavoro va al progetto finanziato. 100 vuol dire tutto, 50 metà (un part-time, o mezza giornata sul progetto).</p>
+      <p><strong>Mesi</strong>: per quanti mesi lavora al progetto.</p>
+      <p>Esempio: 20.000 € di retribuzione nel commercio diventano 27.178 € l’anno con contributi (28,98%) e TFR (6,91%). Al 50% per 6 mesi contano 6.794,50 €.</p>
+      <p>Il calcolo è prudente: usa i contributi di legge, senza INAIL e fondi del contratto, quindi il costo vero è di solito più alto. Chi ha la partita IVA o arriva da un’agenzia non è un dipendente: va scritto tra le consulenze.</p>
+    </Info>
   )
 }
 
@@ -119,9 +161,20 @@ export default function BudgetForm({ bando, items, onItemsChange, onContext, onF
     const id = `MOD-P${n}`
     const next = { ...(byId[id] || { item_id: id, description: 'Persona da assumere', category: 'PERSONNEL', source_c_ref: SOURCE }), [key]: value }
     if (key === 'description') next.description = value || 'Persona da assumere'
-    if (key === 'ccnl_code') delete next.employee_level                 // il livello di un altro contratto non vale
+    if (key === 'ccnl_code') {                                          // il livello di un altro contratto non vale
+      delete next.employee_level
+      if (value && !(ctx.contracts.find((c) => c.code === value)?.levels || []).length) next.employee_level = NO_LEVEL
+    }
+    if (key === 'contract_type') {                                      // cambia il tipo: contratto e aliquota di prima non valgono più per forza
+      const h = ctx.hiring.find((x) => x.key === value) || {}
+      const before = ctx.hiring.find((x) => x.key === byId[id]?.contract_type) || {}
+      delete next.social_charges_actual_pct
+      if (h.fee || h.table || before.table) { delete next.ccnl_code; delete next.employee_level }
+      if (h.table) { next.ccnl_code = h.table; next.employee_level = NO_LEVEL }
+    }
+    if (!next.contract_type) next.contract_type = 'PERMANENT'           // è quello che la pagina mostra: si manda ciò che si vede
     for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]
-    const empty = next.description === 'Persona da assumere' && !['ral_eur', 'ccnl_code', 'fte_allocation', 'duration_months'].some((k) => next[k] != null)
+    const empty = next.description === 'Persona da assumere' && next.contract_type === 'PERMANENT' && !['ral_eur', 'ccnl_code', 'fte_allocation', 'duration_months'].some((k) => next[k] != null)
     const i = items.findIndex((x) => x.item_id === id)
     onItemsChange(empty ? items.filter((x) => x.item_id !== id) : i < 0 ? [...items, next] : items.map((x, k) => (k === i ? next : x)))
   }
@@ -187,7 +240,8 @@ export default function BudgetForm({ bando, items, onItemsChange, onContext, onF
                         <span className="text-xs text-mute">{[ctx.hires ? quanti(ctx.hires, 'persona prevista', 'persone previste') : null, g.planned_eur ? `${euro(g.planned_eur)} nel primo anno` : null].filter(Boolean).join(' · ')}</span></div>
                       {!g.allowed ? <p className="text-xs text-ink-2">Questo bando non finanzia il personale: resta a carico del cliente.</p> : (
                         <>
-                          {Array.from({ length: slots }, (_, k) => <Person key={k + 1} n={k + 1} item={byId[`MOD-P${k + 1}`]} ccnl={ctx.ccnl} onChange={writePerson} />)}
+                          <PeopleHelp />
+                          {Array.from({ length: slots }, (_, k) => <Person key={k + 1} n={k + 1} item={byId[`MOD-P${k + 1}`]} contracts={ctx.contracts} hiring={ctx.hiring} onChange={writePerson} />)}
                           <button className="btn !py-1" onClick={() => setExtra((x) => (slots === 0 ? 1 : x + 1))}><Plus className="w-3 h-3" />Aggiungi una persona</button>
                         </>
                       )}

@@ -221,7 +221,7 @@ def test_le_persone_si_dividono_solo_con_il_contratto_e_non_superano_la_stima():
     from app.models.schemas import BudgetValidationRequest
     cid = _nuova("Con persone", spend={"persone": 60000, "attrezzature": 40000})
     senza = _dividi(cid).json()
-    assert not [i for i in senza["items"] if i["item_id"].startswith("MOD-P")] and any("Scegli contratto e livello" in n for n in senza["notes"])
+    assert not [i for i in senza["items"] if i["item_id"].startswith("MOD-P")] and any("Completa il contratto" in n for n in senza["notes"])
     codes = fonte_b.load().ccnl_codes()
     ccnl, level = next((c, ls[0]) for c, ls in codes.items() if ls)
     persone = [{"item_id": f"MOD-P{n}", "description": "Persona da assumere", "category": "PERSONNEL", "source_c_ref": "PREVISTO-DAL-CLIENTE", "ccnl_code": ccnl, "employee_level": level} for n in (1, 2)]
@@ -243,3 +243,22 @@ def test_un_bando_bloccato_non_ha_una_divisione():
     r = _dividi(cid, "NUOVA-SABATINI")
     assert r.status_code == 400 and r.json()["detail"]
     assert _dividi(cid, "NON-ESISTE").status_code == 404
+
+
+def test_la_divisione_rispetta_il_tipo_di_assunzione(monkeypatch):
+    """Tre persone diverse, stessa quota a testa: chi costa meno di contributi ha una retribuzione più alta."""
+    from app.core import ccnl_sources
+    monkeypatch.setenv("QUANTO_AUTO_FONTE_B", "1")
+    ccnl_sources.ensure_all()
+    cid = _nuova("Tre tipi", spend={"persone": 60000, "attrezzature": 40000})
+    base = {"description": "Persona da assumere", "category": "PERSONNEL", "source_c_ref": "PREVISTO-DAL-CLIENTE"}
+    persone = [{**base, "item_id": "MOD-P1", "contract_type": "PERMANENT", "ccnl_code": "PUBBLICI_ESERCIZI", "employee_level": "UNICO"},
+               {**base, "item_id": "MOD-P2", "contract_type": "APPRENTICE", "ccnl_code": "PUBBLICI_ESERCIZI", "employee_level": "6", "social_charges_actual_pct": 0.0311},
+               {**base, "item_id": "MOD-P3", "contract_type": "INTERNSHIP"}]
+    out = _dividi(cid, items=persone).json()
+    ral = {i["item_id"]: i["ral_eur"] for i in out["items"] if i["item_id"].startswith("MOD-P")}
+    assert ral["MOD-P3"] == 20000.0 and ral["MOD-P1"] < ral["MOD-P2"] < ral["MOD-P3"], ral
+    assert ral["MOD-P1"] == 14710.0 and ral["MOD-P2"] == 18170.0, ral
+    modello = _modello(cid, "CAT-APRE")
+    assert {h["key"] for h in modello["hiring"]} >= {"PERMANENT", "FIXED_TERM", "SEASONAL", "APPRENTICE", "COORDINATED", "OCCASIONAL", "INTERNSHIP"}
+    assert any(c["code"] == "PUBBLICI_ESERCIZI" for c in modello["contracts"])
