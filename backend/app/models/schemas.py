@@ -100,6 +100,7 @@ class CostItemInput(BaseModel):
     description: str = Field(..., max_length=200, examples=["Project Manager Junior"])
     category: CostCategory = Field(..., examples=[CostCategory.PERSONNEL])
     source_c_ref: str = Field(..., description="Riferimento al documento contabile (Fonte C)", examples=["DOC-PAYROLL-2026-08"])
+    planned: bool = Field(default=False, description="Spesa prevista, non ancora sostenuta: CUP, fase di rendicontazione e ripartizione utenze si chiedono quando si spende")
 
     # --- PERSONNEL (CCNL)
     ccnl_code: Optional[str] = Field(default=None, max_length=40, description="Sigla del CCNL (deve esistere in Fonte B: nessun contratto è assunto per default)")
@@ -333,6 +334,7 @@ class CostItemValidated(BaseModel):
     hourly_rate_cap: float = Field(..., description="Tetto orario del bando (€/ora); 0 se non applicabile")
     rejection_reason: Optional[str] = None
     applied_rules: List[str]
+    later: List[str] = Field(default_factory=list, description="Cose da fare quando la spesa si sostiene (solo spese previste): non fermano la riga")
     criteria_checked: List[int] = Field(default_factory=list, description="Criteri (1-60) realmente eseguiti sulla riga")
     criteria_failed: List[int] = Field(default_factory=list)
     criteria_not_evaluated: List[int] = Field(default_factory=list, description="Criteri applicabili ma non eseguiti per dati o regole di bando mancanti")

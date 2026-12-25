@@ -346,6 +346,8 @@ Il dato che manca, con la ragione («regione della sede: serve a escludere i ban
 
 **Come diventa un agente [FATTO].** In cima ha la striscia a tre righe: **ho fatto** («ho preparato 5 budget dal piano»), **ho trovato** («12 voci ammesse su 14, 2 ridotte; verificati insieme: nessun conflitto»), **mi serve da te** («1 voce aspetta il CUP»), e un solo pulsante che cambia col momento: *Vai ai bandi* → *Controlla il budget* → *Confronta con chi ha già vinto*. Non cambia nessuna regola di calcolo.
 
+**Dal 24 dicembre 2026 [FATTO].** La pagina Budget legge ciò che il cliente ha già detto (regione, ATECO, età, persone, spese previste) e offre un modello da compilare (`budget_form.py`). A chi deve ancora aprire non chiede bilanci. Una spesa **prevista** non viene sospesa perché mancano CUP, fase di rendicontazione o criterio di ripartizione: compaiono in «Quando spendi».
+
 ---
 
 ## 4. Agente Confronto

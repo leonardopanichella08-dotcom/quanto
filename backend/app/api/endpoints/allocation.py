@@ -51,7 +51,7 @@ def _not_for_client(request: AllocationOptimizationRequest, scope: str) -> list:
     bando_of = {f["fund_id"]: f.get("bando_id") for f in funds.list_funds()}
     keep, why = [], []
     for line in request.available_funding_lines:
-        no = admission.refusal(scope, bando_of.get(line.fund_id) or line.fund_id)
+        no = admission.refusal(scope, bando_of.get(line.fund_id) or line.fund_id, project=False)
         (why if no else keep).append(no or line)
     if why and not keep:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=" ".join(why) + " Nessun altro bando da mettere nel piano.")

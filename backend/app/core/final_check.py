@@ -25,6 +25,24 @@ def _unread(f: Dict[str, Any], url: Optional[str], live: bool) -> bool:
     return live and open_check.live_enabled() and bool(url) and not f.get("reached") and not f.get("recent")
 
 
+def proven_open(checks: List[Dict[str, Any]], facts: Dict[str, Any]) -> None:
+    """La pagina ufficiale letta da poco, senza segni di chiusura e con una data o uno sportello scritti, prova che il bando è aperto.
+    La stessa regola vale nella ricerca e nella verifica prima del budget: le due pagine non si possono contraddire."""
+    if facts.get("closed_on") or not (facts.get("reached") or facts.get("recent")):
+        return
+    if facts.get("closes"):
+        why = f"Aperto: la pagina ufficiale scrive la scadenza del {open_check.it_date(facts['closes'])}."
+    elif facts.get("opens"):
+        why = f"La pagina ufficiale scrive che le domande partono il {open_check.it_date(facts['opens'])}."
+    elif facts.get("first_come"):
+        why = "Aperto secondo la pagina ufficiale: le domande si esaminano in ordine di arrivo."
+    else:
+        return
+    for c in checks:
+        if c["id"] == "availability" and c["result"] == "UNKNOWN":
+            c.update(result="OK", detail=why)
+
+
 def fit_of(checks: List[Dict[str, Any]], measurable: bool) -> str:
     """ADATTO solo con la prova: nessuna smentita, nulla in sospeso, e chi può chiederla scritto dall'ente (controllo «who»). Le spese ammesse da sole non provano niente."""
     if any(c["result"] == "FAIL" for c in checks):
@@ -53,14 +71,11 @@ def apply(res: Dict[str, Any], profile: Dict[str, Any], live: bool = True) -> Di
     for r in alive:
         f = facts.get(r["bando_id"], {})
         checks = r["checks"]
+        proven_open(checks, f)
         if f.get("closed_on"):
             first = next((c for c in checks if c["id"] == "availability"), None)
             closed = {"id": "availability", "label": "Apertura", "decisive": True, "result": "FAIL", "detail": f.get("closed_why") or "Il bando è chiuso."}
             checks[:] = [closed] + [c for c in checks if c is not first]
-        elif f.get("reached") and (f.get("closes") or f.get("first_come")):                     # letta adesso, senza segni di chiusura e con una data o uno sportello scritti
-            for c in checks:
-                if c["id"] == "availability" and c["result"] == "UNKNOWN":
-                    c.update(result="OK", detail="Aperto secondo la pagina ufficiale, riletta ora.")
         elif _unread(f, r.get("url"), live):
             checks.insert(0, {"id": "unread", "label": "Lettura della pagina ufficiale", "decisive": True, "result": "FAIL", "detail": _UNREAD})
         if opening:

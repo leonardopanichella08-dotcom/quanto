@@ -6,6 +6,7 @@ import ItemTemplatePicker from './ItemTemplatePicker'
 import CriteriaHeatmap, { heatmapData } from './CriteriaHeatmap'
 import Documents from './Documents'
 import TemplateFromProfile from './TemplateFromProfile'
+import BudgetForm from './BudgetForm'
 import WorkPackages from './WorkPackages'
 import Guide from './Guide'
 import AgentBar from './AgentBar'
@@ -20,13 +21,6 @@ import { BANDO_STATUS_STYLE, bandoStatus, CATEGORY_LABEL, CATEGORY_ORDER, STATUS
 
 const ITEM_STATUS_DOT = { APPROVED: '#10b981', CAP_EXCEEDED_ADJUSTED: '#f59e0b', REJECTED: '#ef4444', MISSING_DOCUMENTS: '#8a9aa6' }
 
-const NEW_ITEM = {
-  PERSONNEL: { ccnl_code: 'COMMERCIO', employee_level: '3', ral_eur: 30000, fte_allocation: 0.5, duration_months: 12 },
-  CAPITAL_ASSETS: { amount_eur: 10000, asset_nature: 'HARDWARE' },
-  CONSULTING: { amount_eur: 10000 },
-  OVERHEAD: { amount_eur: 5000 },
-  TRAINING: { amount_eur: 5000 },
-}
 const OUTCOME_STYLE = { PASS: 'text-emerald-700', ADJUSTED: 'text-amber-700', REJECTED: 'text-red-700', SUSPENDED: 'text-ink' }
 const OUTCOME_LABEL = { PASS: 'superato', ADJUSTED: 'ridotto', REJECTED: 'respinto', SUSPENDED: 'in attesa di documento' }
 
@@ -98,6 +92,7 @@ function Inspector({ item, steps }) {
           <div><p className="text-sm font-medium">Perché</p><p className="text-[13px] leading-relaxed mt-0.5">{item.rejection_reason}</p></div>
         </div>
       )}
+      {item.later?.length > 0 && <p className="text-[13px] text-ink-2"><strong className="text-ink font-medium">Quando spendi:</strong> {item.later.join(' · ')}.</p>}
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <div className="space-y-4 min-w-0">
           <Block title="Da dove vengono i dati" hint="fontea">
@@ -148,9 +143,10 @@ function Inspector({ item, steps }) {
 export default function BudgetCanvas({
   bandi, bando, request, fields, validation, loading, error, busy, importInfo, criteriaTitles,
   onSelectBando, onProjectId, onItemsChange, onImport, onValidate, onRegister, onExport, onApply, onOpenLab, onDismissImport, onGoBandi,
-  onUsePayslip, onUseBalance, onUseDraft, onUseTemplate, onGoProfile, templateOpen, incompleteItems = [], notice, onDismissNotice, budgetSet, onSwitchBudget, onCloseBudgetSet,
+  onUsePayslip, onUseBalance, onUseDraft, onUseTemplate, onGoProfile, templateOpen, incompleteItems = [], notice, onDismissNotice, budgetSet, onSwitchBudget, onCloseBudgetSet, onWrite, active,
 }) {
   const nav = useNav()
+  const [client, setClient] = useState(null)               // chi è il cliente per questo budget: parte dalle spese previste o dai conti dell'azienda
   const [selectedId, setSelectedId] = useState(null)
   const [delivery, setDelivery] = useState(null)             // quanto costa consegnare questo budget (esportare o registrare): 1 token, oppure già incluso
   const [panel, setPanel] = useState('inspect')
@@ -177,7 +173,7 @@ export default function BudgetCanvas({
   const nextId = () => { let n = items.length + 1; while (items.some((i) => i.item_id === `NEW-${String(n).padStart(3, '0')}`)) n += 1; return `NEW-${String(n).padStart(3, '0')}` }
 
   const addFromTemplate = (t) => {
-    const item = { item_id: nextId(), description: t.label, category: t.category, source_c_ref: '', ...NEW_ITEM[t.category], ...t.defaults }
+    const item = { item_id: nextId(), description: t.label, category: t.category, source_c_ref: client?.mode === 'PLAN' ? 'PREVISTO-DAL-CLIENTE' : '', planned: true, ...t.defaults }
     onItemsChange([...items, item]); setAddOpen(false); openItem(item.item_id, 'edit')
   }
   const update = (item) => { onItemsChange(items.map((i) => (i.item_id === selectedId ? item : i))); setSelectedId(item.item_id) }
@@ -222,7 +218,7 @@ export default function BudgetCanvas({
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1">
               <h3 className="text-xl font-semibold tracking-tight break-words">{selectedInput.description || selectedInput.item_id}</h3>
-              <p className="text-xs text-mute mt-1">{CATEGORY_LABEL[selectedInput.category]}{!selectedInput.item_id.startsWith('TPL-') && <> · <span className="font-mono">{selectedInput.item_id}</span></>}</p>
+              <p className="text-xs text-mute mt-1">{CATEGORY_LABEL[selectedInput.category]}{!/^(TPL|MOD)-/.test(selectedInput.item_id) && <> · <span className="font-mono">{selectedInput.item_id}</span></>}</p>
             </div>
             {r && <span className={`px-2.5 py-1 text-xs font-medium rounded-full border shrink-0 ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>}
           </div>
@@ -252,12 +248,13 @@ export default function BudgetCanvas({
   const nNo = statusCount.REJECTED || 0
   const nWait = statusCount.MISSING_DOCUMENTS || 0
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+  const waitingWhy = nWait > 0 ? [...new Set(validation.items.filter((i) => i.status === 'MISSING_DOCUMENTS').map((i) => i.rejection_reason).filter(Boolean))] : []      // il motivo vero, non un esempio di documento
   const needs = [
     !bando && 'Scegli il bando su cui lavorare: senza le sue regole non posso controllare nulla.',
     bando?.access?.budget === false && 'Scegli un bando con un budget: questa è un’agevolazione e non ne ha uno.',
     bando && !validation && items.length > 0 && 'Il budget non è ancora stato controllato con i 60 criteri.',
     incompleteItems.length > 0 && `${plural(incompleteItems.length, 'voce è incompleta', 'voci sono incomplete')}: manca un dato per controllarle.`,
-    nWait > 0 && `${plural(nWait, 'voce aspetta', 'voci aspettano')} un documento (per esempio il CUP o la busta paga).`,
+    nWait > 0 && `${plural(nWait, 'voce è in attesa', 'voci sono in attesa')}${waitingWhy.length ? `: ${waitingWhy.slice(0, 2).join(' · ').replace(/[.\s]+$/, '')}` : ''}.`,
     nNo > 0 && `${plural(nNo, 'voce è respinta', 'voci sono respinte')}: guarda il motivo e correggi.`,
   ].filter(Boolean)
   // barra del bando: la stessa nella pagina normale e in quella di un'agevolazione senza budget
@@ -343,10 +340,14 @@ export default function BudgetCanvas({
         </div>
       )}
 
-      {bando && <TemplateFromProfile key={`${bando.bando_id}-${templateOpen ? 'o' : 'c'}`} bando={bando} onApply={onUseTemplate} onGoProfile={onGoProfile} startOpen={!!templateOpen} />}
+      {bando && <BudgetForm key={`${bando.bando_id}-form`} bando={bando} items={items} onItemsChange={onItemsChange} onContext={setClient} active={active} onWrite={onWrite}
+        onFix={(answered) => (answered ? nav.go('nuova') : onGoProfile({ to: 'azienda' }))} />}
+
+      {/* la bozza dai conti dell'azienda solo per chi i conti li ha: chi deve ancora aprire non ha un bilancio da caricare */}
+      {bando && client?.mode === 'ACCOUNTS' && <TemplateFromProfile key={`${bando.bando_id}-${templateOpen ? 'o' : 'c'}`} bando={bando} onApply={onUseTemplate} onGoProfile={onGoProfile} startOpen={!!templateOpen} />}
 
       {/* documenti a supporto: buste paga, bilanci, F24, bozze di candidatura — funzione secondaria, non serve un bando */}
-      <div ref={docsRef} className="card">
+      {!(bando ? client?.to_found : nav.fresh) && <div ref={docsRef} className="card">
         <button onClick={() => setDocsOpen(!docsOpen)} aria-expanded={docsOpen} className="w-full flex items-center gap-3 px-6 py-4 text-left">
           <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-tight">Documenti a supporto</span><span className="block text-sm text-ink-2 mt-0.5">Buste paga, conti dell’anno, F24, bozze di candidatura</span></span>
           <ChevronDown className={`w-4 h-4 text-mute shrink-0 transition ${docsOpen ? 'rotate-180' : ''}`} />
@@ -356,7 +357,7 @@ export default function BudgetCanvas({
             <Documents onUsePayslip={onUsePayslip} onUseBalance={onUseBalance} onUseDraft={onUseDraft} />
           </div>
         )}
-      </div>
+      </div>}
 
       {bando && (
         <>
@@ -386,7 +387,7 @@ export default function BudgetCanvas({
           )}
           {incompleteItems.length > 0 && (
             <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 text-xs text-amber-800 leading-relaxed">
-              <span className="font-semibold">{incompleteItems.length} {incompleteItems.length === 1 ? 'voce di personale non è' : 'voci di personale non sono'} nel controllo</span>: mancano RAL, quota di tempo e durata ({incompleteItems.map((i) => i.description || i.item_id).join('; ')}). Aprile e completale: il resto del budget si controlla intanto.
+              <span className="font-semibold">{incompleteItems.length} {incompleteItems.length === 1 ? 'voce non è' : 'voci non sono'} nel controllo</span>: manca l’importo oppure, per le persone, retribuzione, tempo, mesi o livello ({incompleteItems.map((i) => i.description || i.item_id).join('; ')}). Aprile e completale: il resto del budget si controlla intanto.
             </div>
           )}
           {importInfo && (
@@ -425,7 +426,7 @@ export default function BudgetCanvas({
           {/* le voci: un tocco apre la scheda della voce */}
           <div className="card p-6 space-y-5">
             <div className="flex items-center justify-between gap-3"><span className="text-[15px] font-semibold tracking-tight">Le voci del budget</span>{validation && <span className="text-xs text-mute">tocca una voce per vedere i controlli o modificarla</span>}</div>
-            {items.length === 0 && <p className="text-sm text-mute text-center py-8">Nessuna voce. Parti dalla bozza del tuo profilo, importa un Excel o aggiungi una voce.</p>}
+            {items.length === 0 && <p className="text-sm text-mute text-center py-8">{client?.mode === 'PLAN' ? 'Nessuna voce. Scrivi gli importi nel modello qui sopra, importa un Excel o aggiungi una voce.' : 'Nessuna voce. Parti dalla bozza del tuo profilo, importa un Excel o aggiungi una voce.'}</p>}
             {groups.map(([cat, list]) => (
               <div key={cat} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs text-mute font-medium px-1">
@@ -439,7 +440,7 @@ export default function BudgetCanvas({
                       className="w-full text-left px-4 py-3 bg-tint hover:bg-tint-2 rounded-2xl flex items-center gap-3 transition">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-ink truncate" title={it.description}>{bando?.name ? it.description.replace(/ — parte finanziata da .*$/, '') : it.description}</p>
-                        <p className="text-[11px] text-mute font-mono truncate">{it.item_id.startsWith('TPL-') ? '' : it.item_id}{r && r.criteria_failed.length ? ` · non superati: ${r.criteria_failed.map((c) => `#${c}`).join(' ')}` : ''}</p>
+                        <p className="text-[11px] text-mute font-mono truncate">{/^(TPL|MOD)-/.test(it.item_id) ? '' : it.item_id}{r && r.criteria_failed.length ? ` · non superati: ${r.criteria_failed.map((c) => `#${c}`).join(' ')}` : ''}</p>
                       </div>
                       {r && <span className={`tag shrink-0 ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>}
                       <div className="text-right shrink-0 w-24">

@@ -549,13 +549,15 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
         raise cp.ProfileError(f"«{detail['name']}» è un'agevolazione che non chiede un budget di spese" + (f": si calcola {funding_modes.su(access['base'])}." if access.get("base") else ".")
                               + " Non c'è nulla da compilare: la trovi nel piano dell'Allocazione.")
     from app.core import admission
-    no = admission.blocked(owner, bando_id)              # un requisito smentito: la domanda non si può inviare, il budget sarebbe lavoro buttato
+    no = admission.blocked(owner, bando_id, project=False)              # un requisito smentito: la domanda non si può inviare, il budget sarebbe lavoro buttato
     if no:
         raise cp.ProfileError(f"Il cliente non può chiedere «{detail['name']}»: {no} Il budget non si prepara.")
     rules = _rules(detail)
     fin = cp._load_financials(owner)
     years = [y for y in sorted(fin) if any(fin[y][0].get(cp.FIN_KEY[c]) is not None for c in CATEGORIES)]
     if not years:
+        if cp.profile_values(owner).get("company_status") == "DA_COSTITUIRE":
+            raise cp.ProfileError("Il cliente deve ancora aprire: non ha bilanci da cui partire. Compila il budget dalle spese che prevede.")
         raise cp.ProfileError("Mancano i dati di bilancio: carica un bilancio nel profilo o inserisci i costi dell'ultimo esercizio")
     base_year = years[-1]
     target = year or _project_year(rules, base_year)
@@ -589,7 +591,7 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
         ref = f"DOC-FC-{src['document_id']}" if src.get("document_id") else f"PROFILO-{plan['base_year']}"
         note = f" · ridotta al {ratio * 100:.0f}% per il tetto del bando" if ratio < 1 else ""
         item = {"item_id": f"TPL-{n:02d}", "description": f"{r['label']} — {r['detail']}, quota progetto {numeri.cifra(scale_pct)}%{note}"[:200], "category": r["category"], "expense_type": r["code"],
-                "amount_eur": amount, "source_c_ref": ref}
+                "amount_eur": amount, "source_c_ref": ref, "planned": True}
         if spec["subtype"]:
             item["expense_subtype"] = spec["subtype"]
         if spec["asset_nature"] and r["category"] == "CAPITAL_ASSETS":
@@ -627,7 +629,7 @@ def budget_template(owner: str, bando_id: str, scale_pct: float, fit: bool = Tru
             src = p["sources"][0]
             ral = p["ral_eur"] if p["ral_eur"] is not None else p["payslip_ral_eur"]
             item = {"item_id": f"TPL-P{k:02d}", "description": f"{p.get('role') or 'Persona'} ({p.get('ref') or p['token'][:8]}) — quota progetto {numeri.cifra(scale_pct)}% del tempo di lavoro"[:200], "category": "PERSONNEL",
-                    "source_c_ref": f"DOC-FC-{src['id']}", "employee_token": p["token"], "ral_eur": ral, "fte_allocation": fte, "duration_months": 12}
+                    "source_c_ref": f"DOC-FC-{src['id']}", "employee_token": p["token"], "ral_eur": ral, "fte_allocation": fte, "duration_months": 12, "planned": True}
             if p.get("level"):
                 item["employee_level"] = str(p["level"])
             if p.get("ccnl_code"):

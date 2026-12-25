@@ -10,6 +10,13 @@ quando hai finito sposta la riga nel «Diario» (in cima, la più recente prima)
 
 ## Diario
 
+### 2026-12-24 · è davvero un requisito?, budget senza richiedere due volte, spese previste senza documenti futuri
+- `requirement_kind.py` riconosce preferenze, vantaggi ad altri, procedura, «dopo», spese; esempi in `tests/dati/frasi_requisiti.tsv` (ogni falso requisito trovato va lì).
+- Pagina Budget: `budget_form.py`, `GET /budget/form`, `components/BudgetForm.jsx`. La verifica legge le stesse risposte della ricerca (`new_business.plan_facts`).
+- Motore: campo `planned`; per una spesa prevista CUP, milestone e utenze diventano «Quando spendi» (`later`), non sospendono la riga.
+- Test: `tests/test_budget_modello.py`, `tests/test_frasi_requisiti.py`. Manuale, capitolo 44.
+- Campagna di 3.000 clienti simulati: per chi ha i bilanci la verifica ora giudica il progetto descritto nella ricerca (`admission.checks_for(project=…)`); il piano dell'Allocazione resta sui bilanci (`project=False`).
+
 ### 2026-12-23 · gruppi alternativi, cinema = cultura, il «No» toglie il bando
 - `eligibility.alternatives` / `judge` per gruppo; `catalog_meta.sector_fit` (cinema e libri sono anche Cultura); `admission.answered` + `new_business.as_of_today(saved, scope)`; LOGIC=5.
 - Test: `tests/test_gruppi_alternativi.py` e mirati. Manuale, capitolo 43.

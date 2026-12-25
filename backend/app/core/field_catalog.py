@@ -106,6 +106,7 @@ FIELDS: List[Dict[str, Any]] = [
     _f("allocation_method", "Criterio di ripartizione utenze", "text", "Spese generali", OVER, (43,)),
     _f("project_related", "Finalizzata al progetto", "bool", "Spese generali", OVER, (44,)),
     # --- tracciabilità e cumulo
+    _f("planned", "Spesa ancora da sostenere", "bool", "Tracciabilità e cumulo", ALL, (43, 50, 57), "Sì = è una previsione: CUP, fase di rendicontazione e ripartizione delle utenze si chiedono quando si spende"),
     _f("expense_date", "Data della spesa", "date", "Tracciabilità e cumulo", ALL, (46,)),
     _f("funding_ids", "Altri contributi (separati da virgola)", "list", "Tracciabilità e cumulo", ALL, (47,), "Vuoto = nessuno"),
     _f("other_aid_eur", "Altri aiuti/crediti d'imposta (€)", "number", "Tracciabilità e cumulo", ALL, (48,), step="0.01"),

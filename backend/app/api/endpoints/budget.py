@@ -11,10 +11,11 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import actor_of, scope_of
 from app.api.endpoints.tokens import charge_delivery, undo_delivery
-from app.core import admission, bandi, events, numeri, webhooks, wp_allocation
+from app.core import admission, bandi, budget_form, events, numeri, webhooks, wp_allocation
 from app.core.budget_io import parse_import, template_xlsx
 from app.core.budget_service import validate_budget
 from app.core.criteria_catalog import BUDGET_LEVEL, CRITERIA_TITLES
+from app.core.deterministic_engine import PLANNED_REF
 from app.core.export import build_pdf, build_xlsx
 from app.core.field_catalog import CATEGORY_OPTIONS, FIELDS
 from app.models.schemas import BudgetValidationRequest, BudgetValidationResponse, GrantRuleSet
@@ -36,7 +37,7 @@ def _require_items(request: BudgetValidationRequest) -> None:
 
 def _require_admitted(request: BudgetValidationRequest, http: Request) -> None:
     """Un requisito smentito: la domanda non si può inviare, quindi il budget non si controlla e non si consegna. Vale anche per le voci scritte a mano."""
-    no = admission.refusal(scope_of(http), request.grant_rules.bando_id)
+    no = admission.refusal(scope_of(http), request.grant_rules.bando_id, project=any(i.source_c_ref == PLANNED_REF for i in request.cost_items))
     if no:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{no} Il budget non si prepara.")
 
@@ -128,6 +129,14 @@ def fields() -> dict:
             f["options"] = sorted(set(fb.benchmark_categories("PRICE")) | set(fb.benchmark_categories("DAILY_RATE")))
         out.append(f)
     return {"categories": CATEGORY_OPTIONS, "fields": out, "fonte_b": fb.summary(), "ccnl_levels": fb.ccnl_codes()}
+
+
+@router.get("/form", summary="Il modello di budget da compilare: i dati già dati dal cliente, le spese previste e le voci tipiche")
+def fill_form(bando_id: str, http: Request) -> dict:
+    try:
+        return budget_form.form(scope_of(http), bando_id)
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bando non trovato") from None
 
 
 @router.get("/template.xlsx", summary="Template Excel con tutte le colonne, esempi e guida ai campi")

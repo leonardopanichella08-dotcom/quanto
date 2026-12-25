@@ -174,7 +174,8 @@ def _clean(kind: str, value: Any) -> Any:
             raise ProfileError("Il codice ATECO ha il formato 62.01 (o 62.01.00)")
         return v
     if kind == "region":
-        m = [r for r in REGIONS if r.lower() == str(value).strip().lower()]
+        key = lambda t: " ".join(t.replace("-", " ").lower().split())          # «Friuli-Venezia Giulia» è il nome ufficiale: vale come senza trattino
+        m = [r for r in REGIONS if key(r) == key(str(value))]
         if not m:
             raise ProfileError("Regione non riconosciuta")
         return m[0]
@@ -563,7 +564,7 @@ def overview(owner: str) -> Dict[str, Any]:
             "document": {"kind": need["document"], "label": need["document_label"], "period": need["period_label"]}, "quick": {"fields": quick, "answered": sum(1 for q in quick if q["answered"]), "total": len(quick)}}
 
 
-def profile_values(owner: str) -> Dict[str, Any]:
+def profile_values(owner: str, with_plan: bool = True) -> Dict[str, Any]:
     """Il profilo come semplice dizionario (con i dipendenti dall'ultimo bilancio se mancano), per l'abbinamento ai bandi."""
     ov = overview(owner)
     out = {f["key"]: f["value"] for f in ov["fields"] if f["value"] is not None}
@@ -586,6 +587,13 @@ def profile_values(owner: str) -> Dict[str, Any]:
             out["de_minimis_received_eur"] = round(sum(float(v) for v in last3), 2)
     from app.core import admission
     out["confirmed"] = admission.load(owner)                    # le risposte dello studio sui requisiti dei bandi, solo per questo lavoro
+    if with_plan and "#" in owner:
+        # chi deve ancora aprire, o non ha ancora conti: valgono le risposte date su spese, assunzioni e progetto, come nella ricerca
+        from app.core import new_business
+        answers = new_business.saved_answers(owner)
+        booked = any(f["values"].get(FIN_KEY[c]) is not None for f in ov["financials"] for c in CATEGORIES)
+        if answers and (out.get("company_status") == "DA_COSTITUIRE" or not booked):
+            out = new_business.plan_facts(out, answers)
     return out
 
 

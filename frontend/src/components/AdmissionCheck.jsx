@@ -70,14 +70,16 @@ export default function AdmissionCheck({ bandoId, onContinue, continueLabel = 'C
   }
   const [label, tone] = VERDICT[res.verdict]
   const failed = res.requirements.filter((r) => r.result === 'FAIL')
-  const open = res.requirements.filter((r) => r.result === 'UNKNOWN')
+  const unknown = res.requirements.filter((r) => r.result === 'UNKNOWN')
+  const open = unknown.filter((r) => r.confirmable)                 // questi li risponde lo studio
+  const theirs = unknown.filter((r) => !r.confirmable)              // questi non dipendono dall'impresa: si guardano sulla pagina dell'ente
   const ok = res.requirements.filter((r) => r.result === 'OK')
   return (
     <div className="rounded-2xl border border-line bg-field p-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold text-ink">Verifica dei requisiti</span>
         <span className={`tag ${tone}`}>{label}</span>
-        <span className="text-[11px] text-mute">{quanti(ok.length, 'provato', 'provati')} · {quanti(open.length, 'da confermare', 'da confermare')} · {quanti(failed.length, 'smentito', 'smentiti')}</span>
+        <span className="text-[11px] text-mute">{quanti(ok.length, 'provato', 'provati')} · {quanti(unknown.length, 'da confermare', 'da confermare')} · {quanti(failed.length, 'smentito', 'smentiti')}</span>
       </div>
       <p className="text-xs text-ink-2 leading-relaxed">{res.message}</p>
       {failed.length > 0 && <ul className="divide-y divide-line">{failed.map((r) => <Row key={`${r.id}-${r.sig}`} r={r} busy={busy} onAnswer={answer} />)}</ul>}
@@ -85,6 +87,13 @@ export default function AdmissionCheck({ bandoId, onContinue, continueLabel = 'C
         <div className="space-y-1">
           <p className="label">Da confermare: leggi la frase dell’ente e rispondi per il cliente</p>
           <ul className="divide-y divide-line">{open.map((r) => <Row key={`${r.id}-${r.sig}`} r={r} busy={busy} onAnswer={answer} />)}</ul>
+        </div>
+      )}
+      {theirs.length > 0 && (
+        <div className="space-y-1">
+          <p className="label">Da controllare sulla pagina ufficiale: non dipende dall’impresa</p>
+          <ul className="divide-y divide-line">{theirs.map((r) => <Row key={`${r.id}-${r.sig}`} r={r} busy={busy} onAnswer={answer} />)}</ul>
+          {res.url && <a className="link text-xs" href={res.url} target="_blank" rel="noreferrer">Apri la pagina ufficiale</a>}
         </div>
       )}
       {ok.length > 0 && (

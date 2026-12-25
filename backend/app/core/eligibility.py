@@ -15,16 +15,20 @@ import re
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional
 
-from app.core import relevance
+from app.core import relevance, requirement_kind as rk
 
 Check = Dict[str, Any]
 
 # ------------------------------------------------------------------------------------------------ frasi
-_SPLIT = re.compile(r"(?<=[a-zà-ù0-9)»”\"])[.;:]\s+|\n+|\s[-•–]\s*(?=[A-Za-zÀ-ù])|(?<=[.;:])\s*[-•–]\s*|(?<=[;,.]) (?=[a-h]\)\s)")
+_SPLIT = re.compile(r"(?<=[a-zà-ù0-9)»”\"])[.;:]+\s+|\n+|\s[-•–]\s*(?=[A-Za-zÀ-ù])|(?<=[.;:])\s*[-•–]\s*|(?<=[;,.]) (?=[a-h]\)\s)")
+# il punto di un'abbreviazione non chiude la frase: «ai sensi dell'art. 3», «D.Lgs. n. 267» (24/12: i pezzi diventavano requisiti a sé)
+_ABBREVIATION = re.compile(r"(?i)\b(?:artt?|n|nn|lett|co|c|d|l|r|m|g|p|s|v|lgs|dlgs|dpr|dpcm|dgr|reg|par|cfr|es|prot|dott|sig|spa|srl|snc|sas|ss|mm|ii|ue|ce|succ|int|del|det|all|cap|sez|tit|min|max|ca|pag)\.(?=\s*[A-Za-z0-9(«\"'])")
+_DOT = "\x01"
 
 
 def sentences(text: str) -> List[str]:
-    return [s.strip(" -•–;.,") for s in _SPLIT.split(text or "") if s and len(s.strip(" -•–;.,")) > 2]
+    safe = _ABBREVIATION.sub(lambda m: m.group(0)[:-1] + _DOT, text or "")
+    return [t.replace(_DOT, ".") for t in (s.strip(" -•–;.,") for s in _SPLIT.split(safe) if s) if len(t) > 2]
 
 
 def _quote(s: str, limit: int = 230) -> str:
@@ -90,6 +94,8 @@ _LARGE_TOO = re.compile(r"grandi imprese|grande impresa|imprese di (?:qualsiasi|
 _COOP_REQ = re.compile(r"(?:costituit\w+|costituirsi|in forma di|forma (?:giuridica )?di|esclusivamente|solo|soltanto|riservat\w+ (?:alle|a))[\s,]+(?:in\s+)?(?:forma di\s+)?(?:societa\s+)?cooperativ\w*")
 _FILIERA = re.compile(r"filiera (?:del |della |dell'|degli |dei |delle )?(?!produttiv|corta\b)[a-z]{4,}(?: [a-z]{4,})?")
 _UNEMPLOYED = re.compile(r"disoccupat\w*|inoccupat\w*|senza (?:un )?(?:lavoro|occupazione)|stato di disoccupazione|percettori di (?:naspi|ammortizzator)")
+
+_LAW_NAME = re.compile(r"codice (?:civile )?(?:della )?crisi(?: d'impresa)?(?: e dell'insolvenza)?")
 
 # chi legge «imprese» senza altro: la misura è per le imprese in generale
 _GENERAL = re.compile(r"\bimpres[ae]\b|\bmpmi\b|\bpmi\b|microimpres|\baziend[ae]\b|\bsocieta\b(?! (?:sportiv|scientific))|\bditt[ae]\b|start-? ?up|operatori economici|attivita (?:economic|commercial|produttiv|artigian|imprenditorial)|esercizi (?:commercial|di vicinato|pubblic)"
@@ -357,13 +363,18 @@ def _judge_one(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[L
 
     # il resto della scheda dice a che serve la misura: la crisi e i danni possono stare anche lì
     context = who_sents + sentences(str(sheet.get("what_it_is") or "")) + [s for s in extra or []]
+    region, province = profile.get("region"), profile.get("province")
     # anche il titolo dice a chi serve: «Fondo per il recupero di aziende in crisi» non è per una start-up appena nata
     crisis = any("crisi d'impresa" in relevance._fold(str(p)) for p in sheet.get("purpose") or []) or bool(_hit(_DISTRESS, relevance._fold(title), True))
     covered: set = set()
     for i, s in enumerate(context):
         f = relevance._fold(s)
         in_who = i < len(who_sents)
-        if (distress := _hit(_DISTRESS, f, True)) and not _NOT_INSIDE.search(f[:distress.start()]) and (in_who or crisis):
+        said = rk.kind(s)
+        if said in rk.NEVER:
+            continue
+        cited = _LAW_NAME.sub(" ", f)                     # «Codice della crisi d'impresa e dell'insolvenza» è il nome di una legge, non un requisito
+        if (distress := _hit(_DISTRESS, cited, True)) and not _NOT_INSIDE.search(cited[:distress.start()]) and (in_who or crisis):
             covered.add(i)
             if opening:
                 add(_check("distress", "Imprese in crisi", "FAIL", f"È per imprese già aperte e in difficoltà, non per chi deve aprire. L'ente scrive: {_quote(s)}"))
@@ -371,7 +382,7 @@ def _judge_one(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[L
                 add(_check("distress", "Imprese in crisi", "FAIL", f"È per imprese in difficoltà; il tuo ultimo bilancio è in utile. L'ente scrive: {_quote(s)}"))
             else:
                 add(_check("distress", "Imprese in crisi", "UNKNOWN", f"È solo per imprese in difficoltà economica: {_quote(s)}"))
-        if _hit(_DAMAGED, f, True):
+        if said != rk.SPESA and _hit(_DAMAGED, f, True):
             covered.add(i)
             add(_check("damage", "Danni subiti", "FAIL" if opening else "UNKNOWN", ("È per imprese già aperte che hanno subito un danno: " if opening else "È solo per chi ha subito quel danno: ") + _quote(s)))
         if not in_who:
@@ -437,8 +448,14 @@ def _judge_one(sheet: Dict[str, Any], profile: Dict[str, Any], extra: Optional[L
         for c in _other_requirements(f, s, profile, opening, accepts, either) + _project_requirements(f, s, profile, relevance._fold(title)):
             covered.add(i)
             add(c)
-        if not by_hand and i not in covered and _CONDITION.search(f) and not _ROUTINE.search(f) and not (_WHERE.search(f) and not re.search(r"devono|possesso|requisit|aderi|iscritt", f)) and not relevance._OPENING.search(f):
-            add(_check("condition", "Altra condizione", "UNKNOWN", f"C'è una condizione da confermare: {_quote(s)}"))
+        if not by_hand and i not in covered and said not in rk.NOT_A_CONDITION and _CONDITION.search(f) and not _ROUTINE.search(f) and not (_WHERE.search(f) and not re.search(r"devono|possesso|requisit|aderi|iscritt", f)) \
+                and not relevance._OPENING.search(f) and not rk.only_place(s, region, province) and not rk.only_large(s, relevance.size_code(profile)):
+            if said == rk.ELENCO:
+                add(_check("condition", "Altra condizione", "UNKNOWN", f"C'è un elenco di requisiti da confermare: {_quote(rk.with_list(s, context[i + 1:len(who_sents)]), 460)}"))
+            elif said == rk.RIMANDO:
+                add(_check("condition", "Requisiti scritti nel bando", "UNKNOWN", f"La scheda non li elenca e rimanda al testo del bando: leggili lì prima di confermare. {_quote(s)}"))
+            else:
+                add(_check("condition", "Altra condizione", "UNKNOWN", f"C'è una condizione da confermare: {_quote(s)}"))
     from app.core.catalog_meta import amount_range
     least = (amount_range(sheet.get("spend_range")) or {}).get("min")
     if least:                                             # la spesa minima del progetto scritta dall'ente: un requisito come gli altri

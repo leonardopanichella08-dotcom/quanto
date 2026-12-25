@@ -33,6 +33,7 @@ CENT = Decimal("0.01")
 TWELVE = Decimal(12)
 IMPLEMENTED_CRITERIA = CRITERIA_TITLES  # tutti e 60
 
+PLANNED_REF = "PREVISTO-DAL-CLIENTE"                        # spese dette dal cliente per il futuro: non hanno ancora documenti di spesa
 _CUP_RE = re.compile(r"^[A-Z]\d{2}[A-Z](?!0{11}$)[A-Z0-9]{11}$")          # lettera, anno, lettera, undici caratteri: «000000000000000» riempie il campo ma non è un CUP
 _CIG_RE = re.compile(r"^(?!(.)\1{9}$)[A-Z0-9]{10}$")                       # dieci caratteri, ma non dieci volte lo stesso («0000000000» è un segnaposto)
 MAX_VAT_RATE = Decimal("0.27")                                            # l'aliquota ordinaria più alta nell'Unione europea: oltre, l'IVA scritta è un errore
@@ -93,6 +94,7 @@ class _Line:
     failed: List[int] = field(default_factory=list)
     breakdown: Dict = field(default_factory=dict)
     adjustments: List[Dict] = field(default_factory=list)
+    todo: List[str] = field(default_factory=list)
 
     @property
     def is_live(self) -> bool:
@@ -105,6 +107,17 @@ class _Line:
     def ok(self, n: int, rule: str) -> None:
         self.check(n)
         self.rules.append(rule)
+
+    @property
+    def is_planned(self) -> bool:
+        """Spesa ancora da sostenere: un pagamento già indicato dice che è stata fatta."""
+        it = self.item
+        return (it.planned or it.source_c_ref == PLANNED_REF) and not it.payment_method
+
+    def later(self, rule: str, what: str) -> None:
+        """Una prova che esiste solo dopo la spesa: si ricorda, la riga non si ferma e il criterio resta da valutare."""
+        self.rules.append(rule)
+        self.todo.append(what)
 
     def _escalate(self, status: S) -> None:
         if _RANK[status] > _RANK[self.status]:
@@ -643,6 +656,8 @@ class DeterministicEngine:
         elif sub == ExpenseSubtype.UTILITIES:                                             # criterio 43
             if it.allocation_method and it.allocation_method.strip():
                 line.ok(43, "CRITERION_43_OBJECTIVE_ALLOCATION_KEY")
+            elif line.is_planned:
+                line.later("CRITERION_43_ALLOCATION_KEY_AT_REPORTING", "Per le utenze serve un criterio di ripartizione")
             else:
                 line.reject(43, "Utenze senza criterio di ripartizione oggettivo: riga sospesa.", "CRITERION_43_ALLOCATION_KEY_MISSING", S.MISSING_DOCUMENTS)
         elif sub == ExpenseSubtype.GUARANTEE and rules.guarantee_costs_eligible is not None:  # criterio 38
@@ -689,6 +704,8 @@ class DeterministicEngine:
         if rules.requires_cup:                                                            # criterio 50
             if it.cup_code and _CUP_RE.match(it.cup_code.upper()):
                 line.ok(50, "CRITERION_50_CUP_PRESENT")
+            elif line.is_planned and not it.cup_code:
+                line.later("CRITERION_50_CUP_AT_SPEND", "Il codice CUP va scritto sulle fatture")
             else:
                 line.reject(50, "CUP obbligatorio mancante o non valido: riga sospesa.", "CRITERION_50_CUP_MISSING", S.MISSING_DOCUMENTS)
         if it.payment_method is not None:                                                 # criterio 52
@@ -701,6 +718,8 @@ class DeterministicEngine:
         if rules.requires_milestones:                                                     # criterio 57
             if it.milestone_id and it.milestone_id.strip():
                 line.ok(57, f"CRITERION_57_MILESTONE_ASSIGNED:{it.milestone_id}")
+            elif line.is_planned:
+                line.later("CRITERION_57_MILESTONE_AT_REPORTING", "La spesa va assegnata a una fase di rendicontazione")
             else:
                 line.reject(57, "Voce non associata a una milestone/SAL di rendicontazione: riga sospesa.", "CRITERION_57_MILESTONE_MISSING", S.MISSING_DOCUMENTS)
 
@@ -720,7 +739,7 @@ class DeterministicEngine:
             item_id=line.item.item_id, description=line.item.description, category=line.item.category, status=line.status,
             original_cost_eur=_f(line.original), computed_cost_eur=_f(line.approved),
             hourly_rate_computed=_f(line.hourly), hourly_rate_cap=_f(line.hourly_cap),
-            rejection_reason="; ".join(line.reasons) or None, applied_rules=list(line.rules),
+            rejection_reason="; ".join(line.reasons) or None, applied_rules=list(line.rules), later=list(line.todo),
             criteria_checked=sorted(line.checked), criteria_failed=sorted(line.failed), criteria_not_evaluated=not_evaluated,
             breakdown=CostBreakdown(**line.breakdown), item_hash_sha256=hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
         )

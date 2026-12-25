@@ -75,7 +75,7 @@ def build(owner: str, allocation: Dict[str, Any], fiscal_year: int, validate: bo
         bid = (fund_rows.get(fid) or {}).get("bando_id")
         detail = bandi.get_bando_detail(bid) if bid else None
         access = (detail or {}).get("access") or {}
-        no = admission.refusal(owner, bid) if bid else None
+        no = admission.refusal(owner, bid, project=False) if bid else None
         if no:                                          # un requisito smentito: nessun budget, anche se il piano è di prima (il profilo può essere cambiato)
             used.remove(fid)
             adjustments.append(f"{no} Il suo budget non si prepara.")
@@ -133,7 +133,7 @@ def build(owner: str, allocation: Dict[str, Any], fiscal_year: int, validate: bo
             it = {"item_id": f"{_short(fid)}-{n:02d}", "category": ln["category"], "expense_type": ln.get("expense_type"),
                   "description": f"{ln.get('label') or expense_types.label(ln.get('expense_type')) or ln['item_id']} — parte finanziata da {f.get('name') or fid}"[:200],
                   "amount_eur": round(cost, 2), "source_c_ref": f"DOC-FC-{src['document_id']}" if src.get("document_id") else f"PROFILO-{allocation.get('fiscal_year', fiscal_year)}",
-                  **_item_extras(ln.get("expense_type"), ln["category"])}
+                  **_item_extras(ln.get("expense_type"), ln["category"]), "planned": True}
             if overlap and others:                                   # cumulo: si dichiara l'altro contributo sulla stessa spesa (controlli 47 e 48)
                 it["funding_ids"] = [c["fund_id"] for c in others]
                 it["other_aid_eur"] = round(sum(c["covered_amount_eur"] for c in others), 2)
@@ -152,7 +152,7 @@ def build(owner: str, allocation: Dict[str, Any], fiscal_year: int, validate: bo
                     continue
                 it = {"item_id": f"{_short(fid)}-P{k:02d}", "category": "PERSONNEL", "expense_type": None,
                       "description": f"{p.get('role') or 'Persona'} ({p.get('ref') or p['token'][:8]}) — quota {share * 100:.1f}% del tempo, {f.get('name') or fid}"[:200],
-                      "source_c_ref": f"DOC-FC-{p['sources'][0]['id']}", "employee_token": p["token"], "ral_eur": ral, "fte_allocation": _quota(share), "duration_months": 12}
+                      "source_c_ref": f"DOC-FC-{p['sources'][0]['id']}", "employee_token": p["token"], "ral_eur": ral, "fte_allocation": _quota(share), "duration_months": 12, "planned": True}
                 if p.get("level"):
                     it["employee_level"] = str(p["level"])
                 if p.get("ccnl_code"):

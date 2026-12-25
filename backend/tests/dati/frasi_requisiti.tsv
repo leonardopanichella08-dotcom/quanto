@@ -1,0 +1,49 @@
+# Lo standard del controllo «è davvero un requisito?» (app/core/requirement_kind.py). Una riga per frase: tipo, tabulazione, frase dell'ente.
+# Ogni falso requisito trovato si aggiunge qui con il tipo giusto.
+ALTRI	gli enti creditizi potranno beneficiare di requisiti patrimoniali più favorevoli
+ALTRI	Le banche aderenti valuteranno il merito di credito secondo i propri requisiti
+ALTRI	Il soggetto gestore verifica il possesso dei requisiti entro 30 giorni
+PREFERENZA	Particolare attenzione sarà riservata a infrastrutture caratterizzate da elementi di unicità e distintività
+PREFERENZA	Le imprese femminili avranno un punteggio aggiuntivo in graduatoria
+PREFERENZA	Sarà data priorità alle domande presentate da imprese in possesso della certificazione di parità di genere
+PREFERENZA	È prevista una maggiorazione del contributo per le imprese che abbiano il rating di legalità
+PREFERENZA	Costituisce titolo preferenziale essere iscritti all'albo delle botteghe storiche
+PROCEDURA	Per poter beneficiare delle agevolazioni le imprese devono registrarsi e compilare il proprio profilo ed il questionario export sul portale SostegnoExport
+PROCEDURA	Le imprese devono presentare la domanda tramite lo sportello online
+REQUISITO	Le imprese devono essere iscritte al Registro delle imprese e devono registrarsi al Registro delle imprese prima della domanda
+AMPLIA	Possono presentare domanda di agevolazione anche i soggetti iscritti nell'elenco, a condizione che rispettino i requisiti dell'articolo 4
+AMPLIA	Il bando si rivolge anche alle PMI che svolgono attività di trasformazione di prodotti agricoli
+AMPLIA	Sono quindi ricompresi nella definizione anche i liberi professionisti e le imprese familiari
+DOPO	tale requisito deve essere mantenuto per almeno tre anni dall'ultima erogazione del contributo
+SPESA	Sono cioè ammissibili nuove spese relative al medesimo intervento, purché i giustificativi si riferiscano al 2022
+SPESA	a) ripristino dei danni subiti a seguito di atti vandalici
+PER_TUTTI	Le imprese beneficiarie devono rispettare le normative sulla sicurezza nei luoghi di lavoro e gli obblighi di versamento dei contributi previdenziali
+PER_TUTTI	non trovarsi nella condizione di impresa in difficoltà ai sensi dei vigenti regolamenti comunitari
+PER_TUTTI	Possesso dei requisiti di cui all'articolo 80, comma 5, lett. a del codice
+PER_TUTTI	Gli incentivi sono rivolti alle imprese italiane ed estere di ogni dimensione
+ELENCO	Possono fare domanda le imprese in possesso dei seguenti requisiti
+ELENCO	Possono presentare domande le Micro, Piccole, Medie ed anche Grandi imprese, in possesso, in particolar modo, dei seguenti requisiti
+RIMANDO	Inoltre, devono possedere i requisiti previsti all'articolo 3 dell'Avviso
+REQUISITO	I contributi sono riservati a soggetti pubblici o privati che perseguono finalità di tutela del patrimonio
+REQUISITO	Le imprese devono avere almeno un dipendente e avranno priorità se femminili
+REQUISITO	Possono presentare domanda solo le imprese con rating di legalità
+REQUISITO	Il personale altamente qualificato deve ricoprire una funzione di nuova creazione
+REQUISITO	Non possono accedere le imprese che hanno già presentato domanda nello sportello precedente
+DOPO	Le imprese devono restituire il finanziamento in cinque anni
+DOPO	I beneficiari devono rendicontare le spese entro dodici mesi
+DOPO	Le imprese dovranno comunicare tempestivamente ogni variazione
+REQUISITO	Le imprese devono realizzare investimenti di almeno 100.000 euro
+
+PROCEDURA	Tali requisiti devono essere posseduti alla data di presentazione della domanda
+ALTRI	le imprese non residenti nel territorio italiano devono essere costituite secondo le norme del diritto civile e commerciale vigenti nello Stato di residenza
+ALTRI	Gli Organismi di ricerca pubblici e privati possono presentare domanda, ed essere beneficiari degli aiuti, solo in qualità di partner e mai di capofila del progetto
+DESCRIVE	Con il Fondo di garanzia per le piccole e medie imprese, l'Unione europea e lo Stato Italiano affiancano le imprese e i professionisti che hanno difficoltà ad accedere al credito bancario
+AMPLIA	rispettato il requisito di almeno 3 PMI nell’aggregazione, il numero di imprese di grande dimensione può essere superiore a due
+DOPO	Per le imprese prive di sede operativa nel territorio della Regione Calabria al momento della domanda, detto requisito deve sussistere al momento del primo pagamento dell’aiuto concesso
+SPESA	solo ed esclusivamente per la formazione dei propri dipendenti
+PER_TUTTI	che hanno un’età pari o superiore ai 18 anni
+ELENCO	I soggetti che possono presentare domanda di contributo devono, al momento della presentazione della domanda
+ELENCO	Possono presentare domanda di partecipazione alla presente Misura Micro, Piccole e Medie Imprese in possesso dei seguenti requisiti alla data di presentazione della domanda
+ELENCO	Possono presentare domanda le micro e piccole imprese in possesso dei requisiti previsti dal bando, tra cui
+RIMANDO	L'iniziativa è rivolta alle piccole e medie imprese, in possesso dei requisiti previsti
+REQUISITO	Si precisa che non possono beneficiare dei suddetti contributi i soggetti iscritti solo al Repertorio Economico Amministrativo

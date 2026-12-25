@@ -160,6 +160,7 @@ UTENTE    GET    /api/v2/budget/criteria
 UTENTE    POST   /api/v2/budget/export/pdf
 UTENTE    POST   /api/v2/budget/export/xlsx
 UTENTE    GET    /api/v2/budget/fields
+UTENTE    GET    /api/v2/budget/form
 UTENTE    POST   /api/v2/budget/import
 UTENTE    GET    /api/v2/budget/template.xlsx
 UTENTE    POST   /api/v2/budget/validate

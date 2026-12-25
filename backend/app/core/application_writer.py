@@ -139,6 +139,8 @@ def budget_facts(scope: str, bando_id: str) -> Optional[Dict[str, Any]]:
         rows = [r for r in rows if r[1] > 0]
         if rows:
             return {"origin": "Budget controllato", "rows": rows, "total": round(sum(r[1] for r in rows), 2)}
+        # il budget c'è ed è stato controllato, ma non passa niente: al suo posto non si mettono le spese previste, che sembrerebbero buone
+        return {"origin": "Budget controllato, nessuna spesa ammessa", "rows": [], "total": 0.0}
     new = (clients.get_state(scope, NEW_STATE) or {}).get("value") or {}
     rows = [(SPEND[k]["label"], float(v)) for k, v in ((new.get("answers") or {}).get("spend") or {}).items() if k in SPEND]
     return {"origin": "Spese previste dal cliente", "rows": rows, "total": round(sum(r[1] for r in rows), 2)} if rows else None
@@ -153,7 +155,7 @@ def _sentence(text: str) -> str:
 
 
 def _budget_text(b: Optional[Dict[str, Any]]) -> str:
-    if not b:
+    if not b or not b["rows"]:
         return "[dato da inserire: il piano dei costi]"
     rows = sorted(b["rows"], key=lambda r: -r[1])
     shown = "; ".join(f"{label[0].lower() + label[1:] if label[1:2].islower() else label}, {eur(v)}" for label, v in rows[:6])

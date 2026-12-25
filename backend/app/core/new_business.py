@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 from app.core import admission, clients, company_profile as cp, events, matching, measures, open_check, relevance
 
 STATE = "new-business"
-LOGIC = 5                        # si alza quando cambia il modo di scegliere: le ricerche salvate prima non si mostrano più come valide, si rifanno
+LOGIC = 6                        # si alza quando cambia il modo di scegliere: le ricerche salvate prima non si mostrano più come valide, si rifanno
 # voce che il cliente capisce → categoria del motore
 SPEND: Dict[str, Dict[str, str]] = {
     "attrezzature": {"label": "Macchinari, arredi e attrezzature", "category": "CAPITAL_ASSETS"},
@@ -55,9 +55,9 @@ def by_category(spend: Dict[str, float]) -> Dict[str, float]:
     return out
 
 
-def _search_profile(scope: str, answers: Dict[str, Any]) -> Dict[str, Any]:
-    """Il profilo per la ricerca. Start-up innovativa e dimensione valgono solo qui: un'impresa che non esiste non è iscritta a nessun registro."""
-    profile = cp.profile_values(scope)
+def plan_facts(profile: Dict[str, Any], answers: Dict[str, Any]) -> Dict[str, Any]:
+    """Ciò che il cliente ha detto del progetto (spese previste, persone da assumere, se è tecnologico) aggiunto al profilo.
+    È la stessa lettura per la ricerca e per la verifica dei requisiti: la pagina Budget non richiede né giudica diversamente ciò che è già stato risposto."""
     if answers.get("innovative") is not None and profile.get("company_type") not in ("PERSONE", "DITTA"):
         profile["is_innovative_startup"] = bool(answers["innovative"])
     profile["spend_is_plan"], profile["spend_unknown"], profile["plan_works_eur"] = bool(answers.get("spend")), not answers.get("spend"), (answers.get("spend") or {}).get("lavori")
@@ -130,6 +130,15 @@ def _elsewhere(scope: str, answers: Dict[str, Any], by_cat: Dict[str, float], to
     return out[:20]
 
 
+def _search_profile(scope: str, answers: Dict[str, Any]) -> Dict[str, Any]:
+    """Il profilo per la ricerca, con le risposte di adesso (non con quelle salvate prima: una risposta tolta deve sparire)."""
+    return plan_facts(cp.profile_values(scope, with_plan=False), answers)
+
+
+def saved_answers(scope: str) -> Dict[str, Any]:
+    return ((clients.get_state(scope, STATE) or {}).get("value") or {}).get("answers") or {}
+
+
 def _automatic(scope: str, answers: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Le agevolazioni che non sono bandi: spettano a chi assume, senza gara. Solo se il cliente prevede assunzioni."""
     wanted = set(answers.get("hire_types") or [])
@@ -154,7 +163,7 @@ def _automatic(scope: str, answers: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def prefill(scope: str) -> Dict[str, Any]:
     """Le risposte che il profilo già conosce: chi ha fatto la scheda del cliente non le riscrive."""
-    vals = cp.profile_values(scope)
+    vals = cp.profile_values(scope, with_plan=False)
     out = {k: vals.get(k) for k in (*PROFILE_KEYS, *KEPT_IF_NOT_GIVEN) if vals.get(k) is not None}
     if vals.get("founded_year") and not vals.get("company_status"):
         out["company_status"] = "COSTITUITA"
@@ -186,6 +195,7 @@ def search(scope: str, answers: Dict[str, Any], actor: Optional[str] = None) -> 
     if fields["company_status"] == "DA_COSTITUIRE":
         fields["founded_year"] = None
     cp.update_profile(scope, fields, actor=actor)
+    answers = {**answers, "region": cp.profile_values(scope, with_plan=False).get("region")}       # la regione come la scrive QUANTO, non come è arrivata
     total = round(sum(spend.values()), 2)
     by_cat = by_category(spend) if spend else {v["category"]: NOMINAL for v in SPEND.values()}
     asked = {**answers, "spend": spend}
@@ -273,7 +283,7 @@ def cost_items(scope: str) -> Dict[str, Any]:
     if not saved:
         raise cp.ProfileError("Rispondi prima alle domande di «Nuova impresa»")
     spend = saved["answers"]["spend"]
-    items = [{"item_id": f"TPL-NEW-{k.upper()}", "description": SPEND[k]["label"], "category": SPEND[k]["category"], "amount_eur": v, "source_c_ref": "PREVISTO-DAL-CLIENTE"}
+    items = [{"item_id": f"TPL-NEW-{k.upper()}", "description": SPEND[k]["label"], "category": SPEND[k]["category"], "amount_eur": v, "source_c_ref": "PREVISTO-DAL-CLIENTE", "planned": True}
              for k, v in spend.items() if SPEND[k]["category"] != "PERSONNEL"]
     people = spend.get("persone")
     message = f"Aggiungi le persone da assumere una per una, con la retribuzione: il cliente prevede {eur(people)} per il primo anno." if people else None

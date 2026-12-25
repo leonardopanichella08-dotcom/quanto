@@ -151,9 +151,16 @@ function AppInner({ bridge }) {
       const st = await api.clientState('budget')
       const v = st.value
       if (v?.request) {
-        setRequest(v.request); setValidation(v.validation || null)
+        setRequest((q) => ({ ...q, ...v.request })); setValidation(v.validation || null)
         if (v.refresh) setNotice(refreshNotice(v.refresh, v.request.cost_items))
-        if (v.bandoId) { try { setBando(await api.bandoDetail(v.bandoId)) } catch { /* il bando potrebbe non esserci più */ } }
+        if (v.bandoId) {
+          try {
+            const d = await api.bandoDetail(v.bandoId)
+            setBando(d)
+            // un budget salvato senza le regole del bando non si potrebbe controllare: si rileggono dal bando
+            if (!v.request.grant_rules && d.grant_rules) setRequest((q) => ({ ...q, grant_rules: d.grant_rules }))
+          } catch { /* il bando potrebbe non esserci più */ }
+        }
       }
       try {
         const bs = await api.clientState('budget-set')
@@ -204,8 +211,11 @@ function AppInner({ bridge }) {
     return () => clearTimeout(t)
   }, [clientId, budgetSet, request.cost_items])
 
-  // Una voce di personale senza RAL non si può controllare (il motore la pretende persona per persona): resta nell'elenco, segnalata, e non blocca il resto.
-  const isIncomplete = (it) => it.category === 'PERSONNEL' && !(Number(it.ral_eur) > 0)
+  // Una voce senza importo, o una persona senza retribuzione, tempo, durata (e livello, se c'è il contratto), non si può controllare: resta nell'elenco, segnalata,
+  // e non blocca il resto. Il programma non completa da sé nessuno di questi dati.
+  const isIncomplete = (it) => (it.category === 'PERSONNEL'
+    ? !(Number(it.ral_eur) > 0 && Number(it.fte_allocation) > 0 && Number(it.duration_months) > 0) || (!!it.ccnl_code && !it.employee_level)
+    : !(Number(it.amount_eur) > 0))
   const readyOf = (req) => ({ ...req, cost_items: req.cost_items.filter((it) => !isIncomplete(it)) })
   const friendly = (msg, items) => String(msg)
     .replace(/cost_items\.(\d+): (Value error, )?/g, (_, n) => { const it = items[Number(n)]; return it ? `Voce «${it.description || it.item_id}»: ` : `Voce ${Number(n) + 1}: ` })
@@ -346,16 +356,6 @@ function AppInner({ bridge }) {
     await selectBando(bandoId); setTemplateOpen(true); nav.go('canvas'); scrollTop()
     return { ok: true, study: d.study }
   }
-  // Una nuova impresa non ha conti da cui partire: le voci sono le spese che il cliente prevede.
-  const budgetNew = async (bandoId) => {
-    const res = await api.newBusinessItems()
-    const r = await budgetFrom(bandoId)
-    if (!r.ok) return r
-    setTemplateOpen(false)
-    const next = { ...requestRef.current, cost_items: [...requestRef.current.cost_items.filter((x) => !String(x.item_id).startsWith('TPL-')), ...res.cost_items] }
-    setRequest((q) => ({ ...q, cost_items: next.cost_items })); setNotice(res.needs_personnel ? [res.needs_personnel.message] : null)
-    return r
-  }
   // Nuovo cliente: prima chi è e come si chiama, poi le sue domande, una per schermata.
   const startClient = () => { setWizard({ mode: 'new' }); nav.go('cliente') }
   const askClient = useCallback((only) => { setWizard({ mode: 'ask', only: typeof only === 'string' ? only : null, n: Date.now() }); nav.go('cliente') }, [])          // eslint-disable-line react-hooks/exhaustive-deps
@@ -370,9 +370,23 @@ function AppInner({ bridge }) {
   const budgetForApplication = async (id) => {
     if (bando?.bando_id === id && request.cost_items.length) { nav.go('canvas'); return }          // il budget c'è già: si apre, non si rifà
     try {
-      const r = await (activeClient?.saved.some((s) => s.key === 'new-business') ? budgetNew(id) : budgetFrom(id))
+      const r = await budgetFrom(id)
       if (!r.ok) window.alert(r.study?.verdict || 'Il budget di questo bando non si può ancora preparare.')
     } catch (e) { window.alert(e.message) }
+  }
+  // Dal budget alla candidatura in un passo: prima si controlla e si salva, così il progetto parte dalle cifre di adesso e non da quelle di un secondo fa.
+  const writeProject = async () => {
+    const req = requestRef.current
+    if (!req.grant_rules) throw new Error('Le regole di questo bando non sono caricate: scegli di nuovo il bando nel campo «Bando».')
+    if (!readyOf(req).cost_items.length) throw new Error('Nessuna voce è completa: scrivi almeno un importo, o i dati di una persona.')
+    const res = await validate(req)
+    if (!res) return                                              // il motivo è già scritto nella pagina
+    await api.saveClientState('budget', { request: req, bandoId: bando?.bando_id || null, validation: res })
+    if (!(res.total_approved_eur > 0)) {                           // con zero spese ammesse non c'è una domanda da scrivere: si resta qui e si dice perché
+      const why = [...new Set(res.items.map((i) => i.rejection_reason).filter(Boolean))].slice(0, 3).join(' ')
+      throw new Error(`Nessuna spesa passa i controlli di questo bando, quindi il progetto non si scrive. ${why}`)
+    }
+    openApplication(bando.bando_id)
   }
   const changeProject = (project_id) => { setRequest((r) => ({ ...r, project_id })); setAttestation(null) }
 
@@ -465,7 +479,7 @@ function AppInner({ bridge }) {
         {tab === 'cliente' && (wizard?.mode === 'ask' && clientId
           ? <ExistingClient key={`${clientId}-${wizard.n}`} name={activeClient?.name} only={wizard.only} onBack={() => leaveClient('profilo')} onDone={() => leaveClient('profilo')} onFind={(noBalance) => leaveClient(noBalance ? 'nuova' : 'agevolazioni')} />
           : <NewClient onCreated={clientCreated} onBack={clients?.length ? () => nav.go('profilo') : null} />)}
-        <Keep id="nuova" tab={tab} visited={visited}>{clientId ? <NewBusiness key={clientId} client={activeClient} onBudget={budgetNew} onApply={openApplication} onSearched={() => refreshClients(clientId)} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
+        <Keep id="nuova" tab={tab} visited={visited}>{clientId ? <NewBusiness key={clientId} client={activeClient} onBudget={budgetFrom} onApply={openApplication} onSearched={() => refreshClients(clientId)} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
         {tab === 'candidatura' && (clientId ? <Application key={clientId} bandi={bandi} bandoId={applyId || bando?.bando_id || null} onBando={setApplyId} onBudget={budgetForApplication} /> : gate ? <NeedClient onGo={startClient} /> : null)}
         <Keep id="agevolazioni" tab={tab} visited={visited}>{clientId ? <Agevolazioni key={clientId} clientId={clientId} onBudgetFrom={budgetFrom} /> : gate ? <NeedClient onGo={startClient} /> : null}</Keep>
         {(clients !== null || error) && <Keep id="bandi" tab={tab} visited={visited}><BandiLibrary bandi={bandi} selectedId={bando?.bando_id} onSelect={selectBando} onReload={loadBandi} /></Keep>}
@@ -473,9 +487,9 @@ function AppInner({ bridge }) {
           <BudgetCanvas key={clientId || 'x'} bandi={bandi} bando={bando} request={request} fields={fields} validation={validation} loading={loading} error={error} busy={busy} importInfo={importInfo} criteriaTitles={criteriaTitles}
             onSelectBando={(id) => selectBando(id).catch(() => {})} onProjectId={changeProject} onItemsChange={changeItems} onImport={importFile}
             onValidate={() => validate(request)} onRegister={() => setModalOpen(true)} onExport={exportAs} onApply={bando ? () => openApplication(bando.bando_id) : null}
-            onOpenLab={() => { setReplay(null); setLabFrom('canvas'); nav.go('lab') }} onDismissImport={() => setImportInfo(null)} onGoBandi={() => setTab('bandi')}
+            onOpenLab={() => { setReplay(null); setLabFrom('canvas'); nav.go('lab') }} onDismissImport={() => setImportInfo(null)} onGoBandi={() => nav.go(fresh ? 'nuova' : 'bandi')}
             onUsePayslip={addPayslipItem} onUseBalance={() => nav.go('allocation')} onUseDraft={addDraftItems}
-            onUseTemplate={applyTemplate} onGoProfile={(t) => { nav.go('profilo'); if (t) profileGo(t) }} templateOpen={templateOpen} budgetSet={budgetSet} onSwitchBudget={switchBudget} onCloseBudgetSet={closeBudgetSet}
+            onUseTemplate={applyTemplate} onWrite={writeProject} active={tab === 'canvas'} onGoProfile={(t) => { nav.go('profilo'); if (t) profileGo(t) }} templateOpen={templateOpen} budgetSet={budgetSet} onSwitchBudget={switchBudget} onCloseBudgetSet={closeBudgetSet}
             incompleteItems={request.cost_items.filter(isIncomplete)} notice={notice} onDismissNotice={() => setNotice(null)} />
         </Keep>
         {tab === 'lab' && (

@@ -52,24 +52,37 @@ def _save(scope: str, value: Dict[str, Any]) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ l'esame
-def _profile(scope: str) -> Dict[str, Any]:
-    from app.core import company_profile as cp
-    return cp.profile_values(scope)
+def _profile(scope: str, project: bool = True) -> Dict[str, Any]:
+    """Il profilo per l'esame. Con ``project`` vale anche il progetto descritto nella ricerca, pure per chi ha già i bilanci: è lo stesso progetto su cui si compila il budget."""
+    from app.core import company_profile as cp, new_business
+    profile = cp.profile_values(scope)
+    answers = new_business.saved_answers(scope) if project else {}
+    if answers.get("spend"):
+        return new_business.plan_facts(profile, answers)
+    if answers:                                        # senza spese dette: restano quelle dei conti, ma «tecnologico» e «quante persone» non si richiedono
+        said = new_business.plan_facts(dict(profile), answers)
+        profile.update({k: said[k] for k in ("is_innovative_startup", "hires") if k in said})
+    return profile
 
 
-def _spend(scope: str, year: int) -> Dict[str, float]:
-    """Le spese per categoria dell'anno: servono solo ai requisiti che parlano di importi (spesa minima). Senza bilancio: nessuna spesa, non un numero inventato."""
-    from app.core import budget_basis, company_profile as cp
+def _spend(scope: str, year: int, project: bool = True) -> Dict[str, float]:
+    """Le spese per categoria: servono solo ai requisiti che parlano di importi (spesa minima). Con un progetto descritto sono le sue, altrimenti quelle dell'anno nei conti. Senza nessuna delle due: nessuna spesa, non un numero inventato."""
+    from app.core import budget_basis, company_profile as cp, new_business
+    said = new_business.saved_answers(scope).get("spend") or {}
+    if project and said:
+        return new_business.by_category(said)
     try:
         plan = budget_basis.plan_for_year(scope, year)
     except cp.ProfileError:
-        return {}
+        plan = {"types": []}
     out: Dict[str, float] = {}
     if plan.get("personnel_base_eur", 0) > 0:
         out["PERSONNEL"] = float(plan["personnel_base_eur"])
     for r in plan["types"]:
         if r["amount_eur"] > 0:
             out[r["category"]] = out.get(r["category"], 0.0) + float(r["amount_eur"])
+    if not out:                                        # nessun conto da cui partire: le spese che il cliente ha detto di prevedere
+        out = new_business.by_category(said)
     return out
 
 
@@ -79,19 +92,19 @@ def _sheet(bando_id: str) -> Optional[Dict[str, Any]]:
     return dict(r) if r else None
 
 
-def checks_for(scope: str, bando_id: str, live: bool = True, today: Optional[date] = None) -> Dict[str, Any]:
+def checks_for(scope: str, bando_id: str, live: bool = True, today: Optional[date] = None, project: bool = True) -> Dict[str, Any]:
     """Tutti i requisiti del bando confrontati con il cliente, con le risposte dello studio già applicate."""
     from app.core import final_check, open_check
     today = today or date.today()
     row = _sheet(bando_id)
     if row is None:
         raise KeyError(bando_id)
-    profile = _profile(scope)
+    profile = _profile(scope, project)
     detail = bandi.get_bando_detail(bando_id)
     studied = bool(detail and (detail.get("curated") or detail.get("rules") or detail.get("requirements")))
     if studied:
         from app.core import matching
-        r = matching.evaluate(bando_id, profile, _spend(scope, today.year), today.year, today=today)
+        r = matching.evaluate(bando_id, profile, _spend(scope, today.year, project), today.year, today=today)
         checks = [c for c in r["checks"] if c["id"] not in ("categories", "expense_types")]
         url = r.get("url")
     else:
@@ -107,9 +120,10 @@ def checks_for(scope: str, bando_id: str, live: bool = True, today: Optional[dat
     facts = (open_check.verify_now([bando_id]) if live else open_check.known([bando_id])).get(bando_id, {})
     if facts.get("closed_on") and not any(c["id"] == "availability" and c["result"] == "FAIL" for c in checks):
         checks = [{"id": "availability", "label": "Apertura", "decisive": True, "result": "FAIL", "detail": facts.get("closed_why") or "Il bando è chiuso."}] + [c for c in checks if c["id"] != "availability"]
-    elif final_check._unread(facts, url, live):
+    final_check.proven_open(checks, facts)
+    if not facts.get("closed_on") and final_check._unread(facts, url, live):
         checks.insert(0, {"id": "unread", "label": "Lettura della pagina ufficiale", "decisive": True, "result": "UNKNOWN", "detail": final_check._UNREAD})
-    return {"bando_id": bando_id, "name": row["name"], "issuer": row["issuer"], "studied": studied, "checks": checks, "profile": profile}
+    return {"bando_id": bando_id, "name": row["name"], "issuer": row["issuer"], "studied": studied, "checks": checks, "profile": profile, "url": url or row["source_url"]}
 
 
 def verify(scope: str, bando_id: str, live: bool = True, today: Optional[date] = None) -> Dict[str, Any]:
@@ -136,7 +150,7 @@ def verify(scope: str, bando_id: str, live: bool = True, today: Optional[date] =
     else:
         message = "Tutti i requisiti letti sono provati per questo cliente."
     events.record("admission.verify", f"Verifica requisiti {bando_id}: {verdict}", actor=scope, bando_id=bando_id, details={"failed": len(failed), "pending": len(pending)})
-    return {"bando_id": bando_id, "name": got["name"], "issuer": got["issuer"], "studied": got["studied"], "verdict": verdict, "message": message,
+    return {"bando_id": bando_id, "name": got["name"], "issuer": got["issuer"], "url": got["url"], "studied": got["studied"], "verdict": verdict, "message": message,
             "requirements": rows, "failed": len(failed), "pending": len(pending), "passed": sum(1 for r in rows if r["result"] == "OK"),
             "general": GENERAL, "can_budget": not any(r["result"] == "FAIL" and r["id"] not in BLOCK_EXEMPT for r in rows)}
 
@@ -170,21 +184,21 @@ def confirm(scope: str, bando_id: str, sig: str, answer: str, actor: str) -> Dic
     return verify(scope, bando_id, live=False)
 
 
-def blocked(scope: str, bando_id: str) -> Optional[str]:
+def blocked(scope: str, bando_id: str, project: bool = True) -> Optional[str]:
     """Il motivo per cui il budget di questo bando non si deve fare (un requisito smentito), oppure None. Fuori da un lavoro non si sa niente: None."""
     if "#" not in (scope or ""):
         return None
     try:
-        got = checks_for(scope, bando_id, live=False)
+        got = checks_for(scope, bando_id, live=False, project=project)
     except KeyError:
         return None
     fail = next((c for c in got["checks"] if c["result"] == "FAIL" and c.get("decisive", True) and c["id"] not in BLOCK_EXEMPT), None)
     return fail["detail"] if fail else None
 
 
-def refusal(scope: str, bando_id: str) -> Optional[str]:
+def refusal(scope: str, bando_id: str, project: bool = True) -> Optional[str]:
     """La frase per chi prova a usare un bando che il cliente non può chiedere, oppure None."""
-    no = blocked(scope, bando_id)
+    no = blocked(scope, bando_id, project)
     if not no:
         return None
     name = (_sheet(bando_id) or {}).get("name") or bando_id

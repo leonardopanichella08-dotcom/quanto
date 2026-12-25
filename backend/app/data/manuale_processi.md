@@ -882,3 +882,44 @@ Alle domande di sempre (età, genere, disoccupazione, regione, ATECO, forma, ann
 **Una sola scheda per misura.** La stessa misura può arrivare dal file nazionale e dalla pagina di Invitalia: si mostra una volta. I gruppi si leggono anche quando la pagina li scrive con il punto e virgola.
 
 **Solo per start-up innovative.** Se il nome o la frase su chi può chiederla dicono «per start-up innovative», senza nominare le PMI o le imprese, a chi risponde di non esserlo la misura non si propone.
+
+## 44. Che cosa è davvero un requisito, e il budget senza richiedere due volte le stesse cose (24 dicembre 2026)
+**Il caso.** Come «condizione da confermare» compariva la frase «gli enti creditizi potranno beneficiare di requisiti patrimoniali più favorevoli». Non è un requisito: non cambia chi può presentare la domanda. E dopo aver risposto a tutte le domande per trovare il bando, la pagina Budget chiedeva il bilancio dell'anno prima a chi doveva ancora aprire.
+
+**Che cosa non è un requisito.** Prima di trasformare una frase dell'ente in una condizione, QUANTO la riconosce per quello che è:
+
+| La frase parla di… | Esempio | Cosa succede |
+|---|---|---|
+| Una preferenza, un punteggio, una corsia | «Avranno priorità le imprese femminili» | Non è una condizione |
+| Un vantaggio per altri soggetti | «Gli enti creditizi potranno beneficiare…» | Non è una condizione |
+| La procedura, o cosa succede dopo | «La domanda si presenta online» | Non è una condizione |
+| Un allargamento | «Possono partecipare anche le imprese agricole» | Non restringe |
+| La spesa | «Sono ammesse le spese per macchinari» | Si controlla nel budget |
+| Un elenco o un rimando | «Devono possedere i seguenti requisiti:» | Si dice che vanno letti, non si inventano |
+
+Contano come «non è un requisito» anche le frasi che raccontano lo strumento («il Fondo affianca le imprese che…»), quelle che dicono solo quando vanno posseduti i requisiti, quelle sulle imprese estere e quelle sugli organismi di ricerca partner. Un elenco spezzato («devono, al momento della domanda») si presenta come elenco, non come condizione monca. Resta un limite: le voci di un elenco di alternative («titolare di impresa», «socio lavoratore») possono comparire come condizione da confermare; il bando in quel caso non entra tra i consigliati.
+
+Le frasi di esempio con la risposta giusta stanno in un file (`backend/tests/dati/frasi_requisiti.tsv`): ogni errore trovato ci entra e la prova fallisce se torna.
+
+**La riga «Apertura».** La ricerca considerava aperto un bando quando la pagina ufficiale appena letta aveva una scadenza o uno sportello; la verifica prima del budget no. Ora usano la stessa regola. Ciò che resta incerto e non dipende dall'impresa sta in una parte separata, «Da controllare sulla pagina ufficiale», con il collegamento.
+
+**Il budget non richiede niente due volte.** La pagina Budget mostra in alto ciò che il cliente ha già detto (impresa, forma, regione, ATECO, età, persone da assumere) con «Correggi». Sotto c'è il modello da compilare: le voci tipiche di una domanda, con le spese previste già scritte. Quando si scrive il dettaglio, il «previsto, da dettagliare» scende da solo. Ogni persona si scrive con retribuzione, tempo e mesi: se manca un dato, QUANTO lo dice. «Controlla e scrivi il progetto» porta alla candidatura.
+
+**Chi deve ancora aprire** non riceve richieste di bilancio, busta paga o documenti: non li ha.
+
+**La verifica legge le stesse risposte della ricerca.** Spese previste, assunzioni e «è innovativa» contavano nella ricerca e non nella verifica. Un cliente con 82.000 € di spese e non innovativo poteva così preparare il budget di un bando che chiede almeno 100.000 € e una start-up innovativa. Ora non può.
+
+Vale anche per chi ha già i bilanci: se ha descritto un progetto, la verifica e il modello guardano le spese di quel progetto, non quelle dell'anno. Un progetto di 6.300 € non basta per un bando che parte da 20.000 €, anche se nei bilanci ci sono spese più alte. Il piano dell'Allocazione resta calcolato sui bilanci, perché riguarda le spese dell'anno.
+
+**Nessuna cifra inventata.** Le voci tipiche partivano con importi e retribuzioni di esempio (30.000 € di stipendio, 40.000 € di macchinario). Ora partono vuote.
+
+**Una spesa prevista non ha ancora documenti.** Sulla Nuova Sabatini ogni spesa prevista valeva zero, con «CUP obbligatorio mancante»: ma il CUP arriva con la domanda. Ora il motore distingue la spesa **prevista** da quella **sostenuta**. Per una spesa prevista il codice CUP, la fase di rendicontazione e il criterio di ripartizione delle utenze non fermano la riga: compaiono in «Quando spendi». Se la spesa risulta pagata, o il CUP è scritto male, valgono le regole di prima.
+
+**Ammortamento.** Dove il bando paga solo l'ammortamento dei beni (per esempio Horizon Europe), il modello chiede la percentuale annua. Senza, quelle righe non contano.
+
+**Candidatura.** Se nel budget controllato non passa nessuna spesa, si resta sulla pagina Budget con il motivo. Al posto di un piano dei costi non compaiono le spese previste.
+
+**Regioni.** «Friuli-Venezia Giulia» scritto con il trattino vale come senza.
+
+**Limiti dichiarati.** Il riconoscimento delle frasi è fatto di regole: una frase scritta in modo nuovo può restare «da confermare» anche se non è un requisito. Si aggiunge all'elenco delle prove e si corregge.
+
